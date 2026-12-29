@@ -36,7 +36,8 @@ def execute_batch(jobs):
         raise RunnerUnavailable from exc
 
 
-def execute(code, stdin="", files=None):
-    result = execute_batch([{"code": code, "stdin": stdin, "mode": "live", "files": files or {}}])[0]
+def execute(code, stdin="", files=None, helpers=None):
+    job = {"code": code, "stdin": stdin, "mode": "live", "files": files or {}, "helpers": helpers or []}
+    result = execute_batch([job])[0]
     result.pop("check_error", None)
     return result

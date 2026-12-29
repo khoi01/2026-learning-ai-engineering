@@ -65,14 +65,38 @@ def show_error(exc):
     sys.stderr.write(text.replace(PROJECT_PREFIX, ""))
 
 
+def prepare_databases():
+    """Turn each sample .sql file into a SQLite database of the same name."""
+    if not os.environ.pop("HARNESS_SQL", ""):
+        return
+    import sqlite3
+    from pathlib import Path
+
+    for script in Path(".").rglob("*.sql"):
+        conn = sqlite3.connect(script.with_suffix(".db"))
+        conn.executescript(script.read_text(encoding="utf-8"))
+        conn.commit()
+        conn.close()
+
+
+def load_helpers():
+    names = [n for n in os.environ.pop("HARNESS_HELPERS", "").split(",") if n]
+    if names:
+        sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "helpers"))
+        for name in names:
+            __import__(name)
+
+
 def main():
     with open("main.py", encoding="utf-8") as f:
         source = f.read()
     check_code = compile(check_source, "<check>", "exec") if check_source else None
+    prepare_databases()
 
     builtins.input = learner_input
     sys.argv = ["main.py"]
     sys.path.insert(0, os.getcwd())
+    load_helpers()
 
     import types
 

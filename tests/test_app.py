@@ -38,7 +38,7 @@ def test_login_logout_and_validation(client, app):
 
 def test_lessons_render_and_hide_solutions(client):
     lessons = client.get("/api/tutorials").get_json()["tutorials"]
-    assert [item["number"] for item in lessons] == list(range(1, 46))
+    assert [item["number"] for item in lessons] == list(range(1, 57))
     for item in lessons:
         assert client.get(f"/learn/{item['slug']}").status_code == 200
     detail = client.get(LESSON).get_json()
@@ -124,7 +124,8 @@ def test_per_test_files(client):
 def test_old_database_is_migrated(tmp_path):
     path = tmp_path / "old.db"
     conn = sqlite3.connect(path)
-    conn.executescript(SCHEMA.replace("example_files TEXT NOT NULL DEFAULT '{}',", ""))
+    conn.executescript(SCHEMA.replace("example_files TEXT NOT NULL DEFAULT '{}',", "")
+                       .replace("helpers TEXT NOT NULL DEFAULT '[]',", ""))
     conn.close()
     create_app({"DATA_DIR": str(tmp_path), "DATABASE": str(path), "SECRET_KEY": "t"})
 

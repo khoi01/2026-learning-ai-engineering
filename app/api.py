@@ -130,15 +130,16 @@ def run():
     code = _text(data, "code", MAX_CODE, required=True)
     stdin = _text(data, "stdin", MAX_STDIN)
     # Supporting files only ever come from the lesson content.
-    files = {}
+    files, helpers = {}, []
     slug = _text(data, "slug", 100)
     if slug:
         lesson = _lesson_or_404(slug)
+        helpers = lesson["helpers"]
         if data.get("part") == "exercise":
             files = lesson["exercise"].get("files", {})
         else:
             files = lesson["example_files"]
-    return jsonify(runner_client.execute(code, stdin, files))
+    return jsonify(runner_client.execute(code, stdin, files, helpers))
 
 
 @bp.post("/tutorials/<slug>/exercise/check")

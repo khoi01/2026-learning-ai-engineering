@@ -8,7 +8,8 @@ import yaml
 
 from .checker import CONSTRUCTS
 
-FILE_RE = re.compile(r"^(\w[\w-]*/)*[\w-][\w.-]*\.(py|txt|csv|json|log|md)$")
+FILE_RE = re.compile(r"^(\w[\w-]*/)*(\.env|[\w-][\w.-]*\.(py|txt|csv|json|log|md|sql|cfg))$")
+HELPERS = {"jsonplaceholder"}  # Modules in runner/helpers, loaded before main.py runs.
 
 REQUIRED = (
     "slug", "number", "title", "summary", "explanation", "technical",
@@ -36,6 +37,9 @@ def load_content(content_dir):
             unknown = set(lesson["exercise"].get("requires", [])) - CONSTRUCTS.keys()
             if unknown:
                 raise ValueError(f"{lesson['slug']}: unknown requires {sorted(unknown)}")
+            unknown = set(lesson.get("helpers", [])) - HELPERS
+            if unknown:
+                raise ValueError(f"{lesson['slug']}: unknown helpers {sorted(unknown)}")
             test_files = [n for t in lesson["exercise"]["tests"] for n in t.get("files", {})]
             for name in [*lesson.get("example_files", {}), *lesson["exercise"].get("files", {}), *test_files]:
                 if not FILE_RE.match(name) or name == "main.py":
@@ -78,7 +82,8 @@ def seed(conn, content_dir):
                     "expected_output": lesson["expected_output"],
                     "expected_pattern": lesson.get("expected_pattern"),
                     "example_files": json.dumps(lesson.get("example_files", {})),
-                    "exercise": json.dumps(lesson["exercise"]),
+                    "helpers": json.dumps(lesson.get("helpers", [])),
+                    "exercise": json.dumps({**lesson["exercise"], "helpers": lesson.get("helpers", [])}),
                     "active": 1,
                 }
                 columns = ", ".join(values)

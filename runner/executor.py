@@ -14,13 +14,16 @@ from pathlib import Path
 
 HARNESS = str(Path(__file__).with_name("harness.py"))
 IS_POSIX = os.name == "posix"
-FILE_RE = re.compile(r"(\w[\w-]*/)*[\w-][\w.-]*\.(py|txt|csv|json|log|md)")
+FILE_RE = re.compile(r"(\w[\w-]*/)*(\.env|[\w-][\w.-]*\.(py|txt|csv|json|log|md|sql|cfg))")
+HELPERS_DIR = Path(HARNESS).with_name("helpers")
 
 TIMEOUT = float(os.environ.get("RUNNER_TIMEOUT", "5"))
 MEMORY_MB = int(os.environ.get("RUNNER_MEMORY_MB", "128"))
 MAX_OUTPUT = int(os.environ.get("RUNNER_MAX_OUTPUT", "20000"))
 MAX_PROCS = int(os.environ.get("RUNNER_MAX_PROCS", "16"))
 WORKDIR = os.environ.get("RUNNER_WORKDIR") or None
+NETWORK_TIMEOUT = float(os.environ.get("RUNNER_NETWORK_TIMEOUT", "15"))
+API_RELAY_URL = os.environ.get("API_RELAY_URL", "")
 SANDBOX_UID = int(os.environ.get("RUNNER_UID", "20000"))
 
 # Executions share one sandbox user, so they run one at a time.
@@ -142,16 +145,21 @@ def _read_fd(fd):
             return b"".join(chunks)
 
 
-def execute(code, stdin="", mode="live", check="", timeout=None, files=None):
-    timeout = timeout or TIMEOUT
+def execute(code, stdin="", mode="live", check="", timeout=None, files=None, helpers=None):
     files = files or {}
+    helpers = helpers or []
+    # Lessons that call a web API get extra time for network latency.
+    timeout = timeout or (max(TIMEOUT, NETWORK_TIMEOUT) if helpers else TIMEOUT)
+    for name in helpers:
+        if not re.fullmatch(r"\w+", name) or not (HELPERS_DIR / f"{name}.py").exists():
+            raise ValueError(f"Unknown helper: {name}")
     for name in files:
         if not FILE_RE.fullmatch(name) or name == "main.py":
             raise ValueError(f"Invalid supporting file: {name}")
     if stdin and not stdin.endswith("\n"):
         stdin += "\n"
     with _lock:
-        return _execute(code, stdin, mode, check, timeout, files)
+        return _execute(code, stdin, mode, check, timeout, files, helpers)
 
 
 def _write(path, text):
@@ -159,7 +167,7 @@ def _write(path, text):
         f.write(text)
 
 
-def _execute(code, stdin, mode, check, timeout, files):
+def _execute(code, stdin, mode, check, timeout, files, helpers):
     drop = isolated()
     base = tempfile.mkdtemp(prefix="run-", dir=WORKDIR)
     workdir = os.path.join(base, "work")
@@ -171,6 +179,12 @@ def _execute(code, stdin, mode, check, timeout, files):
         _write(path, text)
 
     env = {"HOME": workdir, "TMPDIR": workdir, "LANG": "C.UTF-8", "PATH": os.defpath}
+    if helpers:
+        env["HARNESS_HELPERS"] = ",".join(helpers)
+        if API_RELAY_URL:
+            env["API_RELAY_URL"] = API_RELAY_URL
+    if any(name.endswith(".sql") for name in files):
+        env["HARNESS_SQL"] = "1"
     extra = {}
     read_fd = write_fd = -1
     report_path = base + ".report"

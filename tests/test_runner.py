@@ -22,9 +22,25 @@ def test_supporting_files():
     assert 'File "pkg' in err and "ZeroDivisionError" in err
     data = {"in-box/a.1.csv": "x,y\n"}
     assert executor.execute("print(open('in-box/a.1.csv').read())", files=data)["stdout"].startswith("x,y")
-    for name in ("../x.py", "/x.py", "main.py", "a/../../x.txt", "x.exe", ".env"):
+    for name in ("../x.py", "/x.py", "main.py", "a/../../x.txt", "x.exe", ".secret", "x.env.sh"):
         with pytest.raises(ValueError):
             executor.execute("", files={name: ""})
+
+
+def test_sql_fixtures_and_helpers():
+    files = {"t.sql": "CREATE TABLE t (x); INSERT INTO t VALUES (7);"}
+    code = "import sqlite3; print(sqlite3.connect('t.db').execute('select x from t').fetchone())"
+    assert executor.execute(code, files=files)["stdout"] == "(7,)\n"
+
+    code = ("import requests\n"
+            "base = 'https://jsonplaceholder.typicode.com'\n"
+            "print(requests.get(base + '/posts/999', timeout=3).status_code)\n"
+            "print(requests.post(base + '/posts', json={'title': 'x'}, timeout=3).json()['id'])\n"
+            "try:\n    requests.get(base + '/users/50').raise_for_status()\n"
+            "except requests.HTTPError as e:\n    print(e.response.status_code)")
+    assert executor.execute(code, helpers=["jsonplaceholder"])["stdout"] == "404\n101\n404\n"
+    with pytest.raises(ValueError):
+        executor.execute("", helpers=["os"])
 
 
 def test_infinite_loop_times_out():

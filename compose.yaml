@@ -46,6 +46,7 @@ services:
       RUNNER_TIMEOUT: "5"
       RUNNER_MEMORY_MB: "128"
       RUNNER_MAX_OUTPUT: "20000"
+      API_RELAY_URL: http://api-relay:8080
     networks:
       - sandbox
     cap_drop:
@@ -69,10 +70,27 @@ services:
       timeout: 4s
       retries: 6
 
+  # The only way out of the sandbox: forwards requests to JSONPlaceholder.
+  api-relay:
+    build: ./relay
+    restart: unless-stopped
+    init: true
+    read_only: true
+    networks:
+      - sandbox
+      - egress
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 64
+
 volumes:
   app-data:
 
 networks:
   frontend:
+  egress:
   sandbox:
     internal: true

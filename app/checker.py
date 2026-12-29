@@ -76,6 +76,17 @@ def make(name, *args):
         shown = ", ".join(repr(a) for a in args)
         raise AssertionError(f"{name}({shown}) failed with {type(exc).__name__}: {exc}")
 
+def query(db, sql):
+    import os, sqlite3
+    assert os.path.isfile(db), f"Expected a database file called '{db}'."
+    conn = sqlite3.connect(db)
+    try:
+        return conn.execute(sql).fetchall()
+    except sqlite3.Error as exc:
+        raise AssertionError(f"Could not read '{db}': {exc}")
+    finally:
+        conn.close()
+
 def expect_equal(label, actual, expected):
     assert _same(actual, expected), f"{label} gave {actual!r}, expected {expected!r}."
 """
@@ -201,7 +212,8 @@ def check_exercise(exercise, code):
         source = "\n".join(part for part in (test.get("setup", ""), check) if part)
         jobs.append({"code": code, "stdin": str(test.get("stdin", "")), "mode": "check",
                      "check": CHECK_HELPERS + source if source else "",
-                     "files": {k: v or "" for k, v in test.get("files", files).items()}})
+                     "files": {k: v or "" for k, v in test.get("files", files).items()},
+                     "helpers": exercise.get("helpers", [])})
     results = runner_client.execute_batch(jobs)
 
     for number, (test, result) in enumerate(zip(tests, results), start=1):

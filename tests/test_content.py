@@ -38,7 +38,7 @@ def test_construct_detection(code, name, ok):
 @by_slug
 def test_example_output(lesson):
     result = executor.execute(lesson["example_code"], lesson.get("example_stdin", ""),
-                              files=lesson.get("example_files"))
+                              files=lesson.get("example_files"), helpers=lesson.get("helpers"))
     assert result["status"] == "ok", result["stderr"]
     if lesson.get("expected_pattern"):
         test = {"pattern": lesson["expected_pattern"]}
@@ -50,7 +50,7 @@ def test_example_output(lesson):
 
 @by_slug
 def test_solution_passes_and_starter_fails(ctx, lesson):
-    exercise = lesson["exercise"]
+    exercise = {**lesson["exercise"], "helpers": lesson.get("helpers", [])}
     assert len(exercise["tests"]) <= 6
     if any(t.get("stdin") for t in exercise["tests"]):
         assert len(exercise["tests"]) > 1 and exercise.get("sample_stdin")

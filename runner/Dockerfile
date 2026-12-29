@@ -7,9 +7,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     RUNNER_REQUIRE_ISOLATION=1
 
 WORKDIR /opt/runner
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+
 COPY executor.py harness.py server.py healthcheck.py selfcheck.py ./
-# The harness must be readable by the unprivileged sandbox user.
-RUN chmod 755 /opt/runner && chmod 644 /opt/runner/*.py
+COPY helpers ./helpers
+# The harness and helpers must be readable by the unprivileged sandbox user.
+RUN chmod -R a+rX /opt/runner
 
 # The supervisor starts as root only to switch each run to the sandbox user.
 EXPOSE 8000

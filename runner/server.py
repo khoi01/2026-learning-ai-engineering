@@ -45,6 +45,7 @@ class Handler(BaseHTTPRequestHandler):
                 {"code": str(j["code"]), "stdin": str(j.get("stdin", "")),
                  "mode": "check" if j.get("mode") == "check" else "live",
                  "check": str(j.get("check", "")),
+                 "helpers": [str(h) for h in (j.get("helpers") or [])],
                  "files": {str(k): str(v) for k, v in (j.get("files") or {}).items()}}
                 for j in jobs
             ]

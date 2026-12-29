@@ -188,7 +188,9 @@ input, textarea:where(:not(.CodeMirror textarea)) {
 
 .support-files { margin-top: 1rem; display: grid; grid-template-columns: minmax(0, 1fr); gap: .5rem; }
 .support-files p { margin: 0; }
-.support-files p code { font-family: var(--mono); }
+.support-files p code, .practice-note code { font-family: var(--mono); overflow-wrap: anywhere; }
+.practice-note { margin: 1rem 0 0; }
+.file-note { margin-left: .5rem; font-weight: 400; color: var(--muted); }
 .support-file { border: 1px solid var(--line); border-radius: 8px; background: #f6f8fb; overflow: hidden; }
 .support-file summary { padding: .45rem .8rem; cursor: pointer; font: 600 .85rem var(--mono); color: var(--ink); }
 .support-file pre { margin: 0; padding: .7rem 1rem; border-top: 1px solid var(--line); overflow-x: auto; font: .86rem/1.5 var(--mono); }

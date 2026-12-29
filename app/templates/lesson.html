@@ -12,12 +12,15 @@
 {% endmacro %}
 
 {% macro editor(kind, stdin, files) %}
+{% if 'jsonplaceholder' in lesson.get('helpers', []) %}
+<p class="small muted practice-note">This lesson can reach <code>https://jsonplaceholder.typicode.com</code> with <code>requests</code>. Changes you send are simulated and never saved.</p>
+{% endif %}
 {% if files %}
 <div class="support-files">
   <p class="small muted">A fresh copy of these files is placed next to <code>main.py</code> for each run.</p>
   {% for name, source in files.items() %}
   <details class="support-file" {% if source.strip() %}open{% endif %}>
-    <summary>{{ name }}</summary>
+    <summary>{{ name }}{% if name.endswith('.sql') %} <span class="file-note">sets up {{ name[:-4] }}.db</span>{% endif %}</summary>
     <pre><code>{{ source.rstrip() if source.strip() else "# (empty file)" }}</code></pre>
   </details>
   {% endfor %}

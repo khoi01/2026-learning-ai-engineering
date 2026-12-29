@@ -1,0 +1,1251 @@
+level:
+  number: 7
+  title: Practical Python Development
+  description: Manage packages and settings, store data in SQLite, call web APIs, and keep code healthy with logging, debugging and tests.
+
+tutorials:
+  # ------------------------------------------------------------------ 46
+  - slug: package-management
+    number: 46
+    title: Package management
+    summary: pip
+    minutes: 15
+    explanation: |
+      Beyond the standard library, the Python community shares hundreds of thousands of packages on the Python Package Index, PyPI. `pip` is the tool that downloads and installs them, so you can reuse work others have already done.
+
+      Try the install commands on your own computer. This editor is offline, so its code inspects packages that are already installed.
+    technical: |
+      Run these in a terminal, ideally inside a virtual environment (next lesson):
+
+      ```bash
+      python -m pip install requests          # Install
+      python -m pip install "requests==2.32.3"
+      python -m pip install --upgrade requests
+      python -m pip show requests             # Details of one package
+      python -m pip list                      # Everything installed
+      python -m pip uninstall requests
+      ```
+
+      `python -m pip` makes sure the package goes to the same Python you run.
+
+      From code, `importlib.metadata` reports what is installed:
+
+      ```python
+      from importlib.metadata import version, PackageNotFoundError
+      print(version("pip"))
+      ```
+
+      **Common mistakes**
+
+      - Installing into one Python and running with another, which gives `ModuleNotFoundError`.
+      - Assuming the install name matches the import name. `pip install python-dotenv` is imported as `dotenv`.
+      - Typing a package name wrongly. Misspelled look-alike packages can be malicious, so check the name on [pypi.org](https://pypi.org).
+    real_world: |
+      Instead of writing their own HTTP client or image resizer, teams install `requests` or `Pillow`. Almost every professional Python project depends on outside packages and tracks which versions it uses.
+    example_code: |
+      from importlib.metadata import version, metadata, PackageNotFoundError
+
+      for name in ["requests", "pytest", "no-such-package"]:
+          try:
+              version(name)
+              print(f"{name}: installed")
+          except PackageNotFoundError:
+              print(f"{name}: not installed")
+
+      print(metadata("requests")["Name"])
+
+      # The package 'python-dotenv' is imported as 'dotenv'
+      import dotenv
+      print("Imported", dotenv.__name__)
+    expected_output: |
+      requests: installed
+      pytest: installed
+      no-such-package: not installed
+      requests
+      Imported dotenv
+    exercise:
+      instructions: |
+        Write `missing_packages(names)`. It takes a list of package names and returns a new list of those that are **not** installed, in the same order. Use `importlib.metadata`.
+
+        ```python
+        missing_packages(["requests", "nope"])   # ["nope"]
+        ```
+      requires: [def, import]
+      starter_code: |
+        from importlib.metadata import version, PackageNotFoundError
+
+
+        def missing_packages(names):
+            pass
+      solution: |
+        from importlib.metadata import version, PackageNotFoundError
+
+
+        def missing_packages(names):
+            missing = []
+            for name in names:
+                try:
+                    version(name)
+                except PackageNotFoundError:
+                    missing.append(name)
+            return missing
+      check: |
+        expect_call("missing_packages", (["requests", "nope-xyz"],), ["nope-xyz"])
+        expect_call("missing_packages", (["zeta-zz", "pytest", "python-dotenv", "alpha-zz"],), ["zeta-zz", "alpha-zz"])
+        expect_call("missing_packages", (["packaging"],), [])
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 47
+  - slug: virtual-environment
+    number: 47
+    title: Virtual environment
+    summary: venv
+    minutes: 20
+    explanation: |
+      A virtual environment is a private folder of installed packages for one project. Two projects can then use different versions of the same package without interfering, and you can delete an environment and rebuild it at any time.
+
+      Create your first environment on your own computer. Here you will inspect how one is described.
+    technical: |
+      ```bash
+      python -m venv .venv              # Create it once
+
+      .venv\Scripts\activate            # Activate on Windows
+      source .venv/bin/activate         # Activate on macOS and Linux
+
+      python -m pip install requests
+      deactivate                        # Leave the environment
+      ```
+
+      When it is active, your prompt usually starts with `(.venv)`. In VS Code, also choose it with the **Python: Select Interpreter** command.
+
+      Inside the folder, `pyvenv.cfg` records which Python created it:
+
+      ```ini
+      home = /usr/local/bin
+      include-system-site-packages = false
+      version = 3.12.4
+      ```
+
+      Python itself checks `sys.prefix != sys.base_prefix` to tell whether it is running in a virtual environment.
+
+      **Common mistakes:** committing `.venv` to Git (add it to `.gitignore`), installing packages before activating, and moving the folder after creating it. Recreate it instead.
+    real_world: |
+      A developer maintaining an older Flask app and a new one gives each its own environment. Onboarding guides usually begin with "create a virtual environment and install the requirements".
+    example_files:
+      pyvenv.cfg: |
+        home = /usr/local/bin
+        include-system-site-packages = false
+        version = 3.12.4
+    example_code: |
+      from pathlib import Path
+
+      config = {}
+      for line in Path("pyvenv.cfg").read_text().splitlines():
+          key, value = line.split("=", 1)
+          config[key.strip()] = value.strip()
+
+      print("Created with Python", config["version"])
+      print("Base Python lives in", config["home"])
+
+      shared = config["include-system-site-packages"] == "true"
+      print("Fully isolated:", not shared)
+    expected_output: |
+      Created with Python 3.12.4
+      Base Python lives in /usr/local/bin
+      Fully isolated: True
+    exercise:
+      instructions: |
+        1. Write `in_venv(prefix, base_prefix)`, which returns `True` when the two paths differ.
+        2. Write `read_config(path)`, which reads `key = value` lines and returns a dictionary with spaces removed around keys and values. Skip blank lines.
+      requires: [def]
+      files:
+        pyvenv.cfg: |
+          home = /usr/local/bin
+          version = 3.12.4
+      starter_code: |
+        def in_venv(prefix, base_prefix):
+            pass
+
+
+        def read_config(path):
+            pass
+      solution: |
+        def in_venv(prefix, base_prefix):
+            return prefix != base_prefix
+
+
+        def read_config(path):
+            config = {}
+            with open(path, encoding="utf-8") as file:
+                for line in file:
+                    if line.strip():
+                        key, value = line.split("=", 1)
+                        config[key.strip()] = value.strip()
+            return config
+      check: |
+        from pathlib import Path
+        expect_call("in_venv", ("/app/.venv", "/usr"), True)
+        expect_call("in_venv", ("/usr", "/usr"), False)
+        got = func("read_config")("pyvenv.cfg")
+        expect_equal("read_config('pyvenv.cfg')", got, {"home": "/usr/local/bin", "version": "3.12.4"})
+        Path("other.cfg").write_text("home=C:/Python\n\nversion  =  3.13.1\n")
+        expect_equal("read_config() on another file", func("read_config")("other.cfg"),
+                     {"home": "C:/Python", "version": "3.13.1"})
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 48
+  - slug: dependencies
+    number: 48
+    title: Dependencies
+    summary: requirements.txt
+    minutes: 15
+    explanation: |
+      Dependencies are the outside packages your project needs. Listing them in `requirements.txt` lets anyone recreate the same setup with a single command.
+    technical: |
+      ```text
+      # requirements.txt
+      flask==3.1.0
+      requests>=2.31,<3
+      ```
+
+      ```bash
+      python -m pip install -r requirements.txt   # Install everything listed
+      python -m pip freeze > requirements.txt     # Save what is installed now
+      ```
+
+      | Specifier | Meaning |
+      |-----------|---------|
+      | `==3.1.0` | Exactly this version (pinned) |
+      | `>=2.31` | This version or newer |
+      | `~=2.31.0` | Compatible releases, here below 2.32 |
+
+      Versions are not text when you compare them: as strings `"2.9" > "2.10"`. The `packaging` library compares them properly.
+
+      ```python
+      from packaging.version import Version
+      from packaging.requirements import Requirement
+
+      Version("2.10") > Version("2.9")                      # True
+      "2.4" in Requirement("flask>=2,<3").specifier         # True
+      ```
+
+      Packages you install pull in their own dependencies, so `pip freeze` lists more than you installed directly. Many newer projects keep dependencies in `pyproject.toml`.
+
+      **Common mistakes:** forgetting to add a newly used package, leaving applications completely unpinned, and never updating pinned versions.
+    real_world: |
+      Deployment servers and test pipelines install from a dependency file on every build. Pinning versions means the code that passed testing runs with the same packages in production. This tutorial site has its own `requirements.txt`.
+    example_files:
+      requirements.txt: |
+        # Web stack
+        flask==3.0.3
+        requests>=2.31,<3
+    example_code: |
+      from pathlib import Path
+      from packaging.requirements import Requirement
+      from packaging.version import Version
+
+      print("As text:", "2.10" > "2.9")
+      print("As versions:", Version("2.10") > Version("2.9"))
+
+      installed = {"flask": "3.0.3", "requests": "2.28.0"}
+      for line in Path("requirements.txt").read_text().splitlines():
+          if not line.strip() or line.startswith("#"):
+              continue
+          req = Requirement(line)
+          ok = installed[req.name] in req.specifier
+          print(req.name, "ok" if ok else f"needs {req.specifier}")
+    expected_output: |
+      As text: False
+      As versions: True
+      flask ok
+      requests needs <3,>=2.31
+    exercise:
+      instructions: |
+        `requirements.txt` lists exact pins in the form `name==version`. Skip blank lines and lines starting with `#`, and write the contents to `deps.json` as an object mapping each package name to its version.
+
+        For the sample file: `{"flask": "3.0.3", "requests": "2.32.3"}`
+      files:
+        requirements.txt: |
+          # Pinned versions
+          flask==3.0.3
+
+          requests==2.32.3
+      starter_code: |
+        import json
+
+        deps = {}
+        # Fill deps from requirements.txt and save deps.json
+
+      solution: |
+        import json
+        from pathlib import Path
+
+        deps = {}
+        for line in Path("requirements.txt").read_text().splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                name, version = line.split("==")
+                deps[name.strip()] = version.strip()
+
+        Path("deps.json").write_text(json.dumps(deps))
+      check: |
+        import json
+        expect_equal("deps.json", json.loads(read_file("deps.json")), expected)
+      tests:
+        - setup: 'expected = {"flask": "3.0.3", "requests": "2.32.3"}'
+        - files: {requirements.txt: "pytest==8.3.2\n# ok=true\nrich==13.7.1\n\npyyaml==6.0.2"}
+          setup: 'expected = {"pytest": "8.3.2", "rich": "13.7.1", "pyyaml": "6.0.2"}'
+
+  # ------------------------------------------------------------------ 49
+  - slug: environment-variables
+    number: 49
+    title: Environment variables
+    summary: .env, python-dotenv
+    minutes: 20
+    explanation: |
+      Settings such as API keys and database addresses change between your laptop and a server, and some are secret. Environment variables keep these settings outside the code. During development they are often kept in a `.env` file.
+    technical: |
+      ```text
+      # .env
+      APP_MODE=development
+      PORT=8000
+      ```
+
+      ```python
+      import os
+      from dotenv import load_dotenv    # pip install python-dotenv
+
+      load_dotenv()                     # Copy .env values into the environment
+      mode = os.getenv("APP_MODE", "production")   # With a fallback
+      port = int(os.environ["PORT"])               # KeyError if missing
+      ```
+
+      - Every value is a **string**. Convert numbers and booleans yourself.
+      - By default `load_dotenv()` does not overwrite variables that are already set.
+      - Keep `.env` out of Git. Commit a `.env.example` with the names and dummy values instead.
+
+      The values in this lesson's `.env` file are made up for practice.
+
+      **Common mistakes:** `bool(os.getenv("DEBUG"))` is `True` even for `"false"`, so compare with `== "true"`. Also avoid printing secrets in logs.
+    real_world: |
+      The same application image runs in testing and production with different environment variables. Keys accidentally pushed to public repositories are found by bots within minutes, which is why teams insist on this habit.
+    example_files:
+      .env: |
+        APP_NAME=ShopLite
+        PORT=8080
+        DEBUG=false
+        API_KEY=demo-key-1234
+    example_code: |
+      import os
+      from dotenv import load_dotenv
+
+      load_dotenv()
+
+      app_name = os.environ["APP_NAME"]
+      port = int(os.getenv("PORT", "5000"))
+      debug = os.getenv("DEBUG", "false").lower() == "true"
+      region = os.getenv("REGION", "asia")
+      key = os.environ["API_KEY"]
+
+      print(f"{app_name} on port {port} in {region}")
+      print("Debug:", debug)
+      print("API key: ****" + key[-4:])
+    expected_output: |
+      ShopLite on port 8080 in asia
+      Debug: False
+      API key: ****1234
+    exercise:
+      instructions: |
+        Load `.env` and write `get_config()`, returning a dictionary with:
+
+        - `"host"`: the `DB_HOST` value
+        - `"timeout"`: `TIMEOUT` as an `int`, defaulting to `30`
+        - `"cache"`: `True` only when `CACHE` is `true`, and `False` otherwise or when missing
+
+        ```python
+        {"host": "db.local", "timeout": 10, "cache": True}
+        ```
+      requires: [def, import]
+      files:
+        .env: "DB_HOST=db.local\nTIMEOUT=10\nCACHE=true\n"
+      starter_code: |
+        import os
+        from dotenv import load_dotenv
+
+
+        def get_config():
+            pass
+      solution: |
+        import os
+        from dotenv import load_dotenv
+
+        load_dotenv()
+
+
+        def get_config():
+            return {
+                "host": os.getenv("DB_HOST"),
+                "timeout": int(os.getenv("TIMEOUT", "30")),
+                "cache": os.getenv("CACHE", "false").lower() == "true",
+            }
+      check: |
+        config = expect_call("get_config", (), expected)
+        assert type(config["timeout"]) is int and type(config["cache"]) is bool, \
+            "timeout should be an int and cache a bool."
+      tests:
+        - setup: 'expected = {"host": "db.local", "timeout": 10, "cache": True}'
+        - files: {.env: "DB_HOST=10.0.0.5\n"}
+          setup: 'expected = {"host": "10.0.0.5", "timeout": 30, "cache": False}'
+        - files: {.env: "DB_HOST=staging\nCACHE=false\nTIMEOUT=45\n"}
+          setup: 'expected = {"host": "staging", "timeout": 45, "cache": False}'
+
+  # ------------------------------------------------------------------ 50
+  - slug: database-connection
+    number: 50
+    title: Database connection
+    summary: SQLite
+    minutes: 25
+    explanation: |
+      A database stores data in tables and lets you search and change it efficiently and safely. SQLite keeps a whole database in a single file and needs no server. Python includes it through the `sqlite3` module, and you talk to it in SQL.
+    technical: |
+      ```python
+      import sqlite3
+
+      conn = sqlite3.connect("shop.db")        # Or ":memory:" for a temporary one
+      conn.execute("""
+          CREATE TABLE IF NOT EXISTS products (
+              id INTEGER PRIMARY KEY,
+              name TEXT NOT NULL,
+              price REAL
+          )
+      """)
+      conn.execute("INSERT INTO products (name, price) VALUES (?, ?)", ("Pen", 2.5))
+      conn.commit()                            # Save changes
+
+      rows = conn.execute("SELECT name, price FROM products").fetchall()
+      conn.close()
+      ```
+
+      - `fetchone()` returns one row as a tuple, or `None`. `fetchall()` returns a list of tuples.
+      - `INTEGER PRIMARY KEY` numbers new rows automatically.
+      - With `conn.row_factory = sqlite3.Row` you can read `row["name"]`.
+
+      **Always pass values with `?` placeholders.** Building SQL with f-strings allows SQL injection, where input changes the meaning of your query. A single value needs a one-item tuple: `(name,)`.
+
+      In the exercise, the `.sql` file shown below sets up a fresh database before each run.
+
+      **Common mistakes:** forgetting `commit()`, so changes vanish, and passing `("Pen")` without the comma.
+    real_world: |
+      SQLite runs inside phones, browsers and desktop apps, and suits small websites and prototypes. This tutorial app stores your progress in SQLite. Larger systems often move to a server database, and the SQL you learn here carries over.
+    example_code: |
+      import sqlite3
+
+      conn = sqlite3.connect("shop.db")
+      conn.row_factory = sqlite3.Row
+      conn.execute("""
+          CREATE TABLE products (
+              id INTEGER PRIMARY KEY,
+              name TEXT NOT NULL,
+              price REAL
+          )
+      """)
+
+      conn.executemany(
+          "INSERT INTO products (name, price) VALUES (?, ?)",
+          [("Pen", 2.5), ("Lamp", 60.0), ("Mug", 15.0)],
+      )
+      conn.commit()
+
+      row = conn.execute("SELECT * FROM products WHERE name = ?", ("Lamp",)).fetchone()
+      print(row["id"], row["name"], row["price"])
+
+      for row in conn.execute("SELECT name FROM products WHERE price < ? ORDER BY price", (20,)):
+          print("Affordable:", row["name"])
+
+      conn.close()
+    expected_output: |
+      2 Lamp 60.0
+      Affordable: Pen
+      Affordable: Mug
+    exercise:
+      instructions: |
+        Connect to the SQLite database `school.db` and write two functions:
+
+        - `find_score(name)` returns that student's score, or `None` if there is no such student.
+        - `top_students(minimum)` returns a list of names with a score of at least `minimum`, in alphabetical order.
+
+        Use `?` placeholders. One of the students is named `O'Neil`.
+      requires: [def, import]
+      files:
+        school.sql: |
+          CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, score INTEGER);
+          INSERT INTO students (name, score) VALUES
+              ('Chen', 88), ('Aina', 92), ('Ben', 65), ('O''Neil', 75);
+      starter_code: |
+        import sqlite3
+
+        conn = sqlite3.connect("school.db")
+
+
+        def find_score(name):
+            pass
+
+
+        def top_students(minimum):
+            pass
+      solution: |
+        import sqlite3
+
+        conn = sqlite3.connect("school.db")
+
+
+        def find_score(name):
+            row = conn.execute("SELECT score FROM students WHERE name = ?", (name,)).fetchone()
+            return row[0] if row else None
+
+
+        def top_students(minimum):
+            rows = conn.execute(
+                "SELECT name FROM students WHERE score >= ? ORDER BY name", (minimum,)
+            ).fetchall()
+            return [row[0] for row in rows]
+      check: |
+        expect_call("find_score", ("Ben",), 65)
+        expect_call("find_score", ("O'Neil",), 75)
+        expect_call("find_score", ("Nobody",), None)
+        expect_call("find_score", ("x' OR '1'='1",), None)
+        expect_call("top_students", (75,), ["Aina", "Chen", "O'Neil"])
+        expect_call("top_students", (99,), [])
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 51
+  - slug: crud-operations
+    number: 51
+    title: CRUD operations
+    summary: Create, Read, Update, Delete
+    minutes: 30
+    explanation: |
+      Most applications do four things with data: create it, read it, update it and delete it. Together these are called **CRUD**. A contacts app, a blog and an inventory system are largely CRUD with different tables.
+    technical: |
+      | Operation | SQL |
+      |-----------|-----|
+      | Create | `INSERT INTO tasks (title) VALUES (?)` |
+      | Read | `SELECT * FROM tasks WHERE id = ?` |
+      | Update | `UPDATE tasks SET done = ? WHERE id = ?` |
+      | Delete | `DELETE FROM tasks WHERE id = ?` |
+
+      ```python
+      cursor = conn.execute("INSERT INTO tasks (title) VALUES (?)", ("Email",))
+      conn.commit()
+      print(cursor.lastrowid)     # Id of the new row
+
+      cursor = conn.execute("DELETE FROM tasks WHERE id = ?", (99,))
+      conn.commit()
+      print(cursor.rowcount)      # Rows affected
+      ```
+
+      `with conn:` wraps a transaction. It commits on success and rolls back on error, though it does not close the connection.
+
+      Wrapping each operation in its own function keeps SQL in one place.
+
+      **Common mistakes:** an `UPDATE` or `DELETE` without `WHERE` changes **every row**. Forgetting `commit()` is the other classic.
+    real_world: |
+      Admin panels, booking systems and customer records are built from CRUD functions. In Level 8 you will call the same kind of functions from web routes.
+    example_files:
+      tasks.sql: |
+        CREATE TABLE tasks (id INTEGER PRIMARY KEY, title TEXT, done INTEGER DEFAULT 0);
+    example_code: |
+      import sqlite3
+
+      conn = sqlite3.connect("tasks.db")
+
+      with conn:
+          first = conn.execute("INSERT INTO tasks (title) VALUES (?)", ("Buy milk",)).lastrowid
+          second = conn.execute("INSERT INTO tasks (title) VALUES (?)", ("Call Ben",)).lastrowid
+      print("Created", first, second)
+
+      with conn:
+          conn.execute("UPDATE tasks SET done = 1 WHERE id = ?", (first,))
+          conn.execute("DELETE FROM tasks WHERE id = ?", (second,))
+
+      print(conn.execute("SELECT * FROM tasks").fetchall())
+      conn.close()
+    expected_output: |
+      Created 1 2
+      [(1, 'Buy milk', 1)]
+    exercise:
+      instructions: |
+        Write four CRUD functions for the `contacts` table in `phonebook.db`. Commit every change.
+
+        - `add_contact(name, phone)` inserts a contact and returns its new id.
+        - `get_contact(contact_id)` returns `(id, name, phone)`, or `None`.
+        - `update_phone(contact_id, phone)` changes one contact's phone.
+        - `delete_contact(contact_id)` deletes one contact and returns `True` if a row was removed, otherwise `False`.
+      requires: [def, import]
+      files:
+        phonebook.sql: |
+          CREATE TABLE contacts (id INTEGER PRIMARY KEY, name TEXT, phone TEXT);
+          INSERT INTO contacts (name, phone) VALUES ('Aina', '012-1111');
+      starter_code: |
+        import sqlite3
+
+        conn = sqlite3.connect("phonebook.db")
+
+
+        def add_contact(name, phone):
+            pass
+
+
+        def get_contact(contact_id):
+            pass
+
+
+        def update_phone(contact_id, phone):
+            pass
+
+
+        def delete_contact(contact_id):
+            pass
+      solution: |
+        import sqlite3
+
+        conn = sqlite3.connect("phonebook.db")
+
+
+        def add_contact(name, phone):
+            with conn:
+                cur = conn.execute("INSERT INTO contacts (name, phone) VALUES (?, ?)", (name, phone))
+            return cur.lastrowid
+
+
+        def get_contact(contact_id):
+            return conn.execute("SELECT id, name, phone FROM contacts WHERE id = ?", (contact_id,)).fetchone()
+
+
+        def update_phone(contact_id, phone):
+            with conn:
+                conn.execute("UPDATE contacts SET phone = ? WHERE id = ?", (phone, contact_id))
+
+
+        def delete_contact(contact_id):
+            with conn:
+                cur = conn.execute("DELETE FROM contacts WHERE id = ?", (contact_id,))
+            return cur.rowcount > 0
+      check: |
+        def saved():
+            try:
+                return query("phonebook.db", "SELECT id, name, phone FROM contacts ORDER BY id")
+            except AssertionError:
+                raise AssertionError("Commit your changes after each write.")
+
+        def saved_equals(expected):
+            rows = saved()
+            assert rows == expected, f"The database holds {rows}, expected {expected}. Check your SQL and that you committed."
+
+        new_id = expect_call("add_contact", ("Mei", "013-2222"), 2)
+        saved_equals([(1, "Aina", "012-1111"), (2, "Mei", "013-2222")])
+        row = func("get_contact")(new_id)
+        expect_equal("get_contact(2)", tuple(row) if row is not None else None, (2, "Mei", "013-2222"))
+        expect_call("get_contact", (50,), None)
+        func("update_phone")(2, "019-3333")
+        saved_equals([(1, "Aina", "012-1111"), (2, "Mei", "019-3333")])
+        expect_call("delete_contact", (2,), True)
+        expect_call("delete_contact", (2,), False)
+        saved_equals([(1, "Aina", "012-1111")])
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 52
+  - slug: http-requests
+    number: 52
+    title: HTTP requests
+    summary: requests
+    minutes: 25
+    helpers: [jsonplaceholder]
+    explanation: |
+      Programs get weather, exchange rates and maps by asking other services over HTTP, the same protocol your browser uses. The `requests` library makes sending those requests simple. This lesson calls [JSONPlaceholder](https://jsonplaceholder.typicode.com), a free public API filled with sample users, posts, albums and todos.
+    technical: |
+      ```python
+      import requests    # pip install requests
+
+      response = requests.get("https://jsonplaceholder.typicode.com/albums",
+                              params={"userId": 1}, timeout=10)
+      print(response.status_code)   # 200
+      print(response.json())        # Parsed JSON
+      response.raise_for_status()   # Raise HTTPError for 4xx and 5xx
+      ```
+
+      | Status | Meaning |
+      |--------|---------|
+      | `200` | OK |
+      | `201` | Created |
+      | `400` | Bad request |
+      | `401` / `403` | Not logged in / not allowed |
+      | `404` | Not found |
+      | `429` | Too many requests |
+      | `500` | Server error |
+
+      `params` builds the query string `?userId=1` for you. Useful JSONPlaceholder resources are `/users`, `/posts`, `/todos` and `/albums`.
+
+      Network calls fail. Catch `requests.RequestException`, the parent of timeout, connection and HTTP errors.
+
+      **In this editor:** `requests` can reach JSONPlaceholder only, and a run may take up to 15 seconds. If the service cannot be reached, a saved copy of its data answers instead.
+
+      **Common mistakes:** leaving out `timeout`, which can make a program wait forever, calling `.json()` on an error page, and assuming `requests.get` raises on a 404 by itself.
+    real_world: |
+      A shop pulls live exchange rates, a chat bot fetches the weather, and internal services ask each other for user details. Checking status codes and setting timeouts keeps one slow service from stalling everything.
+    example_code: |
+      import requests
+
+      BASE = "https://jsonplaceholder.typicode.com"
+
+      response = requests.get(f"{BASE}/users/1", timeout=10)
+      user = response.json()
+      print(response.status_code, user["name"], "-", user["address"]["city"])
+
+      response = requests.get(f"{BASE}/albums", params={"userId": 1}, timeout=10)
+      albums = response.json()
+      print(response.url)
+      print(len(albums), "albums, first:", albums[0]["title"])
+
+      try:
+          requests.get(f"{BASE}/users/999", timeout=10).raise_for_status()
+      except requests.HTTPError as error:
+          print("Request failed:", error.response.status_code)
+    expected_output: |
+      200 Leanne Graham - Gwenborough
+      https://jsonplaceholder.typicode.com/albums?userId=1
+      10 albums, first: quidem molestiae enim
+      Request failed: 404
+    exercise:
+      instructions: |
+        Write two functions for `https://jsonplaceholder.typicode.com`. Pass a `timeout` on every call.
+
+        - `get_email(user_id)` fetches `/users/<id>` and returns the user's `email`, or `None` when the status is 404.
+        - `completed_count(user_id)` fetches that user's todos from `/todos`, filtering with the `userId` query parameter, and returns how many have `"completed": true`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        BASE = "https://jsonplaceholder.typicode.com"
+
+
+        def get_email(user_id):
+            pass
+
+
+        def completed_count(user_id):
+            pass
+      solution: |
+        import requests
+
+        BASE = "https://jsonplaceholder.typicode.com"
+
+
+        def get_email(user_id):
+            response = requests.get(f"{BASE}/users/{user_id}", timeout=10)
+            if response.status_code == 404:
+                return None
+            response.raise_for_status()
+            return response.json()["email"]
+
+
+        def completed_count(user_id):
+            response = requests.get(f"{BASE}/todos", params={"userId": user_id}, timeout=10)
+            response.raise_for_status()
+            return len([todo for todo in response.json() if todo["completed"]])
+      check: |
+        import random
+        import jsonplaceholder as api
+
+        ids = [1, random.randint(2, 10)]
+        for i in ids:
+            expect_call("get_email", (i,), api.data["users"][i - 1]["email"])
+        expect_call("get_email", (999,), None)
+        for i in ids:
+            done = sum(t["completed"] for t in api.data["todos"] if t["userId"] == i)
+            expect_call("completed_count", (i,), done)
+
+        assert any(c["path"].startswith("/users") for c in api.calls), "Fetch users from the API with requests."
+        assert any("todos" in c["path"] for c in api.calls), "Fetch todos from the API with requests."
+        assert all(c["timeout"] is not None for c in api.calls), "Add a timeout to every request."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 53
+  - slug: rest-api
+    number: 53
+    title: REST API
+    summary: GET, POST, PUT, DELETE
+    minutes: 25
+    helpers: [jsonplaceholder]
+    explanation: |
+      A REST API is a common style for web services. Each thing, called a resource, has a URL such as `/posts/3`, and the HTTP method says what to do with it. It is CRUD carried over the web.
+    technical: |
+      | Method | Example | CRUD | Usual success code |
+      |--------|---------|------|--------------------|
+      | `GET` | `/posts`, `/posts/3` | Read | `200` |
+      | `POST` | `/posts` | Create | `201` |
+      | `PUT` | `/posts/3` | Replace | `200` |
+      | `PATCH` | `/posts/3` | Update some fields | `200` |
+      | `DELETE` | `/posts/3` | Delete | `200` or `204` |
+
+      ```python
+      import requests
+
+      URL = "https://jsonplaceholder.typicode.com/posts"
+      post = {"title": "Hello", "body": "My first post", "userId": 1}
+
+      created = requests.post(URL, json=post, timeout=10)
+      requests.put(f"{URL}/1", json=post, timeout=10)
+      requests.patch(f"{URL}/1", json={"title": "New title"}, timeout=10)
+      requests.delete(f"{URL}/1", timeout=10)
+      ```
+
+      The `json=` argument encodes the body and sets the `Content-Type` header. Real APIs often also need `headers={"Authorization": "Bearer <token>"}`.
+
+      **About JSONPlaceholder:** it replies as a real server would, but it does not save changes. A new post always gets id `101`, and looking that post up afterwards returns 404. For that reason the examples update and delete existing ids.
+
+      **Common mistakes:** sending `data=` instead of `json=`, calling `.json()` on an empty 204 response, and forgetting that PUT replaces the whole record, so fields you leave out are lost. Use PATCH to change one field.
+    real_world: |
+      Mobile apps, payment providers, GitHub and cloud platforms all expose REST APIs. Scripts use them to create tickets, update product listings or clean up old resources in bulk.
+    example_code: |
+      import requests
+
+      URL = "https://jsonplaceholder.typicode.com/posts"
+      post = {"title": "Hello", "body": "My first post", "userId": 1}
+
+      created = requests.post(URL, json=post, timeout=10)
+      print("POST", created.status_code, "id", created.json()["id"])
+
+      replaced = requests.put(f"{URL}/1", json={**post, "title": "Replaced"}, timeout=10)
+      print("PUT", replaced.status_code, replaced.json()["title"])
+
+      patched = requests.patch(f"{URL}/1", json={"title": "Patched"}, timeout=10)
+      print("PATCH", patched.status_code, patched.json()["title"], patched.json()["userId"])
+
+      print("DELETE", requests.delete(f"{URL}/1", timeout=10).status_code)
+    expected_output: |
+      POST 201 id 101
+      PUT 200 Replaced
+      PATCH 200 Patched 1
+      DELETE 200
+    exercise:
+      instructions: |
+        Write a small client for `https://jsonplaceholder.typicode.com/posts`:
+
+        - `create_post(title, body, user_id)` sends a POST with the fields `title`, `body` and `userId`, and returns the new post's id.
+        - `replace_post(post_id, post)` sends a PUT of the `post` dictionary and returns the response data.
+        - `rename_post(post_id, title)` sends a PATCH that changes only the title and returns the response data.
+        - `delete_post(post_id)` sends a DELETE and returns the status code.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        URL = "https://jsonplaceholder.typicode.com/posts"
+
+
+        def create_post(title, body, user_id):
+            pass
+
+
+        def replace_post(post_id, post):
+            pass
+
+
+        def rename_post(post_id, title):
+            pass
+
+
+        def delete_post(post_id):
+            pass
+      solution: |
+        import requests
+
+        URL = "https://jsonplaceholder.typicode.com/posts"
+
+
+        def create_post(title, body, user_id):
+            data = {"title": title, "body": body, "userId": user_id}
+            return requests.post(URL, json=data, timeout=10).json()["id"]
+
+
+        def replace_post(post_id, post):
+            return requests.put(f"{URL}/{post_id}", json=post, timeout=10).json()
+
+
+        def rename_post(post_id, title):
+            return requests.patch(f"{URL}/{post_id}", json={"title": title}, timeout=10).json()
+
+
+        def delete_post(post_id):
+            return requests.delete(f"{URL}/{post_id}", timeout=10).status_code
+      check: |
+        import jsonplaceholder as api
+
+        def expect_sent(method, path, fields=()):
+            match = [c for c in api.calls if c["method"] == method and c["path"] == path]
+            assert match, f"Expected a {method} request to {path}."
+            for field, value in dict(fields).items():
+                assert match[-1]["body"].get(field) == value, \
+                    f"The {method} body should include {field}={value!r}. Send it with json=."
+            return match[-1]
+
+        post = {"title": "Testing", "body": "Some text", "userId": 3}
+        new_id = func("create_post")("Testing", "Some text", 3)
+        expect_sent("POST", "/posts", post)
+        expect_equal("create_post()", new_id, 101)
+
+        result = func("replace_post")(7, dict(post))
+        expect_sent("PUT", "/posts/7", post)
+        expect_equal("replace_post()", result, {**post, "id": 7})
+
+        result = func("rename_post")(12, "Renamed")
+        expect_sent("PATCH", "/posts/12", {"title": "Renamed"})
+        expect_equal("rename_post()", result, {**api.data["posts"][11], "title": "Renamed"})
+
+        status = func("delete_post")(5)
+        sent = expect_sent("DELETE", "/posts/5")
+        expect_equal("delete_post()", status, sent["status"])
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 54
+  - slug: logging
+    number: 54
+    title: Logging
+    summary: logging
+    minutes: 20
+    explanation: |
+      Logs are a program's diary. They record what happened so you can understand problems later, especially on a server where nobody is watching. Compared with `print()`, the `logging` module adds severity levels, a consistent format and easy routing to files.
+    technical: |
+      Levels from least to most serious: `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`. Setting a level hides everything below it. The default is `WARNING`.
+
+      ```python
+      import logging
+
+      logging.basicConfig(
+          level=logging.INFO,
+          format="%(asctime)s %(levelname)s %(name)s: %(message)s",
+          filename="app.log",          # Leave out to log to the console
+      )
+      logger = logging.getLogger(__name__)
+
+      logger.info("Imported %d rows", 120)
+      try:
+          risky()
+      except ValueError:
+          logger.exception("Import failed")   # Includes the traceback
+      ```
+
+      - Create one logger per module with `logging.getLogger(__name__)`.
+      - Console logs go to the error stream by default, which this editor shows in red. `stream=sys.stdout` sends them to normal output.
+      - Passing values as extra arguments lets logging skip formatting when the level is disabled.
+
+      **Common mistakes:** calling `logging.info()` before `basicConfig()`, logging passwords or tokens, and logging everything at `ERROR`.
+    real_world: |
+      When a nightly job fails at 3 a.m., its log is the first place engineers look. Production systems collect logs centrally, search them by module and raise alerts on bursts of `ERROR` entries.
+    example_code: |
+      import logging
+      import sys
+
+      logging.basicConfig(stream=sys.stdout, level=logging.INFO,
+                          format="%(levelname)s [%(name)s] %(message)s")
+      log = logging.getLogger("shop")
+
+      stock = {"pen": 5, "lamp": 0}
+      for item, qty in stock.items():
+          log.debug("Checking %s", item)          # Hidden at INFO level
+          if qty == 0:
+              log.warning("%s is out of stock", item)
+          else:
+              log.info("Sold one %s", item)
+
+      log.error("Payment gateway unavailable")
+    expected_output: |
+      INFO [shop] Sold one pen
+      WARNING [shop] lamp is out of stock
+      ERROR [shop] Payment gateway unavailable
+    exercise:
+      instructions: |
+        Configure logging to write to the file `bank.log` at level `INFO`, in the format `LEVEL: message`, for example `INFO: Withdraw 20`.
+
+        Then complete `withdraw(balance, amount)`:
+
+        - If `amount` is more than `balance`, log `ERROR: Insufficient funds` and return the unchanged balance.
+        - Otherwise log `INFO: Withdraw <amount>` and return the new balance.
+      requires: [def, import]
+      starter_code: |
+        import logging
+
+        logger = logging.getLogger("bank")
+
+
+        def withdraw(balance, amount):
+            return balance - amount
+      solution: |
+        import logging
+
+        logging.basicConfig(filename="bank.log", level=logging.INFO, format="%(levelname)s: %(message)s")
+        logger = logging.getLogger("bank")
+
+
+        def withdraw(balance, amount):
+            if amount > balance:
+                logger.error("Insufficient funds")
+                return balance
+            logger.info("Withdraw %s", amount)
+            return balance - amount
+      check: |
+        import logging
+        expect_call("withdraw", (100, 30), 70)
+        expect_call("withdraw", (50, 80), 50)
+        expect_call("withdraw", (40, 40), 0)
+        for handler in logging.getLogger().handlers + logging.getLogger("bank").handlers:
+            handler.flush()
+        lines = read_file("bank.log").strip().splitlines()
+        want = ["INFO: Withdraw 30", "ERROR: Insufficient funds", "INFO: Withdraw 40"]
+        assert lines[-3:] == want, f"bank.log ends with {lines[-3:]}, expected {want}."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 55
+  - slug: debugging
+    number: 55
+    title: Debugging
+    summary: VS Code debugger
+    minutes: 25
+    explanation: |
+      Debugging is finding out why a program behaves differently from what you expect. A debugger lets you pause the program on a chosen line, look at the variables and step forward one line at a time. It is far quicker than guessing.
+    technical: |
+      **Using the VS Code debugger**
+
+      1. Click to the left of a line number (or press `F9`) to add a **breakpoint**.
+      2. Press `F5` and choose to debug the current Python file.
+      3. When execution pauses, inspect the **Variables** panel and add expressions to **Watch**.
+      4. Move through the code:
+
+      | Action | Key | Effect |
+      |--------|-----|--------|
+      | Continue | `F5` | Run to the next breakpoint |
+      | Step Over | `F10` | Run this line without entering functions |
+      | Step Into | `F11` | Enter the function being called |
+      | Step Out | `Shift+F11` | Finish the current function |
+      | Stop | `Shift+F5` | End debugging |
+
+      Right-click a breakpoint to add a condition, such as `i == 500`. In a terminal, adding `breakpoint()` to your code opens Python's built-in debugger `pdb`. That needs an interactive terminal, so it will not work in this editor.
+
+      **A method for any bug:** reproduce it, read the whole error message from the last line up, check your assumptions about the values involved, and change one thing at a time.
+
+      **Common mistakes:** changing many things at once and skimming past the error message.
+    real_world: |
+      Suppose some invoices are off by one cent. A developer sets a breakpoint in the totals function, runs the failing invoice and watches intermediate values until the wrong rounding step appears. Afterwards they add a test so the bug stays fixed.
+    example_code: |
+      def average(scores):
+          total = 0
+          for i in range(1, len(scores)):   # Bug: skips the first score
+              total += scores[i]
+          return total / len(scores)
+
+
+      def fixed_average(scores):
+          total = 0
+          for score in scores:
+              total += score
+              print(f"  trace: added {score}, total={total}")
+          return total / len(scores)
+
+
+      scores = [90, 60, 60]
+      print("Buggy:", average(scores))
+      print("Fixed:", fixed_average(scores))
+    expected_output: |
+      Buggy: 40.0
+        trace: added 90, total=90
+        trace: added 60, total=150
+        trace: added 60, total=210
+      Fixed: 70.0
+    exercise:
+      instructions: |
+        `invoice_total(items, discount)` has **three** bugs. Each item is a `(price, quantity)` pair. The function should add up price times quantity for every item, then subtract `discount` percent. Fix it so that `invoice_total([(10, 2), (30, 1)], 10)` returns `45.0`.
+      requires: [def]
+      starter_code: |
+        def invoice_total(items, discount):
+            total = 0
+            for i in range(len(items) - 1):
+                price, quantity = items[i]
+                total += price + quantity
+            return total - total * discount
+      solution: |
+        def invoice_total(items, discount):
+            total = 0
+            for price, quantity in items:
+                total += price * quantity
+            return total - total * discount / 100
+      check: |
+        expect_call("invoice_total", ([(10, 2), (30, 1)], 10), 45.0)
+        expect_call("invoice_total", ([(8, 5)], 0), 40.0)
+        expect_call("invoice_total", ([(20, 1), (5, 4), (60, 1)], 25), 75.0)
+        expect_call("invoice_total", ([], 10), 0.0)
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 56
+  - slug: unit-testing
+    number: 56
+    title: Unit testing
+    summary: unittest, pytest
+    minutes: 30
+    explanation: |
+      A unit test is a small piece of code that checks one function automatically. A suite of tests runs in seconds, so after any change you quickly learn whether you broke something that used to work.
+    technical: |
+      Tests usually live in files named `test_*.py`, with each test named `test_*`.
+
+      **unittest** is built into Python:
+
+      ```python
+      import unittest
+      from pricing import with_tax
+
+      class TestPricing(unittest.TestCase):
+          def test_adds_tax(self):
+              self.assertEqual(with_tax(100, 10), 110)
+
+          def test_rejects_negative(self):
+              with self.assertRaises(ValueError):
+                  with_tax(-1, 10)
+      ```
+
+      Run `python -m unittest`.
+
+      **pytest** is a popular alternative with plainer syntax:
+
+      ```python
+      import pytest
+      from pricing import with_tax
+
+      def test_adds_tax():
+          assert with_tax(100, 10) == 110
+
+      def test_rejects_negative():
+          with pytest.raises(ValueError):
+              with_tax(-1, 10)
+      ```
+
+      Run `python -m pytest`. pytest also runs unittest tests.
+
+      Cover a normal case, the edge cases and invalid input. Use `setUp()` in unittest or a **fixture** in pytest to prepare shared data.
+
+      **Common mistakes:** testing only the happy path, forgetting that test names must start with `test`, and writing tests that depend on each other's results.
+    real_world: |
+      Teams run their tests automatically on every proposed change and block the merge when one fails. Before fixing a bug, developers often write a test that reproduces it, so the same bug cannot quietly return.
+    example_code: |
+      import sys
+      import unittest
+
+
+      def with_tax(price, percent):
+          if price < 0:
+              raise ValueError("negative price")
+          return price + price * percent / 100
+
+
+      class TestWithTax(unittest.TestCase):
+          def test_adds_tax(self):
+              self.assertEqual(with_tax(200, 10), 220)
+
+          def test_zero_tax(self):
+              self.assertEqual(with_tax(50, 0), 50)
+
+          def test_rejects_negative(self):
+              with self.assertRaises(ValueError):
+                  with_tax(-5, 10)
+
+
+      # exit=False keeps the program going after the tests
+      result = unittest.main(argv=["main.py"], exit=False,
+                             testRunner=unittest.TextTestRunner(stream=sys.stdout)).result
+      print("Tests run:", result.testsRun)
+      print("All passed:", result.wasSuccessful())
+    expected_output: |
+      ...
+      ----------------------------------------------------------------------
+      Ran 3 tests in 0.000s
+
+      OK
+      Tests run: 3
+      All passed: True
+    expected_pattern: '\.\.\.\n-+\nRan 3 tests in [\d.]+s\n\nOK\nTests run: 3\nAll passed: True'
+    exercise:
+      instructions: |
+        Write at least **two** tests for `discount(total)` from `pricing.py`. It should return `total - 10` when `total` is **100 or more**, and `total` otherwise.
+
+        Use pytest-style `test_...` functions with `assert`, or a `unittest.TestCase` class. Do not use fixtures. The checker confirms that your tests pass on the real function and **fail** on broken versions, including one that gets the boundary at 100 wrong.
+      files:
+        pricing.py: |
+          def discount(total):
+              if total >= 100:
+                  return total - 10
+              return total
+      starter_code: |
+        from pricing import discount
+
+
+        # Add your tests here
+
+      solution: |
+        from pricing import discount
+
+
+        def test_below_threshold():
+            assert discount(99) == 99
+
+
+        def test_at_threshold():
+            assert discount(100) == 90
+
+
+        def test_above_threshold():
+            assert discount(250) == 240
+      check: |
+        import io, unittest, pricing
+
+        original = pricing.discount
+        funcs = [f for n, f in user.items() if n.startswith("test") and callable(f) and not isinstance(f, type)]
+        cases = [c for c in list(user.values()) if isinstance(c, type) and issubclass(c, unittest.TestCase)]
+        loader = unittest.TestLoader()
+        count = len(funcs) + sum(loader.loadTestsFromTestCase(c).countTestCases() for c in cases)
+        assert count >= 2, f"Write at least two tests. Found {count}."
+
+        def failures(impl):
+            current = pricing.discount
+            pricing.discount = impl
+            for name, value in list(user.items()):
+                if value is current:
+                    user[name] = impl
+            failed = 0
+            for f in funcs:
+                try:
+                    f()
+                except BaseException:
+                    failed += 1
+            for c in cases:
+                result = unittest.TestResult()
+                loader.loadTestsFromTestCase(c).run(result)
+                failed += len(result.failures) + len(result.errors)
+            return failed
+
+        assert failures(original) == 0, "Your tests fail on the correct discount(). Check your expected values."
+        broken = [
+            (lambda t: t, "never applies the discount"),
+            (lambda t: t - 10, "always applies the discount"),
+            (lambda t: t - 10 if t > 100 else t, "treats exactly 100 wrongly"),
+        ]
+        for impl, problem in broken:
+            assert failures(impl) > 0, f"Your tests miss a bug: a version that {problem} still passes."
+      tests:
+        - {}
+   
