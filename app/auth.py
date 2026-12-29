@@ -11,7 +11,7 @@ from flask import (
 )
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from . import models
+from . import models, sheets
 
 bp = Blueprint("auth", __name__)
 
@@ -57,6 +57,16 @@ def init_app(app):
         return None
 
 
+def admin_required(view):
+    @wraps(view)
+    @login_required
+    def wrapped(*args, **kwargs):
+        if g.user["role"] != "admin":
+            abort(403, description="This page is only for admin accounts.")
+        return view(*args, **kwargs)
+    return wrapped
+
+
 def login_required(view):
     @wraps(view)
     def wrapped(*args, **kwargs):
@@ -100,8 +110,10 @@ def register():
         elif password != confirm:
             error = "The passwords do not match."
         else:
-            user_id = models.create_user(username, generate_password_hash(password))
+            role = "admin" if username.lower() == current_app.config["ADMIN_USERNAME"].lower() else "user"
+            user_id = models.create_user(username, generate_password_hash(password), role=role)
             if user_id is not None:
+                sheets.schedule_sync(user_id)
                 _start_session(user_id)
                 return redirect(url_for("views.dashboard"))
             error = "That username is already taken."
@@ -119,6 +131,9 @@ def login():
         user = models.get_user_by_name(username)
         valid = check_password_hash(user["password_hash"] if user else _DUMMY_HASH, password)
         if user and valid:
+            models.promote_admin(current_app.config["ADMIN_USERNAME"])
+            user = models.get_user(user["id"])
+            sheets.schedule_sync(user["id"])
             _start_session(user["id"])
             return redirect(_safe_next())
         error = "Incorrect username or password."

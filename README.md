@@ -22,14 +22,30 @@ To stop the app and keep your data, run `docker compose down`. Add `--profile ai
 
 ### Settings
 
-Set these in your shell or in a `.env` file next to `compose.yaml`.
+Copy `.env.example` to `.env` next to `compose.yaml`, then edit the values. You can also set them in your shell.
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `APP_PORT` | `5000` | Port on `127.0.0.1` |
 | `SECRET_KEY` | generated in the data volume | Signs session cookies |
 | `ALLOW_REGISTRATION` | `true` | Set to `false` to close sign-ups |
+| `ADMIN_USERNAME` | empty | Local username that receives the `admin` role |
+| `SHEETS_SCRIPT_URL` | empty | Google Apps Script web app URL for class progress |
+| `SHEETS_SECRET` | empty | Shared secret that the Apps Script checks |
 | `OLLAMA_MODEL` | `qwen2.5:0.5b` | Model pulled by the `ai` profile |
+
+## Shared class progress
+
+Each learner still runs this project on their own computer. Passwords stay in the local SQLite database. When `SHEETS_SCRIPT_URL` and `SHEETS_SECRET` are set, the app sends a progress summary to a Google Sheet: username, role, completed lessons, exercises passed and last activity. Saved code and notes stay local.
+
+1. Create a Google Sheet.
+2. Open **Extensions → Apps Script**, paste `docs/google-apps-script.js`, and save.
+3. In Apps Script, open **Project Settings → Script properties** and add `SHEETS_SECRET`.
+4. Deploy as a web app that runs as you and is accessible to anyone with the URL.
+5. Put the web app URL, the same secret, and `ADMIN_USERNAME` in `.env`, then restart with `docker compose up --build -d`.
+6. Register or log in with the admin username and open **Admin**. That page reads the **Users** and **Progress** tabs.
+
+If the sheet is unreachable, the local app keeps working and retries the sync later.
 
 ## How code execution works
 

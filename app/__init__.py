@@ -57,6 +57,9 @@ def create_app(config=None):
         CONTENT_DIR=str(ROOT / "content"),
         RUNNER_URL=os.environ.get("RUNNER_URL", "http://127.0.0.1:8000"),
         ALLOW_REGISTRATION=os.environ.get("ALLOW_REGISTRATION", "true").lower() in ("1", "true", "yes"),
+        ADMIN_USERNAME=os.environ.get("ADMIN_USERNAME", "").strip(),
+        SHEETS_SCRIPT_URL=os.environ.get("SHEETS_SCRIPT_URL", "").strip(),
+        SHEETS_SECRET=os.environ.get("SHEETS_SECRET", "").strip(),
         MAX_CONTENT_LENGTH=256 * 1024,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
@@ -71,11 +74,16 @@ def create_app(config=None):
     app.teardown_appcontext(models.close_db)
     app.jinja_env.filters["markdown"] = render_markdown
 
-    from . import api, auth, views
+    from . import api, auth, sheets, views
 
     auth.init_app(app)
     app.register_blueprint(views.bp)
     app.register_blueprint(api.bp)
+
+    with app.app_context():
+        models.promote_admin(app.config["ADMIN_USERNAME"])
+        if not app.config.get("TESTING"):
+            sheets.flush_pending()
 
     @app.get("/health")
     def health():

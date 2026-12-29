@@ -11,6 +11,7 @@ CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     username TEXT NOT NULL UNIQUE COLLATE NOCASE,
     password_hash TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'user',
     created_at TEXT NOT NULL
 );
 
@@ -56,6 +57,12 @@ CREATE TABLE IF NOT EXISTS tutorial_progress (
     updated_at TEXT,
     PRIMARY KEY (user_id, tutorial_id)
 );
+
+CREATE TABLE IF NOT EXISTS sheet_sync (
+    user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    queued_at TEXT NOT NULL,
+    last_error TEXT NOT NULL DEFAULT ''
+);
 """
 
 PROGRESS_COLUMNS = """
@@ -90,6 +97,9 @@ def init_db(conn):
     for name, default in added.items():
         if name not in columns:
             conn.execute(f"ALTER TABLE tutorials ADD COLUMN {name} TEXT NOT NULL DEFAULT {default}")
+    user_columns = {row["name"] for row in conn.execute("PRAGMA table_info(users)")}
+    if "role" not in user_columns:
+        conn.execute("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'")
     conn.commit()
 
 
@@ -107,12 +117,12 @@ def close_db(_exc=None):
 
 # Users
 
-def create_user(username, password_hash):
+def create_user(username, password_hash, role="user"):
     db = get_db()
     try:
         cur = db.execute(
-            "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
-            (username, password_hash, now()),
+            "INSERT INTO users (username, password_hash, role, created_at) VALUES (?, ?, ?, ?)",
+            (username, password_hash, role, now()),
         )
         db.commit()
     except sqlite3.IntegrityError:
@@ -127,6 +137,95 @@ def get_user(user_id):
 
 def get_user_by_name(username):
     return get_db().execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+
+
+def list_users():
+    return get_db().execute(
+        "SELECT id, username, role, created_at FROM users ORDER BY username COLLATE NOCASE"
+    ).fetchall()
+
+
+def promote_admin(username):
+    name = (username or "").strip()
+    if not name:
+        return
+    db = get_db()
+    db.execute("UPDATE users SET role = 'admin' WHERE username = ?", (name,))
+    db.commit()
+
+
+def queue_sync(user_id):
+    db = get_db()
+    db.execute(
+        "INSERT INTO sheet_sync (user_id, queued_at, last_error) VALUES (?, ?, '') "
+        "ON CONFLICT (user_id) DO UPDATE SET queued_at = excluded.queued_at",
+        (user_id, now()),
+    )
+    db.commit()
+
+
+def pending_sync_ids(conn=None):
+    db = conn or get_db()
+    return [row["user_id"] for row in db.execute("SELECT user_id FROM sheet_sync ORDER BY queued_at")]
+
+
+def clear_sync(user_id, conn=None):
+    db = conn or get_db()
+    db.execute("DELETE FROM sheet_sync WHERE user_id = ?", (user_id,))
+    db.commit()
+
+
+def mark_sync_error(user_id, message, conn=None):
+    db = conn or get_db()
+    db.execute("UPDATE sheet_sync SET last_error = ? WHERE user_id = ?", (message[:300], user_id))
+    db.commit()
+
+
+def sheet_payload(user_id, conn=None):
+    db = conn or get_db()
+    user = db.execute("SELECT id, username, role, created_at FROM users WHERE id = ?", (user_id,)).fetchone()
+    if user is None:
+        return None
+    lessons = db.execute(
+        """
+        SELECT t.title, t.slug, t.number,
+               COALESCE(p.is_completed, 0) AS is_completed,
+               COALESCE(p.exercise_passed, 0) AS exercise_passed,
+               p.last_visited_at
+        FROM tutorials t
+        LEFT JOIN tutorial_progress p ON p.tutorial_id = t.id AND p.user_id = ?
+        WHERE t.active = 1
+        ORDER BY t.number
+        """,
+        (user_id,),
+    ).fetchall()
+    total = len(lessons)
+    completed = sum(row["is_completed"] for row in lessons)
+    exercises = sum(row["exercise_passed"] for row in lessons)
+    visited = [row for row in lessons if row["last_visited_at"]]
+    last_activity = max((row["last_visited_at"] for row in visited), default=user["created_at"])
+    current = next((row for row in lessons if row["last_visited_at"] and not row["is_completed"]), None)
+    if current is None:
+        current = next((row for row in lessons if not row["is_completed"]), None)
+    stamp = now()
+    return {
+        "user": {
+            "username": user["username"],
+            "role": user["role"] or "user",
+            "last_activity": last_activity,
+            "updated_at": stamp,
+        },
+        "progress": {
+            "username": user["username"],
+            "completed": completed,
+            "total": total,
+            "exercises_passed": exercises,
+            "percent": _percent(completed, total),
+            "current_lesson": current["title"] if current else "Finished",
+            "last_activity": last_activity,
+            "updated_at": stamp,
+        },
+    }
 
 
 # Lessons and progress

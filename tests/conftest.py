@@ -40,7 +40,8 @@ class Client:
 @pytest.fixture
 def app(tmp_path):
     return create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "SECRET_KEY": "test",
-                       "RUNNER_EXECUTOR": executor.execute})
+                       "RUNNER_EXECUTOR": executor.execute, "ADMIN_USERNAME": "",
+                       "SHEETS_SCRIPT_URL": "", "SHEETS_SECRET": ""})
 
 
 @pytest.fixture

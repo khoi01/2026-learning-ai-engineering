@@ -2,7 +2,7 @@
 
 from flask import Blueprint, abort, g, jsonify, request
 
-from . import checker, models, runner_client
+from . import checker, models, runner_client, sheets
 from .auth import login_required
 
 bp = Blueprint("api", __name__, url_prefix="/api")
@@ -105,6 +105,7 @@ def completion(slug):
         abort(400, description="'is_completed' must be true or false.")
     if value != lesson["is_completed"]:
         models.set_completed(g.user["id"], lesson["id"], value)
+        sheets.schedule_sync(g.user["id"])
     return jsonify(_summary(slug))
 
 
@@ -150,6 +151,7 @@ def check(slug):
     result = checker.check_exercise(lesson["exercise"], code)
     if result["passed"]:
         models.set_exercise_passed(g.user["id"], lesson["id"])
+        sheets.schedule_sync(g.user["id"])
     result["exercise_passed"] = result["passed"] or lesson["exercise_passed"]
     return jsonify(result)
 

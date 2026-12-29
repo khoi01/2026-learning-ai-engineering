@@ -147,14 +147,86 @@ def test_old_database_is_migrated(tmp_path):
     conn = sqlite3.connect(path)
     conn.executescript(SCHEMA.replace("example_files TEXT NOT NULL DEFAULT '{}',", "")
                        .replace("helpers TEXT NOT NULL DEFAULT '[]',", "")
-                       .replace("example_edit TEXT NOT NULL DEFAULT 'null',", ""))
+                       .replace("example_edit TEXT NOT NULL DEFAULT 'null',", "")
+                       .replace("role TEXT NOT NULL DEFAULT 'user',", ""))
     conn.close()
     create_app({"DATA_DIR": str(tmp_path), "DATABASE": str(path), "SECRET_KEY": "t"})
+    conn = sqlite3.connect(path)
+    columns = {row[1] for row in conn.execute("PRAGMA table_info(users)")}
+    conn.close()
+    assert "role" in columns
 
 
 def test_runner_unavailable(client, app):
     app.config.update(RUNNER_EXECUTOR=None, RUNNER_URL="http://127.0.0.1:9")
     assert client.send("POST", "/api/run", {"code": "print(1)"}).status_code == 503
+
+
+def test_admin_page_and_roles(tmp_path):
+    app = create_app({"TESTING": True, "DATA_DIR": str(tmp_path), "SECRET_KEY": "test",
+                      "ADMIN_USERNAME": "boss", "SHEETS_SCRIPT_URL": "", "SHEETS_SECRET": ""})
+    learner = Client(app).register("alice")
+    assert learner.get("/admin").status_code == 403
+    admin = Client(app).register("boss")
+    page = admin.get("/admin")
+    assert page.status_code == 200
+    html = page.get_data(as_text=True)
+    assert "Class progress" in html and "Google Sheets is not connected yet" in html
+    assert "Admin" in admin.get("/").get_data(as_text=True)
+    assert "Admin" not in learner.get("/").get_data(as_text=True)
+
+
+def test_progress_syncs_without_passwords(tmp_path):
+    posted = []
+
+    def fake_post(body):
+        posted.append(body)
+        if body["action"] == "roster":
+            users = [item["user"] for item in posted if item["action"] == "upsert"]
+            progress = [item["progress"] for item in posted if item["action"] == "upsert"]
+            return {"ok": True, "users": users[-1:] and users, "progress": progress}
+        return {"ok": True}
+
+    app = create_app({
+        "TESTING": True, "DATA_DIR": str(tmp_path), "SECRET_KEY": "test",
+        "ADMIN_USERNAME": "boss",
+        "SHEETS_SCRIPT_URL": "https://script.google.com/macros/s/demo/exec",
+        "SHEETS_SECRET": "class-secret",
+        "SHEETS_POST": fake_post,
+        "RUNNER_EXECUTOR": None,
+    })
+    admin = Client(app).register("boss")
+    admin.send("PUT", "/api/tutorials/hello-world/completion", {"is_completed": True})
+    upserts = [item for item in posted if item["action"] == "upsert"]
+    assert upserts
+    latest = upserts[-1]
+    assert latest["secret"] == "class-secret"
+    assert latest["user"]["username"] == "boss" and latest["user"]["role"] == "admin"
+    assert latest["progress"]["completed"] == 1
+    assert "password" not in latest and "password_hash" not in latest["user"]
+    html = admin.get("/admin").get_data(as_text=True)
+    assert "boss" in html and "hello-world" not in html
+    assert "Hello World" in html or "Python installation" in html or "Finished" in html or "%" in html
+
+
+def test_sheet_outage_keeps_local_progress(tmp_path):
+    def fail(_body):
+        raise RuntimeError("offline")
+
+    app = create_app({
+        "TESTING": True, "DATA_DIR": str(tmp_path), "SECRET_KEY": "test",
+        "SHEETS_SCRIPT_URL": "https://script.google.com/macros/s/demo/exec",
+        "SHEETS_SECRET": "class-secret",
+        "SHEETS_POST": fail,
+        "ADMIN_USERNAME": "",
+    })
+    client = Client(app).register("alice")
+    resp = client.send("PUT", "/api/tutorials/hello-world/completion", {"is_completed": True})
+    assert resp.status_code == 200 and resp.get_json()["is_completed"]
+    conn = sqlite3.connect(app.config["DATABASE"])
+    queued = conn.execute("SELECT COUNT(*) FROM sheet_sync").fetchone()[0]
+    conn.close()
+    assert queued == 1
 
 
 def test_reseed_keeps_progress(client, app):

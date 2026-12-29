@@ -1,9 +1,9 @@
 """HTML pages."""
 
-from flask import Blueprint, abort, g, render_template
+from flask import Blueprint, abort, g, redirect, render_template, url_for
 
-from . import models
-from .auth import login_required
+from . import models, sheets
+from .auth import admin_required, login_required
 
 bp = Blueprint("views", __name__)
 
@@ -22,6 +22,7 @@ def lesson(slug):
     if current is None:
         abort(404, description="That lesson does not exist.")
     models.mark_visited(user_id, current["id"])
+    sheets.schedule_sync(user_id)
 
     lessons = models.list_lessons(user_id)
     index = next(i for i, item in enumerate(lessons) if item["id"] == current["id"])
@@ -53,3 +54,30 @@ def lesson(slug):
         next_lesson=lessons[index + 1] if index + 1 < len(lessons) else None,
         state=state,
     )
+
+
+@bp.get("/admin")
+@admin_required
+def admin():
+    sheets.flush_pending()
+    roster, error = None, None
+    if sheets.configured():
+        try:
+            roster = sheets.fetch_roster()
+        except Exception as exc:
+            error = str(exc)
+    return render_template(
+        "admin.html",
+        configured=sheets.configured(),
+        roster=roster,
+        error=error,
+        local_users=models.list_users(),
+    )
+
+
+@bp.post("/admin/sync")
+@admin_required
+def admin_sync():
+    sheets.schedule_sync(g.user["id"])
+    sheets.flush_pending()
+    return redirect(url_for("views.admin"))
