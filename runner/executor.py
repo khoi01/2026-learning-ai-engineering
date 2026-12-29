@@ -14,7 +14,7 @@ from pathlib import Path
 
 HARNESS = str(Path(__file__).with_name("harness.py"))
 IS_POSIX = os.name == "posix"
-FILE_RE = re.compile(r"(\w[\w-]*/)*(\.env|[\w-][\w.-]*\.(py|txt|csv|json|log|md|sql|cfg))")
+FILE_RE = re.compile(r"(\w[\w-]*/)*(\.env|Dockerfile|[\w-][\w.-]*\.(py|txt|csv|json|log|md|sql|cfg|html|yaml))")
 HELPERS_DIR = Path(HARNESS).with_name("helpers")
 
 TIMEOUT = float(os.environ.get("RUNNER_TIMEOUT", "5"))
@@ -149,7 +149,7 @@ def execute(code, stdin="", mode="live", check="", timeout=None, files=None, hel
     files = files or {}
     helpers = helpers or []
     # Lessons that call a web API get extra time for network latency.
-    timeout = timeout or (max(TIMEOUT, NETWORK_TIMEOUT) if helpers else TIMEOUT)
+    timeout = timeout or (max(TIMEOUT, NETWORK_TIMEOUT) if "jsonplaceholder" in helpers else TIMEOUT)
     for name in helpers:
         if not re.fullmatch(r"\w+", name) or not (HELPERS_DIR / f"{name}.py").exists():
             raise ValueError(f"Unknown helper: {name}")

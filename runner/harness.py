@@ -51,6 +51,7 @@ def learner_input(prompt=""):
 
 
 PROJECT_PREFIX = os.path.join(os.getcwd(), "")
+TRIM_TRACEBACKS = False
 
 
 def show_error(exc):
@@ -59,6 +60,9 @@ def show_error(exc):
         tb = tb.tb_next
     summary = traceback.TracebackException.from_exception(exc.with_traceback(tb))
     stack = [frame for frame in summary.stack if frame.filename != __file__]
+    if TRIM_TRACEBACKS:
+        # Hide framework internals so the learner sees their own lines.
+        stack = [f for f in stack if f.filename == "main.py" or f.filename.startswith(PROJECT_PREFIX)] or stack
     summary.stack = traceback.StackSummary.from_list(stack)
     text = "".join(summary.format())
     # Show supporting files by their path inside the project.
@@ -80,7 +84,9 @@ def prepare_databases():
 
 
 def load_helpers():
+    global TRIM_TRACEBACKS
     names = [n for n in os.environ.pop("HARNESS_HELPERS", "").split(",") if n]
+    TRIM_TRACEBACKS = "flask_lab" in names
     if names:
         sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "helpers"))
         for name in names:
@@ -94,9 +100,9 @@ def main():
     prepare_databases()
 
     builtins.input = learner_input
-    sys.argv = ["main.py"]
     sys.path.insert(0, os.getcwd())
-    load_helpers()
+    load_helpers()  # Helpers may read the run mode from sys.argv.
+    sys.argv = ["main.py"]
 
     import types
 

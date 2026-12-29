@@ -38,7 +38,7 @@ def test_login_logout_and_validation(client, app):
 
 def test_lessons_render_and_hide_solutions(client):
     lessons = client.get("/api/tutorials").get_json()["tutorials"]
-    assert [item["number"] for item in lessons] == list(range(1, 57))
+    assert [item["number"] for item in lessons] == list(range(1, 66))
     for item in lessons:
         assert client.get(f"/learn/{item['slug']}").status_code == 200
     detail = client.get(LESSON).get_json()
@@ -104,6 +104,27 @@ def test_supporting_files(client):
     assert "shop/billing.py" in client.get("/learn/packages").get_data(as_text=True)
 
 
+def test_editable_files(client):
+    for part in ("example", "exercise"):
+        body = {"code": "FROM python:3.12-slim\nEXPOSE 8000", "slug": "docker", "part": part}
+        run = client.send("POST", "/api/run", body).get_json()
+        assert run["stdout"] == "Base image: python:3.12-slim\nExpose port: 8000\n"
+        body["code"] = "import os"
+        run = client.send("POST", "/api/run", body).get_json()
+        assert run["status"] == "error" and "not a Dockerfile instruction" in run["stderr"]
+
+    run = client.send("POST", "/api/run", {"code": "services: [", "slug": "docker-compose",
+                                           "part": "exercise"}).get_json()
+    assert run["status"] == "error" and "not valid YAML" in run["stderr"]
+
+    check = client.send("POST", "/api/tutorials/docker/exercise/check", {"code": "FROM alpine"}).get_json()
+    assert not check["passed"] and "python:3.12-slim" in check["message"]
+
+    page = client.get("/learn/html-templates").get_data(as_text=True)
+    assert '<span class="file">templates/scores.html</span>' in page
+    assert '<span class="file">main.py</span>' in client.get("/learn/flask").get_data(as_text=True)
+
+
 def test_structure_and_function_checks(client):
     url = "/api/tutorials/while-loops/exercise/check"
     resp = client.send("POST", url, {"code": "print('Months needed: 4')"}).get_json()
@@ -125,7 +146,8 @@ def test_old_database_is_migrated(tmp_path):
     path = tmp_path / "old.db"
     conn = sqlite3.connect(path)
     conn.executescript(SCHEMA.replace("example_files TEXT NOT NULL DEFAULT '{}',", "")
-                       .replace("helpers TEXT NOT NULL DEFAULT '[]',", ""))
+                       .replace("helpers TEXT NOT NULL DEFAULT '[]',", "")
+                       .replace("example_edit TEXT NOT NULL DEFAULT 'null',", ""))
     conn.close()
     create_app({"DATA_DIR": str(tmp_path), "DATABASE": str(path), "SECRET_KEY": "t"})
 

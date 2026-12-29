@@ -11,13 +11,27 @@
 </button>
 {% endmacro %}
 
-{% macro editor(kind, stdin, files) %}
+{% macro editor(kind, stdin, files, edit) %}
 {% if 'jsonplaceholder' in lesson.get('helpers', []) %}
 <p class="small muted practice-note">This lesson can reach <code>https://jsonplaceholder.typicode.com</code> with <code>requests</code>. Changes you send are simulated and never saved.</p>
 {% endif %}
+{% if 'flask_lab' in lesson.get('helpers', []) and not edit %}
+<p class="small muted practice-note">This editor can't host a web server, so <code>app.run()</code> is skipped. Send requests to your app with <code>app.test_client()</code>.</p>
+{% endif %}
+{% if edit and 'containers' in lesson.get('helpers', []) %}
+<p class="small muted practice-note">You're editing <code>{{ edit.file }}</code>. Run reads the file and summarizes what it describes. Docker itself doesn't run here.</p>
+{% elif edit %}
+<p class="small muted practice-note">You're editing <code>{{ edit.file }}</code>. Run uses it with the <code>main.py</code> below.</p>
+<div class="support-files">
+  <details class="support-file" open>
+    <summary>main.py <span class="file-note">runs your file</span></summary>
+    <pre><code>{{ edit.driver.rstrip() }}</code></pre>
+  </details>
+</div>
+{% endif %}
 {% if files %}
 <div class="support-files">
-  <p class="small muted">A fresh copy of these files is placed next to <code>main.py</code> for each run.</p>
+  <p class="small muted">A fresh copy of these files is placed {{ 'in the project folder' if edit else 'next to' }}{% if not edit %} <code>main.py</code>{% endif %} for each run.</p>
   {% for name, source in files.items() %}
   <details class="support-file" {% if source.strip() %}open{% endif %}>
     <summary>{{ name }}{% if name.endswith('.sql') %} <span class="file-note">sets up {{ name[:-4] }}.db</span>{% endif %}</summary>
@@ -28,7 +42,7 @@
 {% endif %}
 <div class="editor" data-editor="{{ kind }}">
   <div class="editor-bar">
-    <span class="file">main.py</span>
+    <span class="file">{{ edit.file if edit else 'main.py' }}</span>
     <span class="save-state" data-save-state aria-live="polite"></span>
     <button type="button" class="btn btn-small btn-ghost" data-reset>Reset</button>
     <button type="button" class="btn btn-small {{ 'btn-ghost' if kind == 'exercise' else 'btn-run' }}"
@@ -37,7 +51,7 @@
     <button type="button" class="btn btn-small btn-run" data-check>Check answer</button>
     {% endif %}
   </div>
-  <textarea class="editor-fallback" aria-label="Python code" spellcheck="false">{{ state[kind].code }}</textarea>
+  <textarea class="editor-fallback" aria-label="{{ edit.file if edit else 'Python code' }}" spellcheck="false">{{ state[kind].code }}</textarea>
   {% if stdin %}
   <div class="stdin">
     <label for="stdin-{{ kind }}">Program input <em>(one line for each <code>input()</code>)</em></label>
@@ -108,7 +122,7 @@
     <section class="card" id="example">
       <h2>Example</h2>
       <p class="muted">Run the example, then change it and run it again. Your edits are saved automatically.</p>
-      {{ editor("example", lesson.example_stdin, lesson.example_files) }}
+      {{ editor("example", lesson.example_stdin, lesson.example_files, lesson.example_edit) }}
       <h3>Compiler output</h3>
       <div class="outputs">
         <div>
@@ -128,7 +142,7 @@
         <span class="badge badge-green" data-passed {% if not lesson.exercise_passed %}hidden{% endif %}>✓ Passed</span>
       </div>
       <div class="prose">{{ lesson.exercise.instructions | markdown }}</div>
-      {{ editor("exercise", lesson.exercise.sample_stdin, lesson.exercise.files) }}
+      {{ editor("exercise", lesson.exercise.sample_stdin, lesson.exercise.files, lesson.exercise.get('edit')) }}
       <div data-output-wrap="exercise" hidden>
         <div class="out-label">Your output <span data-meta="exercise"></span></div>
         <pre class="output" data-output="exercise" aria-live="polite"></pre>

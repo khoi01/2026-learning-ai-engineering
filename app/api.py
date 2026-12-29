@@ -136,9 +136,10 @@ def run():
         lesson = _lesson_or_404(slug)
         helpers = lesson["helpers"]
         if data.get("part") == "exercise":
-            files = lesson["exercise"].get("files", {})
+            code, files = checker.prepare_run(
+                lesson["exercise"].get("edit"), code, lesson["exercise"].get("files", {}))
         else:
-            files = lesson["example_files"]
+            code, files = checker.prepare_run(lesson["example_edit"], code, lesson["example_files"])
     return jsonify(runner_client.execute(code, stdin, files, helpers))
 
 

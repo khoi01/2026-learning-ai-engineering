@@ -8,8 +8,10 @@ import yaml
 
 from .checker import CONSTRUCTS
 
-FILE_RE = re.compile(r"^(\w[\w-]*/)*(\.env|[\w-][\w.-]*\.(py|txt|csv|json|log|md|sql|cfg))$")
-HELPERS = {"jsonplaceholder"}  # Modules in runner/helpers, loaded before main.py runs.
+FILE_RE = re.compile(
+    r"^(\w[\w-]*/)*(\.env|Dockerfile|[\w-][\w.-]*\.(py|txt|csv|json|log|md|sql|cfg|html|yaml))$")
+# Modules in runner/helpers, loaded before main.py runs.
+HELPERS = {"jsonplaceholder", "flask_lab", "containers"}
 
 REQUIRED = (
     "slug", "number", "title", "summary", "explanation", "technical",
@@ -41,6 +43,11 @@ def load_content(content_dir):
             if unknown:
                 raise ValueError(f"{lesson['slug']}: unknown helpers {sorted(unknown)}")
             test_files = [n for t in lesson["exercise"]["tests"] for n in t.get("files", {})]
+            for edit in (lesson.get("example_edit"), lesson["exercise"].get("edit")):
+                if edit:
+                    if not str(edit.get("driver", "")).strip() or "file" not in edit:
+                        raise ValueError(f"{lesson['slug']}: an editable file needs 'file' and 'driver'")
+                    test_files.append(edit["file"])
             for name in [*lesson.get("example_files", {}), *lesson["exercise"].get("files", {}), *test_files]:
                 if not FILE_RE.match(name) or name == "main.py":
                     raise ValueError(f"{lesson['slug']}: invalid supporting file {name}")
@@ -83,6 +90,7 @@ def seed(conn, content_dir):
                     "expected_pattern": lesson.get("expected_pattern"),
                     "example_files": json.dumps(lesson.get("example_files", {})),
                     "helpers": json.dumps(lesson.get("helpers", [])),
+                    "example_edit": json.dumps(lesson.get("example_edit")),
                     "exercise": json.dumps({**lesson["exercise"], "helpers": lesson.get("helpers", [])}),
                     "active": 1,
                 }

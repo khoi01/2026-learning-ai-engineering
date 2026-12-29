@@ -3,7 +3,7 @@ import pytest
 from conftest import ROOT
 
 from app import create_app
-from app.checker import check_exercise, missing_construct, normalise, output_matches
+from app.checker import check_exercise, missing_construct, normalise, output_matches, prepare_run
 from app.seed import load_content
 
 LESSONS = [lesson for _, lessons in load_content(ROOT / "content") for lesson in lessons]
@@ -37,8 +37,10 @@ def test_construct_detection(code, name, ok):
 
 @by_slug
 def test_example_output(lesson):
-    result = executor.execute(lesson["example_code"], lesson.get("example_stdin", ""),
-                              files=lesson.get("example_files"), helpers=lesson.get("helpers"))
+    code, files = prepare_run(lesson.get("example_edit"), lesson["example_code"],
+                              lesson.get("example_files", {}))
+    result = executor.execute(code, lesson.get("example_stdin", ""),
+                              files=files, helpers=lesson.get("helpers"))
     assert result["status"] == "ok", result["stderr"]
     if lesson.get("expected_pattern"):
         test = {"pattern": lesson["expected_pattern"]}

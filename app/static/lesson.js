@@ -162,7 +162,58 @@
     if (data.exercise_passed) $("[data-passed]").hidden = false;
   }
 
-  function createEditor(textarea, initial, onRun) {
+  /* Light highlighting for lessons where the learner edits something other than Python. */
+  const PATTERNS = {
+    dockerfile: [
+      [/^#.*/y, "comment"],
+      [/^(FROM|RUN|CMD|EXPOSE|ENV|COPY|ADD|ENTRYPOINT|USER|WORKDIR|ARG|VOLUME|HEALTHCHECK|LABEL)\b/iy, "keyword"],
+      [/"[^"]*"?|'[^']*'?/y, "string"],
+      [/(?<![\w.:-])\d+\b/y, "number"],
+    ],
+    yaml: [
+      [/(?<!\S)#.*/y, "comment"],
+      [/[\w.-]+(?=:(\s|$))/y, "def"],
+      [/"[^"]*"?|'[^']*'?/y, "string"],
+      [/(?<![\w.:/-])(true|false|null|\d+)\b/y, "number"],
+    ],
+    html: [
+      [/(<!--.*?(-->|$)|\{#.*?(#\}|$))/y, "comment"],
+      [/(\{\{.*?(\}\}|$)|\{%.*?(%\}|$))/y, "keyword"],
+      [/<\/?[\w!]+|\/?>/y, "builtin"],
+      [/(?<==)("[^"]*"?|'[^']*'?)/y, "string"],
+    ],
+  };
+
+  function languageOf(file) {
+    if (file === "main.py") return "python";
+    if (file.endsWith("Dockerfile")) return "dockerfile";
+    if (file.endsWith(".yaml")) return "yaml";
+    if (file.endsWith(".html")) return "html";
+    return "text/plain";
+  }
+
+  if (window.CodeMirror) {
+    for (const [name, rules] of Object.entries(PATTERNS)) {
+      CodeMirror.defineMode(name, () => ({
+        token(stream) {
+          for (const [re, style] of rules) {
+            re.lastIndex = stream.pos;
+            const m = re.exec(stream.string);
+            if (m && m[0]) {
+              stream.pos += m[0].length;
+              return style;
+            }
+          }
+          stream.next();
+          return null;
+        },
+      }));
+    }
+  }
+
+  function createEditor(textarea, initial, onRun, file) {
+    const mode = languageOf(file);
+    const indent = mode === "yaml" || mode === "html" ? 2 : 4;
     textarea.value = initial;
     if (!window.CodeMirror) {
       textarea.addEventListener("keydown", (e) => {
@@ -175,15 +226,15 @@
       };
     }
     const cm = CodeMirror.fromTextArea(textarea, {
-      mode: "python",
+      mode,
       lineNumbers: true,
-      indentUnit: 4,
-      tabSize: 4,
+      indentUnit: indent,
+      tabSize: indent,
       indentWithTabs: false,
       matchBrackets: true,
       styleActiveLine: true,
       viewportMargin: Infinity,
-      screenReaderLabel: "Python code",
+      screenReaderLabel: textarea.getAttribute("aria-label"),
       extraKeys: {
         "Ctrl-Enter": () => onRun(),
         "Cmd-Enter": () => onRun(),
@@ -233,7 +284,7 @@
       }
     });
 
-    const editor = createEditor($(".editor-fallback", root), code, run);
+    const editor = createEditor($(".editor-fallback", root), code, run, $(".file", root).textContent.trim());
     editor.onChange(() => {
       const value = editor.get();
       queueSave(field, value === original ? null : value);

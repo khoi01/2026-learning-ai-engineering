@@ -38,6 +38,7 @@ CREATE TABLE IF NOT EXISTS tutorials (
     expected_pattern TEXT,
     example_files TEXT NOT NULL DEFAULT '{}',
     helpers TEXT NOT NULL DEFAULT '[]',
+    example_edit TEXT NOT NULL DEFAULT 'null',
     exercise TEXT NOT NULL,
     active INTEGER NOT NULL DEFAULT 1
 );
@@ -85,7 +86,7 @@ def init_db(conn):
     conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
     columns = {row["name"] for row in conn.execute("PRAGMA table_info(tutorials)")}
-    added = {"example_files": "'{}'", "helpers": "'[]'"}
+    added = {"example_files": "'{}'", "helpers": "'[]'", "example_edit": "'null'"}
     for name, default in added.items():
         if name not in columns:
             conn.execute(f"ALTER TABLE tutorials ADD COLUMN {name} TEXT NOT NULL DEFAULT {default}")
@@ -138,6 +139,7 @@ def _lesson(row):
         lesson["exercise"] = json.loads(lesson["exercise"])
         lesson["example_files"] = json.loads(lesson["example_files"])
         lesson["helpers"] = json.loads(lesson["helpers"])
+        lesson["example_edit"] = json.loads(lesson["example_edit"])
     return lesson
 
 

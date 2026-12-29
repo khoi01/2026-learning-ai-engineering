@@ -1,0 +1,1702 @@
+level:
+  number: 8
+  title: Application Development
+  description: Build web apps and REST APIs with Flask, add templates, logins and a database, then package and deploy them.
+
+tutorials:
+  # ------------------------------------------------------------------ 57
+  - slug: flask
+    number: 57
+    title: Flask
+    summary: Basic web applications
+    minutes: 25
+    helpers: [flask_lab]
+    explanation: |
+      Flask is a small web framework. You write an ordinary Python function, attach it to a URL, and whatever it returns is sent back to the browser. In Level 7 your code was the client that sent requests. Now your code is the server that answers them.
+    technical: |
+      ```python
+      # app.py
+      from flask import Flask, request, abort
+
+      app = Flask(__name__)
+
+      @app.route("/")
+      def home():
+          return "Hello, world!"
+
+      @app.route("/double/<int:number>")
+      def double(number):
+          return f"{number * 2}"
+
+      @app.route("/search")
+      def search():
+          word = request.args.get("q", "")
+          if not word:
+              abort(400)
+          return f"Searching for {word}"
+      ```
+
+      - `@app.route("/")` is a **decorator** that connects the URL path `/` to the function below it.
+      - `<name>` captures part of the path as text. `<int:number>` accepts whole numbers only.
+      - `request.args` holds the query string, so `/search?q=tea` gives `"tea"`.
+      - `abort(400)` stops with an error status. Returning `"Done", 201` sets a status yourself.
+
+      **On your own computer**, install Flask with `python -m pip install flask`, save the code as `app.py`, start it with `flask --app app run --debug` and open `http://127.0.0.1:5000`. An older style ends the file with `if __name__ == "__main__": app.run()`.
+
+      **In this editor**, `app.test_client()` sends requests straight to your app without starting a server. Developers use the same client to test Flask apps.
+
+      ```python
+      client = app.test_client()
+      response = client.get("/")
+      print(response.status_code, response.get_data(as_text=True))
+      ```
+
+      **Common mistakes:** forgetting to return a value, returning a bare number where Flask expects text or JSON, and giving two route functions the same name.
+    real_world: |
+      Flask powers internal dashboards, admin tools, prototypes and many production APIs. The site you are reading is a Flask app, and each lesson page is served by a route much like the ones here.
+    example_code: |
+      from flask import Flask, request, abort
+
+      app = Flask(__name__)
+
+
+      @app.route("/")
+      def home():
+          return "Welcome to Cafe Kaya"
+
+
+      @app.route("/table/<int:number>")
+      def table(number):
+          if number > 10:
+              abort(404)
+          return f"Table {number} is ready"
+
+
+      @app.route("/hello")
+      def hello():
+          name = request.args.get("name", "guest")
+          return f"Hello, {name}!"
+
+
+      client = app.test_client()
+      for path in ["/", "/table/4", "/table/abc", "/hello?name=Aina", "/hello"]:
+          response = client.get(path)
+          body = response.get_data(as_text=True) if response.status_code == 200 else "-"
+          print(path, response.status_code, body)
+    expected_output: |
+      / 200 Welcome to Cafe Kaya
+      /table/4 200 Table 4 is ready
+      /table/abc 404 -
+      /hello?name=Aina 200 Hello, Aina!
+      /hello 200 Hello, guest!
+    exercise:
+      instructions: |
+        Add three routes to `app`:
+
+        - `/` returns `Bookshop open`.
+        - `/shelf/<int:number>` returns `Shelf 3` for number 3. Numbers above 20 give status 404.
+        - `/price?amount=5&qty=3` returns the total as text, here `15`. `qty` defaults to `1`. If `amount` is missing, respond with status 400.
+
+        Tip: `request.args.get("amount", type=int)` returns an `int`, or `None` when the value is missing.
+      requires: [def, import]
+      starter_code: |
+        from flask import Flask, request, abort
+
+        app = Flask(__name__)
+
+
+        # Add your routes here
+
+      solution: |
+        from flask import Flask, request, abort
+
+        app = Flask(__name__)
+
+
+        @app.route("/")
+        def home():
+            return "Bookshop open"
+
+
+        @app.route("/shelf/<int:number>")
+        def shelf(number):
+            if number > 20:
+                abort(404)
+            return f"Shelf {number}"
+
+
+        @app.route("/price")
+        def price():
+            amount = request.args.get("amount", type=int)
+            if amount is None:
+                abort(400)
+            qty = request.args.get("qty", 1, type=int)
+            return str(amount * qty)
+      check: |
+        from flask_lab import client
+        c = client(user)
+        expect_equal("GET /", c.text("/"), "Bookshop open")
+        expect_equal("GET /shelf/3", c.text("/shelf/3"), "Shelf 3")
+        expect_equal("GET /shelf/20", c.text("/shelf/20"), "Shelf 20")
+        c.send("GET", "/shelf/21", 404)
+        c.send("GET", "/shelf/top", 404)
+        expect_equal("GET /price?amount=5&qty=3", c.text("/price?amount=5&qty=3"), "15")
+        expect_equal("GET /price?amount=8", c.text("/price?amount=8"), "8")
+        c.send("GET", "/price", 400)
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 58
+  - slug: flask-rest-api
+    number: 58
+    title: REST API with Flask
+    summary: REST API development
+    minutes: 30
+    helpers: [flask_lab]
+    explanation: |
+      In lesson 53 you called someone else's REST API. With Flask you can build your own. Each route handles one method on one resource and answers in JSON, which a mobile app, a web front end or another script can read.
+    technical: |
+      ```python
+      from flask import Flask, request, abort
+
+      app = Flask(__name__)
+      books = {1: {"id": 1, "title": "Dune"}}
+
+      @app.get("/books")                       # Same as route(..., methods=["GET"])
+      def list_books():
+          return list(books.values())
+
+      @app.get("/books/<int:book_id>")
+      def get_book(book_id):
+          if book_id not in books:
+              abort(404)
+          return books[book_id]
+
+      @app.post("/books")
+      def add_book():
+          data = request.get_json(silent=True) or {}
+          if not data.get("title"):
+              return {"error": "title is required"}, 400
+          book_id = max(books, default=0) + 1
+          books[book_id] = {"id": book_id, "title": data["title"]}
+          return books[book_id], 201
+      ```
+
+      - Returning a `dict` or `list` produces JSON. Older code wraps it in `jsonify(...)`.
+      - `@app.put`, `@app.patch` and `@app.delete` work the same way.
+      - Return `201` after creating, and `return "", 204` after deleting.
+      - Try it with `client.post("/books", json={"title": "Emma"})` and read the reply with `response.get_json()`.
+
+      **Validate input.** Anyone can send your API anything. `silent=True` gives `None` for a missing or broken body where a plain `request.get_json()` would stop with its own error.
+
+      Data in a dictionary vanishes when the program stops. Lesson 62 stores it in a database.
+
+      **Common mistakes:** using `@app.route` without `methods=["POST"]`, which gives 405, and trusting that a field exists in the request body.
+    real_world: |
+      The app on your phone usually talks to a REST API like this one. Teams build internal APIs with Flask to share data between services or to put a web interface in front of a machine learning model.
+    example_code: |
+      from flask import Flask, request, abort
+
+      app = Flask(__name__)
+      books = {1: {"id": 1, "title": "Dune"}}
+
+
+      @app.errorhandler(404)
+      def not_found(error):
+          return {"error": "not found"}, 404
+
+
+      @app.get("/books")
+      def list_books():
+          return list(books.values())
+
+
+      @app.post("/books")
+      def add_book():
+          data = request.get_json(silent=True) or {}
+          if not data.get("title"):
+              return {"error": "title is required"}, 400
+          book_id = max(books, default=0) + 1
+          books[book_id] = {"id": book_id, "title": data["title"]}
+          return books[book_id], 201
+
+
+      @app.delete("/books/<int:book_id>")
+      def delete_book(book_id):
+          if books.pop(book_id, None) is None:
+              abort(404)
+          return "", 204
+
+
+      client = app.test_client()
+
+
+      def show(label, response):
+          print(label, response.status_code, response.get_json())
+
+
+      show("GET", client.get("/books"))
+      show("POST", client.post("/books", json={"title": "Emma"}))
+      show("POST", client.post("/books", json={}))
+      show("DELETE", client.delete("/books/1"))
+      show("DELETE", client.delete("/books/1"))
+      show("GET", client.get("/books"))
+    expected_output: |
+      GET 200 [{'id': 1, 'title': 'Dune'}]
+      POST 201 {'id': 2, 'title': 'Emma'}
+      POST 400 {'error': 'title is required'}
+      DELETE 204 None
+      DELETE 404 {'error': 'not found'}
+      GET 200 [{'id': 2, 'title': 'Emma'}]
+    exercise:
+      instructions: |
+        Finish the API for the `tasks` dictionary. Each task is `{"id": 1, "title": "Write notes"}`. `GET /tasks` is done for you.
+
+        - `GET /tasks/<int:task_id>` returns one task.
+        - `POST /tasks` reads `title` from the JSON body, stores a new task with the next id (the highest id plus 1) and returns it with status 201.
+        - `PUT /tasks/<int:task_id>` changes the title and returns the updated task.
+        - `DELETE /tasks/<int:task_id>` removes the task and returns an empty body with status 204.
+
+        An unknown id gives 404. A missing or empty `title` gives 400.
+      requires: [def]
+      starter_code: |
+        from flask import Flask, request, abort
+
+        app = Flask(__name__)
+        tasks = {1: {"id": 1, "title": "Write notes"}}
+
+
+        @app.get("/tasks")
+        def list_tasks():
+            return list(tasks.values())
+
+
+        # Add the other routes here
+
+      solution: |
+        from flask import Flask, request, abort
+
+        app = Flask(__name__)
+        tasks = {1: {"id": 1, "title": "Write notes"}}
+
+
+        def find(task_id):
+            if task_id not in tasks:
+                abort(404)
+            return tasks[task_id]
+
+
+        def read_title():
+            data = request.get_json(silent=True) or {}
+            title = data.get("title")
+            if not title:
+                abort(400)
+            return title
+
+
+        @app.get("/tasks")
+        def list_tasks():
+            return list(tasks.values())
+
+
+        @app.get("/tasks/<int:task_id>")
+        def get_task(task_id):
+            return find(task_id)
+
+
+        @app.post("/tasks")
+        def add_task():
+            title = read_title()
+            task_id = max(tasks, default=0) + 1
+            tasks[task_id] = {"id": task_id, "title": title}
+            return tasks[task_id], 201
+
+
+        @app.put("/tasks/<int:task_id>")
+        def update_task(task_id):
+            task = find(task_id)
+            task["title"] = read_title()
+            return task
+
+
+        @app.delete("/tasks/<int:task_id>")
+        def delete_task(task_id):
+            find(task_id)
+            del tasks[task_id]
+            return "", 204
+      check: |
+        from flask_lab import client
+        c = client(user)
+        before = c.json("GET", "/tasks")
+        assert isinstance(before, list) and before, "Keep GET /tasks returning a list, and leave a task in the data."
+        first = before[0]
+        path = f"/tasks/{first['id']}"
+        expect_equal(f"GET {path}", c.json("GET", path), first)
+        c.send("GET", "/tasks/9999", 404)
+
+        new_id = max(t["id"] for t in before) + 1
+        new = c.json("POST", "/tasks", 201, json={"title": "Review"})
+        expect_equal("POST /tasks", new, {"id": new_id, "title": "Review"})
+        expect_equal(f"GET /tasks/{new_id}", c.json("GET", f"/tasks/{new_id}"), new)
+        c.send("POST", "/tasks", 400, json={})
+        c.send("POST", "/tasks", 400, json={"title": ""})
+
+        path = f"/tasks/{new_id}"
+        changed = {"id": new_id, "title": "Fixed"}
+        expect_equal(f"PUT {path}", c.json("PUT", path, json={"title": "Fixed"}), changed)
+        c.send("PUT", path, 400, json={"title": ""})
+        c.send("PUT", "/tasks/9999", 404, json={"title": "x"})
+        expect_equal(f"GET {path}", c.json("GET", path), changed)
+
+        gone = c.send("DELETE", path, 204)
+        assert not gone.get_data(), "A 204 response should have an empty body."
+        c.send("DELETE", path, 404)
+        expect_equal("GET /tasks at the end", c.json("GET", "/tasks"), before)
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 59
+  - slug: html-templates
+    number: 59
+    title: HTML templates
+    summary: Jinja2
+    minutes: 25
+    helpers: [flask_lab]
+    explanation: |
+      Writing HTML inside Python strings gets messy quickly. A template keeps the HTML in its own file with gaps for data. Flask fills those gaps using Jinja2, a template language with variables, loops, conditions and shared layouts.
+    technical: |
+      Keep templates in a `templates` folder next to your app and render one from a route:
+
+      ```python
+      from flask import render_template
+
+      @app.route("/menu")
+      def menu():
+          return render_template("menu.html", shop="Cafe Kaya", drinks=["Tea", "Kopi"])
+      ```
+
+      ```html
+      <!-- templates/menu.html -->
+      <h1>{{ shop }}</h1>
+      {% if drinks %}
+      <ul>
+        {% for drink in drinks %}
+        <li>{{ loop.index }}. {{ drink }}</li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p>Nothing today.</p>
+      {% endif %}
+      ```
+
+      - `{{ ... }}` prints a value. `{% ... %}` runs logic. `{# ... #}` is a comment.
+      - **Filters** change a value: `{{ name|upper }}`, `{{ drinks|length }}`.
+      - Inside a loop, `loop.index` counts from 1. For dictionaries, `item.title` and `item["title"]` both work.
+      - `{{ url_for("menu") }}` builds the URL of a route function.
+
+      **Inheritance** avoids repeating the page frame. `base.html` marks a gap with `{% block content %}{% endblock %}`, and each page fills it:
+
+      ```html
+      {% extends "base.html" %}
+      {% block content %}
+      <h1>About us</h1>
+      {% endblock %}
+      ```
+
+      Jinja **escapes** values automatically, so `<b>` from a user appears as harmless text. This blocks a common attack called cross-site scripting.
+
+      In this lesson you edit the template itself, and the supplied `main.py` renders it.
+
+      **Common mistakes:** missing `{% endfor %}` or `{% endif %}`, putting the file outside `templates`, and adding `|safe` to user input.
+    real_world: |
+      News sites, shops and admin panels generate thousands of pages from a handful of templates. The lesson list beside this page is a Jinja loop, and every page on this site extends one shared `base.html`.
+    example_files:
+      templates/base.html: |
+        <title>{% block title %}Cafe{% endblock %}</title>
+        <main>
+        {% block content %}{% endblock %}
+        </main>
+    example_edit:
+      file: templates/menu.html
+      driver: |
+        from flask import Flask, render_template
+
+        app = Flask(__name__)
+
+
+        @app.route("/")
+        def menu():
+            drinks = [{"name": "Teh tarik", "price": 4}, {"name": "Kopi & ice", "price": 6}]
+            return render_template("menu.html", shop="Cafe Kaya", drinks=drinks)
+
+
+        print(app.test_client().get("/").get_data(as_text=True))
+    example_code: |
+      {% extends "base.html" %}
+      {% block title %}Menu{% endblock %}
+      {% block content %}
+      <h1>{{ shop|upper }}</h1>
+      <ul>
+        {% for drink in drinks %}
+        <li>{{ loop.index }}. {{ drink.name }}: RM{{ drink.price }}</li>
+        {% endfor %}
+      </ul>
+      {% endblock %}
+    expected_output: |
+      <title>Menu</title>
+      <main>
+
+      <h1>CAFE KAYA</h1>
+      <ul>
+
+        <li>1. Teh tarik: RM4</li>
+
+        <li>2. Kopi &amp; ice: RM6</li>
+
+      </ul>
+
+      </main>
+    exercise:
+      instructions: |
+        Write `templates/scores.html`. `main.py` passes `course` and `students`, a list of dictionaries with `name` and `score`.
+
+        1. Extend `base.html` and put everything in its `content` block.
+        2. Add a heading: `<h1>Python</h1>` using `course`.
+        3. For each student add `<li>Aina: 92</li>`. When the score is **below 50**, add a failed mark inside the item: `<li>Ben: 41 (failed)</li>`.
+        4. When there are no students, show `<p>No students yet.</p>` instead of the list.
+        5. Finish with `<p>Total: 2</p>`, using the `length` filter.
+
+        The checker also renders your template with other data.
+      files:
+        templates/base.html: |
+          <h2>School portal</h2>
+          <section>
+          {% block content %}{% endblock %}
+          </section>
+        data.json: '{"course": "Python", "students": [{"name": "Aina", "score": 92}, {"name": "Ben", "score": 41}]}'
+      edit:
+        file: templates/scores.html
+        driver: |
+          import json
+          from flask import Flask, render_template
+
+          app = Flask(__name__)
+          with open("data.json") as f:
+              data = json.load(f)
+
+
+          @app.route("/")
+          def scores():
+              return render_template("scores.html", course=data["course"], students=data["students"])
+
+
+          print(app.test_client().get("/").get_data(as_text=True))
+      starter_code: |
+        {# Extend base.html and build the page here #}
+
+      solution: |
+        {% extends "base.html" %}
+        {% block content %}
+        <h1>{{ course }}</h1>
+        {% if students %}
+        <ul>
+          {% for s in students %}
+          <li>{{ s.name }}: {{ s.score }}{% if s.score < 50 %} (failed){% endif %}</li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p>No students yet.</p>
+        {% endif %}
+        <p>Total: {{ students|length }}</p>
+        {% endblock %}
+      check: |
+        import re
+        from flask_lab import client
+        data = user["data"]
+        c = client(user)
+        source = read_file("templates/scores.html")
+        assert re.search(r"{%-?\s*extends\s", source), "Extend base.html with {% extends \"base.html\" %}."
+
+        def verify():
+            html = c.text("/")
+            inner = re.search(r"<section>(.*)</section>", html, re.S)
+            assert inner and "<h2>School portal</h2>" in html, "The page should use the layout from base.html."
+            listing = ", ".join(f"{s['name']} {s['score']}" for s in data["students"]) or "no students"
+            seen = f"With course '{data['course']}' and {listing}: "
+
+            def texts(tag):
+                found = re.findall(rf"<{tag}[^>]*>(.*?)</{tag}>", inner.group(1), re.S | re.I)
+                return [" ".join(re.sub(r"<[^>]+>", "", t).split()) for t in found]
+
+            assert texts("h1") == [data["course"]], seen + f"expected <h1>{data['course']}</h1> inside the content block."
+            expected = [f"{s['name']}: {s['score']}" + (" (failed)" if s["score"] < 50 else "") for s in data["students"]]
+            expect_equal(seen + "the <li> items", texts("li"), expected)
+            paragraphs = texts("p")
+            if not expected:
+                assert "No students yet." in paragraphs, seen + "show <p>No students yet.</p>."
+            else:
+                assert "No students yet." not in paragraphs, "Show 'No students yet.' only when the list is empty."
+            assert re.search(r"\|\s*length", source), "Use the length filter to count the students."
+            total = f"Total: {len(expected)}"
+            assert total in paragraphs, seen + f"add <p>{total}</p>."
+
+        verify()
+        data.update(course="Flask", students=[{"name": "Mei", "score": 50}, {"name": "Raj", "score": 49},
+                                              {"name": "Sam", "score": 0}])
+        verify()
+        data.update(course="SQL", students=[])
+        verify()
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 60
+  - slug: mvc-architecture
+    number: 60
+    title: MVC architecture
+    summary: Model, View, Controller
+    minutes: 30
+    helpers: [flask_lab]
+    explanation: |
+      As an app grows, one file holding data, HTML and request handling becomes hard to change. **MVC** splits those jobs into three parts, each with one responsibility.
+
+      - The **model** owns the data and its rules.
+      - The **view** decides how the data looks.
+      - The **controller** receives a request, asks the model for data and hands it to a view.
+    technical: |
+      ```text
+      Browser --> Controller (routes) --> Model (data and rules)
+                       |
+                       v
+                  View (templates) --> back to the browser
+      ```
+
+      ```text
+      main.py               # Controller: Flask routes
+      models.py             # Model: data and rules
+      templates/index.html  # View
+      ```
+
+      ```python
+      # models.py knows nothing about Flask
+      def find_product(product_id):
+          return PRODUCTS.get(product_id)
+      ```
+
+      ```python
+      # main.py stays thin
+      import models
+
+      @app.route("/products/<int:product_id>")
+      def show(product_id):
+          product = models.find_product(product_id)
+          if product is None:
+              abort(404)
+          return render_template("product.html", product=product)
+      ```
+
+      Flask documentation calls route functions "views". In MVC terms they are controllers, and the templates are the views.
+
+      **One route for a form:**
+
+      ```python
+      from flask import request, redirect, url_for
+
+      @app.route("/add", methods=["GET", "POST"])
+      def add():
+          if request.method == "POST":
+              models.add(request.form["name"])
+              return redirect(url_for("index"))    # Status 302
+          return render_template("add.html")
+      ```
+
+      Redirecting after a successful POST stops a page refresh from submitting the form twice.
+
+      Larger Flask apps group related controllers with **Blueprints** and build the app in a `create_app()` factory.
+
+      **Common mistakes:** importing `request` in the model, putting calculations in templates, and letting the controller do all the work.
+    real_world: |
+      Because the model ignores the web, the same code can serve an HTML page, a JSON API and a command-line script, and it can be unit tested on its own. This site follows that pattern with `models.py`, `views.py` and a `templates` folder.
+    example_files:
+      models.py: |
+        PRODUCTS = [
+            {"name": "Pen", "price": 3, "stock": 10},
+            {"name": "Lamp", "price": 60, "stock": 0},
+        ]
+
+
+        def in_stock():
+            return [p for p in PRODUCTS if p["stock"] > 0]
+
+
+        def stock_value():
+            return sum(p["price"] * p["stock"] for p in PRODUCTS)
+      templates/index.html: |
+        {% for p in products %}<p>{{ p.name }}</p>{% endfor %}
+        <p>Stock value: {{ value }}</p>
+    example_code: |
+      from flask import Flask, render_template
+      import models
+
+      app = Flask(__name__)
+
+
+      @app.route("/")
+      def index():
+          return render_template("index.html", products=models.in_stock(),
+                                 value=models.stock_value())
+
+
+      @app.route("/api/products")
+      def api_products():
+          return models.in_stock()
+
+
+      client = app.test_client()
+      print(client.get("/").get_data(as_text=True))
+      print(client.get("/api/products").get_json())
+    expected_output: |
+      <p>Pen</p>
+      <p>Stock value: 30</p>
+      [{'name': 'Pen', 'price': 3, 'stock': 10}]
+    exercise:
+      instructions: |
+        The model and both templates are ready. Write the **controller** in `main.py`, getting all data through `models`.
+
+        - `GET /` renders `index.html`, passing every member as `members` and the count as `count`.
+        - `GET /members/<int:member_id>` renders `member.html` with that member as `member`, or gives 404.
+        - `POST /members` reads the form field `name`, adds the member through the model and redirects to `/`. An empty or missing name gives 400.
+      requires: [def, import]
+      files:
+        models.py: |
+          _MEMBERS = [{"id": 1, "name": "Aina"}, {"id": 2, "name": "Ben"}]
+
+
+          def all_members():
+              return list(_MEMBERS)
+
+
+          def count_members():
+              return len(_MEMBERS)
+
+
+          def find_member(member_id):
+              return next((m for m in _MEMBERS if m["id"] == member_id), None)
+
+
+          def add_member(name):
+              member = {"id": len(_MEMBERS) + 1, "name": name}
+              _MEMBERS.append(member)
+              return member
+        templates/index.html: |
+          <h1>Members ({{ count }})</h1>
+          {% for m in members %}<li>{{ m.name }}</li>{% endfor %}
+        templates/member.html: |
+          <h1>Member {{ member.id }}: {{ member.name }}</h1>
+      starter_code: |
+        from flask import Flask, render_template, request, redirect, url_for, abort
+        import models
+
+        app = Flask(__name__)
+
+
+        # Add the controller routes here
+
+      solution: |
+        from flask import Flask, render_template, request, redirect, url_for, abort
+        import models
+
+        app = Flask(__name__)
+
+
+        @app.get("/")
+        def index():
+            return render_template("index.html", members=models.all_members(),
+                                   count=models.count_members())
+
+
+        @app.get("/members/<int:member_id>")
+        def show(member_id):
+            member = models.find_member(member_id)
+            if member is None:
+                abort(404)
+            return render_template("member.html", member=member)
+
+
+        @app.post("/members")
+        def add():
+            name = request.form.get("name", "").strip()
+            if not name:
+                abort(400)
+            models.add_member(name)
+            return redirect(url_for("index"))
+      check: |
+        import sys
+        from flask_lab import client
+        c = client(user)
+        expect_import("models")
+        models = sys.modules["models"]
+
+        # Change the model's data so hard-coded pages are caught.
+        if not any(m["name"] == "Zara" for m in models._MEMBERS):
+            models._MEMBERS.append({"id": len(models._MEMBERS) + 1, "name": "Zara"})
+
+        html = c.text("/")
+        total = len(models._MEMBERS)
+        assert f"Members ({total})" in html, "Pass the number of members to index.html as 'count'."
+        assert all(f"<li>{m['name']}</li>" in html for m in models._MEMBERS), \
+            "Pass every member from the model to index.html as 'members'."
+
+        last = models._MEMBERS[-1]
+        path = f"/members/{last['id']}"
+        expect_equal(f"GET {path}", c.text(path), f"<h1>Member {last['id']}: {last['name']}</h1>")
+        c.send("GET", "/members/999", 404)
+
+        c.send("POST", "/members", 400, data={"name": ""})
+        c.send("POST", "/members", 400, data={})
+        c.redirect("POST", "/members", "/", data={"name": "Lina"})
+        assert models._MEMBERS[-1]["name"] == "Lina", "Add the member by calling models.add_member()."
+        assert "<li>Lina</li>" in c.text("/"), "The new member should appear on the index page."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 61
+  - slug: authentication
+    number: 61
+    title: Authentication
+    summary: Login and sessions
+    minutes: 30
+    helpers: [flask_lab]
+    explanation: |
+      Authentication checks who a user is. HTTP treats every request separately, so after a successful login the app has to remember the user. Flask does that with a **session**, which is kept in a signed cookie in the browser.
+    technical: |
+      **Never store plain passwords.** Store a salted hash, which Werkzeug (installed with Flask) creates for you:
+
+      ```python
+      from werkzeug.security import generate_password_hash, check_password_hash
+
+      stored = generate_password_hash("tea-2026")     # Keep this in the database
+      check_password_hash(stored, "tea-2026")         # True
+      ```
+
+      The same password gives a different hash each time, and the hash is slow to compute on purpose, which makes guessing expensive.
+
+      **Log in and out:**
+
+      ```python
+      import os
+      from flask import Flask, session, request, redirect, url_for
+
+      app = Flask(__name__)
+      app.secret_key = os.environ["SECRET_KEY"]    # Signs the session cookie
+
+      @app.post("/login")
+      def login():
+          username = request.form.get("username", "")
+          password = request.form.get("password", "")
+          stored = USERS.get(username)
+          if stored is None or not check_password_hash(stored, password):
+              return "Wrong username or password", 401
+          session.clear()
+          session["user"] = username
+          return redirect(url_for("profile"))
+
+      @app.post("/logout")
+      def logout():
+          session.clear()
+          return redirect(url_for("home"))
+      ```
+
+      - Protect a page with `if "user" not in session: return redirect(url_for("home"))`.
+      - Users **can read** the session cookie. The signature only stops them changing it, so keep secrets out of it.
+      - Give one vague error for both a wrong username and a wrong password.
+      - A test client remembers cookies between requests, just like a browser.
+
+      The passwords and keys in this lesson are made up. Real apps keep `SECRET_KEY` in the environment and should also add CSRF protection to forms, serve pages over HTTPS and limit repeated login attempts. The Flask-Login extension packages much of this.
+
+      **Common mistakes:** comparing hashes with `==` or hashing the attempt again to compare, using a fast hash such as plain SHA-256, and logging users in before checking the password.
+    real_world: |
+      Online shops, banking and admin panels all rely on login sessions. When a database leaks, salted and slow hashes buy users time to change their passwords. Your login on this site uses the same Werkzeug functions and Flask session.
+    example_files:
+      users.py: |
+        # Sample user "aina" with the password "tea-2026"
+        USERS = {
+            "aina": "scrypt:32768:8:1$VOZoKOBcnu0UhYbA$"
+                    "82c802b1438936e44e413ef4999a2c5e4fecccae76fd31e0e10f96951e9b526b"
+                    "d21ed37842a90e4066d8d65104acc97f93eb0560655f92ef07c58b5f2c4a7c04",
+        }
+    example_code: |
+      from flask import Flask, request, session
+      from werkzeug.security import check_password_hash
+      from users import USERS
+
+      app = Flask(__name__)
+      app.secret_key = "lesson-only-key"
+
+
+      @app.post("/login")
+      def login():
+          username = request.form.get("username", "")
+          stored = USERS.get(username)
+          if stored and check_password_hash(stored, request.form.get("password", "")):
+              session.clear()
+              session["user"] = username
+              return "Logged in"
+          return "Wrong username or password", 401
+
+
+      @app.get("/profile")
+      def profile():
+          if "user" not in session:
+              return "Please log in", 401
+          return f"Hello, {session['user']}"
+
+
+      client = app.test_client()
+      print(client.get("/profile").get_data(as_text=True))
+
+      bad = client.post("/login", data={"username": "aina", "password": "guess"})
+      print(bad.status_code, bad.get_data(as_text=True))
+
+      good = client.post("/login", data={"username": "aina", "password": "tea-2026"})
+      print(good.status_code, good.get_data(as_text=True))
+
+      print(client.get("/profile").get_data(as_text=True))
+    expected_output: |
+      Please log in
+      401 Wrong username or password
+      200 Logged in
+      Hello, aina
+    exercise:
+      instructions: |
+        Add login to this app. `users` maps each username to a password hash.
+
+        - `POST /register` reads the form fields `username` and `password`, saves a **hash** in `users` and returns status 201.
+        - `POST /login` checks those fields. On success, save the username in `session["user"]` and redirect to `/dashboard`. On failure, return status 401.
+        - `GET /dashboard` returns `Welcome, aina` for the logged-in user, or redirects to `/` when nobody is logged in.
+        - `POST /logout` clears the session and redirects to `/`.
+
+        To try it yourself, `aina` uses the password `tea-2026`.
+      requires: [import]
+      files:
+        accounts.py: |
+          users = {
+              "aina": "scrypt:32768:8:1$VOZoKOBcnu0UhYbA$"
+                      "82c802b1438936e44e413ef4999a2c5e4fecccae76fd31e0e10f96951e9b526b"
+                      "d21ed37842a90e4066d8d65104acc97f93eb0560655f92ef07c58b5f2c4a7c04",
+          }
+      starter_code: |
+        from flask import Flask, request, session, redirect
+        from werkzeug.security import generate_password_hash, check_password_hash
+        from accounts import users
+
+        app = Flask(__name__)
+        app.secret_key = "lesson-only-key"
+
+
+        @app.get("/")
+        def home():
+            return "Home"
+
+
+        # Add /register, /login, /dashboard and /logout
+
+      solution: |
+        from flask import Flask, request, session, redirect
+        from werkzeug.security import generate_password_hash, check_password_hash
+        from accounts import users
+
+        app = Flask(__name__)
+        app.secret_key = "lesson-only-key"
+
+
+        @app.get("/")
+        def home():
+            return "Home"
+
+
+        @app.post("/register")
+        def register():
+            users[request.form["username"]] = generate_password_hash(request.form["password"])
+            return "Registered", 201
+
+
+        @app.post("/login")
+        def login():
+            username = request.form.get("username", "")
+            password = request.form.get("password", "")
+            stored = users.get(username)
+            if not stored or not check_password_hash(stored, password):
+                return "Wrong username or password", 401
+            session.clear()
+            session["user"] = username
+            return redirect("/dashboard")
+
+
+        @app.get("/dashboard")
+        def dashboard():
+            if "user" not in session:
+                return redirect("/")
+            return f"Welcome, {session['user']}"
+
+
+        @app.post("/logout")
+        def logout():
+            session.clear()
+            return redirect("/")
+      check: |
+        from flask_lab import client
+        from werkzeug.security import check_password_hash
+        users = var("users")
+        c = client(user)
+
+        def creds(name, password):
+            return {"username": name, "password": password}
+
+        c.redirect("GET", "/dashboard", "/")
+
+        c.send("POST", "/register", 201, data=creds("mei", "river-48"))
+        stored = users.get("mei")
+        assert stored, "Save the new user in the 'users' dictionary."
+        assert stored != "river-48", "Store a hash of the password. Never store the password itself."
+        try:
+            valid = check_password_hash(stored, "river-48")
+        except Exception:
+            valid = False
+        assert valid, "Create the stored hash with generate_password_hash()."
+
+        c = client(user)
+        c.send("POST", "/login", 401, data=creds("mei", "wrong"))
+        c.send("POST", "/login", 401, data=creds("nobody", "wrong"))
+        assert "user" not in c.session(), "A failed login must not set session['user']."
+
+        c.redirect("POST", "/login", "/dashboard", data=creds("mei", "river-48"))
+        expect_equal("session['user']", c.session().get("user"), "mei")
+        expect_equal("GET /dashboard", c.text("/dashboard"), "Welcome, mei")
+        client(user).redirect("GET", "/dashboard", "/")
+
+        c.redirect("POST", "/logout", "/")
+        assert "user" not in c.session(), "Clear the session on logout."
+        c.redirect("GET", "/dashboard", "/")
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 62
+  - slug: database-integration
+    number: 62
+    title: Database integration
+    summary: Flask and SQLite
+    minutes: 30
+    helpers: [flask_lab]
+    explanation: |
+      A real app keeps its data after a restart. Here you connect the SQLite skills from Level 7 to Flask routes. The new question is when to open and close the connection, because a web server handles many requests, often at the same time.
+    technical: |
+      A SQLite connection should be used by one thread only, so the usual Flask pattern opens **one connection per request** and keeps it on `g`, a storage object that lives for that request.
+
+      ```python
+      import sqlite3
+      from flask import Flask, g
+
+      app = Flask(__name__)
+
+      def get_db():
+          if "db" not in g:
+              g.db = sqlite3.connect("library.db")
+              g.db.row_factory = sqlite3.Row
+          return g.db
+
+      @app.teardown_appcontext
+      def close_db(error):
+          db = g.pop("db", None)
+          if db is not None:
+              db.close()
+      ```
+
+      The teardown function runs after every request, including ones that failed.
+
+      `sqlite3.Row` objects cannot be turned into JSON directly. Convert them with `dict(row)`:
+
+      ```python
+      rows = get_db().execute("SELECT id, title FROM books").fetchall()
+      return [dict(row) for row in rows]
+      ```
+
+      Everything from Level 7 still applies. Use `?` placeholders for all user input and commit after writing.
+
+      Bigger projects often add an **ORM** such as SQLAlchemy, which maps tables to Python classes. Server databases such as MySQL or PostgreSQL follow the same steps with a different driver and connection settings.
+
+      **Common mistakes:** sharing one global connection across threads, leaving connections open, and forgetting `commit()`.
+    real_world: |
+      Almost every web app, from a booking form to a shop, reads and writes a database while handling requests. This site opens its SQLite connection on `g` in exactly this way. SQLite is a sound choice for small and medium apps on a single server.
+    example_files:
+      library.sql: |
+        CREATE TABLE books (id INTEGER PRIMARY KEY, title TEXT, year INTEGER);
+        INSERT INTO books (title, year) VALUES ('Dune', 1965), ('Emma', 1815);
+    example_code: |
+      import sqlite3
+      from flask import Flask, g, request, abort
+
+      app = Flask(__name__)
+
+
+      def get_db():
+          if "db" not in g:
+              g.db = sqlite3.connect("library.db")
+              g.db.row_factory = sqlite3.Row
+          return g.db
+
+
+      @app.teardown_appcontext
+      def close_db(error):
+          db = g.pop("db", None)
+          if db is not None:
+              db.close()
+
+
+      @app.get("/books/<int:book_id>")
+      def get_book(book_id):
+          row = get_db().execute("SELECT * FROM books WHERE id = ?", (book_id,)).fetchone()
+          if row is None:
+              abort(404)
+          return dict(row)
+
+
+      @app.post("/books")
+      def add_book():
+          data = request.get_json()
+          db = get_db()
+          cur = db.execute("INSERT INTO books (title, year) VALUES (?, ?)",
+                           (data["title"], data["year"]))
+          db.commit()
+          return {"id": cur.lastrowid}, 201
+
+
+      client = app.test_client()
+      print(client.get("/books/1").get_json())
+      created = client.post("/books", json={"title": "Beloved", "year": 1987})
+      print(created.status_code, created.get_json())
+      print(client.get("/books/3").get_json())
+      print(client.get("/books/9").status_code)
+    expected_output: |
+      {'id': 1, 'title': 'Dune', 'year': 1965}
+      201 {'id': 3}
+      {'id': 3, 'title': 'Beloved', 'year': 1987}
+      404
+    exercise:
+      instructions: |
+        Build a small recipe API on the `recipes` table in `kitchen.db`.
+
+        1. `get_db()` opens a connection with `sqlite3.Row`, stores it on `g` and reuses it within the same request.
+        2. A teardown function closes that connection after each request.
+        3. `GET /recipes` returns every recipe as a list of `{"id": ..., "name": ..., "minutes": ...}`, ordered by id. With `?max=20`, return only recipes taking 20 minutes or less.
+        4. `POST /recipes` reads `name` and `minutes` from JSON, saves the recipe and returns it, including its `id`, with status 201.
+
+        Use `?` placeholders and commit your changes.
+      requires: [def, import]
+      files:
+        kitchen.sql: |
+          CREATE TABLE recipes (id INTEGER PRIMARY KEY, name TEXT, minutes INTEGER);
+          INSERT INTO recipes (name, minutes) VALUES
+              ('Nasi lemak', 45), ('Kaya toast', 5), ('Maggi goreng', 15);
+      starter_code: |
+        import sqlite3
+        from flask import Flask, g, request
+
+        app = Flask(__name__)
+
+
+        def get_db():
+            pass
+
+
+        # Add the teardown function and the routes
+
+      solution: |
+        import sqlite3
+        from flask import Flask, g, request
+
+        app = Flask(__name__)
+
+
+        def get_db():
+            if "db" not in g:
+                g.db = sqlite3.connect("kitchen.db")
+                g.db.row_factory = sqlite3.Row
+            return g.db
+
+
+        @app.teardown_appcontext
+        def close_db(error):
+            db = g.pop("db", None)
+            if db is not None:
+                db.close()
+
+
+        @app.get("/recipes")
+        def list_recipes():
+            limit = request.args.get("max", type=int)
+            if limit is None:
+                rows = get_db().execute("SELECT * FROM recipes ORDER BY id")
+            else:
+                rows = get_db().execute("SELECT * FROM recipes WHERE minutes <= ? ORDER BY id", (limit,))
+            return [dict(row) for row in rows]
+
+
+        @app.post("/recipes")
+        def add_recipe():
+            data = request.get_json()
+            db = get_db()
+            cur = db.execute("INSERT INTO recipes (name, minutes) VALUES (?, ?)",
+                             (data["name"], data["minutes"]))
+            db.commit()
+            return {"id": cur.lastrowid, "name": data["name"], "minutes": data["minutes"]}, 201
+      check: |
+        import sqlite3
+        from flask import g
+        from flask_lab import client
+        c = client(user)
+        get_db = func("get_db")
+        assert c.app.teardown_appcontext_funcs, "Add a function decorated with @app.teardown_appcontext to close the connection."
+
+        try:
+            with c.app.app_context():
+                db = get_db()
+                assert isinstance(db, sqlite3.Connection), "get_db() should return a sqlite3 connection."
+                assert get_db() is db, "get_db() should reuse the same connection within one request."
+                assert any(v is db for v in vars(g).values()), "Store the connection on g."
+                assert db.row_factory is sqlite3.Row, "Set row_factory to sqlite3.Row."
+        except AssertionError:
+            raise
+        except Exception as exc:
+            raise AssertionError(f"Opening or closing the database failed with {type(exc).__name__}: {exc}")
+        try:
+            db.execute("SELECT 1")
+        except sqlite3.ProgrammingError:
+            pass
+        else:
+            raise AssertionError("Close the connection in your teardown function.")
+
+        def saved(where=""):
+            rows = query("kitchen.db", f"SELECT id, name, minutes FROM recipes {where} ORDER BY id")
+            return [{"id": i, "name": n, "minutes": m} for i, n, m in rows]
+
+        expect_equal("GET /recipes", c.json("GET", "/recipes"), saved())
+        expect_equal("GET /recipes?max=15", c.json("GET", "/recipes?max=15"), saved("WHERE minutes <= 15"))
+        expect_equal("GET /recipes?max=1", c.json("GET", "/recipes?max=1"), [])
+
+        body = {"name": "Mum's curry", "minutes": 60}
+        made = c.json("POST", "/recipes", 201, json=body)
+        rows = saved()
+        assert rows and rows[-1]["name"] == body["name"], "The new recipe is not in the database. Did you commit?"
+        expect_equal("POST /recipes", made, rows[-1])
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 63
+  - slug: docker
+    number: 63
+    title: Docker
+    summary: Dockerfile
+    minutes: 25
+    helpers: [containers]
+    explanation: |
+      "It works on my machine" is a familiar problem. Docker packages your app with the right Python version and its dependencies into an **image**. A running copy of an image is a **container**, and it behaves the same on your laptop, a colleague's computer and a server.
+
+      A `Dockerfile` is the recipe for building that image. Here you write the recipe and the editor checks it. Build and run it with Docker on your own computer.
+    technical: |
+      ```dockerfile
+      FROM python:3.12-slim
+
+      WORKDIR /app
+
+      COPY requirements.txt .
+      RUN pip install --no-cache-dir -r requirements.txt
+
+      COPY . .
+
+      USER nobody
+      EXPOSE 8000
+      CMD ["gunicorn", "--bind", "0.0.0.0:8000", "app:app"]
+      ```
+
+      | Instruction | Purpose |
+      |-------------|---------|
+      | `FROM` | Base image to start from |
+      | `WORKDIR` | Folder inside the image for the steps that follow |
+      | `COPY` | Copy files from your project into the image |
+      | `RUN` | Run a command while **building** |
+      | `ENV` | Set an environment variable |
+      | `USER` | Choose the user the app runs as |
+      | `EXPOSE` | Document the port the app listens on |
+      | `CMD` | Command to run when a container **starts** |
+
+      - Install dependencies **before** copying the rest of the code. Docker caches each step, so a code change does not reinstall everything.
+      - Inside a container, listen on `0.0.0.0`. Listening on `127.0.0.1` keeps the app unreachable from outside.
+      - Prefer a non-root user over running as `root`.
+      - Add a `.dockerignore` listing `.venv`, `.git` and `.env` so they stay out of the image.
+
+      ```bash
+      docker build -t myapp .                     # Build the image
+      docker run --rm -p 8080:8000 myapp          # Map host port 8080 to container port 8000
+      docker ps                                   # List running containers
+      ```
+
+      `EXPOSE` alone publishes nothing. The `-p` flag does.
+
+      **Common mistakes:** forgetting `--bind 0.0.0.0`, mixing up `RUN` and `CMD`, using single quotes in the `CMD` list, and baking secrets into the image.
+    real_world: |
+      Teams use one image from testing through production, which removes differences between environments. Cloud services and CI pipelines accept container images directly, and this tutorial site ships in its own image.
+    example_edit: &docker_edit
+      file: Dockerfile
+      driver: |
+        import containers
+        containers.preview("Dockerfile")
+    example_code: |
+      # A small Flask app served by gunicorn
+      FROM python:3.12-slim
+
+      ENV PYTHONUNBUFFERED=1
+      WORKDIR /app
+
+      COPY requirements.txt .
+      RUN pip install --no-cache-dir -r requirements.txt
+
+      COPY . .
+      USER nobody
+      EXPOSE 8000
+      CMD ["gunicorn", "--bind", "0.0.0.0:8000", "app:app"]
+    expected_output: |
+      Base image: python:3.12-slim
+      Set variable: PYTHONUNBUFFERED=1
+      Working folder: /app
+      Copy: requirements.txt .
+      Run while building: pip install --no-cache-dir -r requirements.txt
+      Copy: . .
+      Run as user: nobody
+      Expose port: 8000
+      Start command: gunicorn --bind 0.0.0.0:8000 app:app
+    exercise:
+      instructions: |
+        Finish the Dockerfile for a Flask project that contains `requirements.txt` and `shop.py`, where the app is called `app`.
+
+        1. Start from `python:3.12-slim` and set the working folder to `/srv`.
+        2. Copy only `requirements.txt` and install it with `pip install -r requirements.txt`.
+        3. Then copy the rest of the project with `COPY . .`.
+        4. Run as the user `nobody` and expose port `5000`.
+        5. Start the app with `gunicorn`, bound to `0.0.0.0:5000`. Use the JSON list form for `CMD`.
+      edit: *docker_edit
+      starter_code: |
+        FROM python:3.12-slim
+
+        # Add the remaining instructions
+      solution: |
+        FROM python:3.12-slim
+
+        WORKDIR /srv
+
+        COPY requirements.txt .
+        RUN pip install --no-cache-dir -r requirements.txt
+
+        COPY . .
+
+        USER nobody
+        EXPOSE 5000
+        CMD ["gunicorn", "--bind", "0.0.0.0:5000", "shop:app"]
+      check: |
+        import containers
+        try:
+            steps = containers.read_dockerfile()
+        except containers.FileProblem as exc:
+            raise AssertionError(str(exc))
+
+        def find(name, test=lambda args: True):
+            return next((i for i, (n, a) in enumerate(steps) if n == name and test(a)), None)
+
+        def need(name, message, test=lambda args: True):
+            i = find(name, test)
+            assert i is not None, message
+            return i
+
+        def sources(args):
+            return [w for w in containers.words(args) if not w.startswith("--")][:-1]
+
+        assert steps[0] == ("FROM", "python:3.12-slim"), "Start with FROM python:3.12-slim."
+        work = need("WORKDIR", "Set WORKDIR /srv.", lambda a: a.rstrip("/") == "/srv")
+        reqs = need("COPY", "Copy requirements.txt on its own first.",
+                    lambda a: sources(a) in (["requirements.txt"], ["./requirements.txt"]))
+        assert work < reqs, "Set WORKDIR before copying files."
+        install = need("RUN", "Install the dependencies with RUN pip install -r requirements.txt.",
+                       lambda a: "pip" in a and "install" in a and "requirements.txt" in a)
+        assert reqs < install, "Copy requirements.txt before installing from it."
+        rest = need("COPY", "Copy the rest of the project with COPY . .", lambda a: sources(a) in (["."], ["./"]))
+        assert install < rest, "Install dependencies before COPY . . so Docker can reuse the cached install step."
+
+        users = [(i, a) for i, (n, a) in enumerate(steps) if n == "USER"]
+        assert users and users[-1][1] == "nobody", "Run the app as USER nobody."
+        assert users[-1][0] > install, "Put USER after the pip install, which needs more privileges."
+        need("EXPOSE", "Add EXPOSE 5000.", lambda a: "5000" in a.replace("/tcp", "").split())
+
+        cmd = steps[need("CMD", "Add a CMD that starts gunicorn.")][1]
+        assert cmd.startswith("["), 'Write CMD in JSON list form, like ["gunicorn", ...].'
+        parts = containers.words(cmd)
+        assert parts and parts[0] == "gunicorn", "The CMD should start gunicorn."
+        joined = " ".join(parts).replace("=", " ")
+        assert "--bind 0.0.0.0:5000" in joined or "-b 0.0.0.0:5000" in joined, "Bind gunicorn to 0.0.0.0:5000."
+        assert "shop:app" in parts or "shop" in parts, "gunicorn should load shop:app."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 64
+  - slug: docker-compose
+    number: 64
+    title: Docker Compose
+    summary: Multi-container applications
+    minutes: 25
+    helpers: [containers]
+    explanation: |
+      Many applications are several containers working together, such as a web front end and an API. Docker Compose describes all of them in one `compose.yaml` file and starts the whole group with a single command.
+    technical: |
+      ```yaml
+      services:
+        api:
+          build: ./api
+          environment:
+            DATABASE_PATH: /data/api.db
+          volumes:
+            - api-data:/data
+
+        web:
+          build: ./web
+          ports:
+            - "8080:8000"
+          environment:
+            API_URL: http://api:8000
+          depends_on:
+            - api
+
+      volumes:
+        api-data:
+      ```
+
+      - `build` points at a folder with a Dockerfile. `image` pulls a ready-made one, such as `image: nginx:stable`.
+      - Compose creates a private network. Containers reach each other **by service name**, so `web` calls `http://api:8000`. Inside a container, `localhost` means that same container.
+      - Only publish ports that people outside need. Here `api` has none and stays private.
+      - A named **volume** keeps data, such as a SQLite file, when the container is replaced. Declare it under the top-level `volumes:` as well.
+      - `depends_on` controls start order. It does not wait until the other service is ready unless you add a health check.
+      - `${SECRET_KEY}` reads a value from your shell or a `.env` file next to `compose.yaml`.
+
+      YAML uses two-space indentation and no tabs. Quote port mappings and use a hyphen and a space for list items.
+
+      ```bash
+      docker compose up --build -d     # Build and start in the background
+      docker compose ps                # Show status
+      docker compose logs -f web       # Follow one service's logs
+      docker compose down              # Stop and remove containers, keep volumes
+      ```
+
+      **Common mistakes:** calling another service on `localhost`, forgetting the top-level volume, and running `docker compose down -v`, which deletes your data.
+    real_world: |
+      New developers often start a whole project stack with `docker compose up`. This site uses Compose to run three services: the web app, the isolated code runner and a small relay for the API lessons.
+    example_edit: &compose_edit
+      file: compose.yaml
+      driver: |
+        import containers
+        containers.preview("compose.yaml")
+    example_code: |
+      services:
+        api:
+          build: ./api
+          environment:
+            DATABASE_PATH: /data/api.db
+          volumes:
+            - api-data:/data
+
+        web:
+          build: ./web
+          ports:
+            - "8080:8000"
+          environment:
+            API_URL: http://api:8000
+          depends_on:
+            - api
+
+      volumes:
+        api-data:
+    expected_output: |
+      Service api: built from ./api
+        environment: DATABASE_PATH=/data/api.db
+        volumes: api-data:/data
+      Service web: built from ./web
+        ports: 8080:8000
+        environment: API_URL=http://api:8000
+        depends on: api
+      Named volumes: api-data
+    exercise:
+      instructions: |
+        Write `compose.yaml` for a shop made of two Flask services. Both listen on port `8000` inside their containers.
+
+        **`inventory`**
+        - Built from `./inventory`, with no published ports.
+        - Environment variable `DB_PATH` set to `/data/stock.db`.
+        - The named volume `stock` mounted at `/data`.
+
+        **`storefront`**
+        - Built from `./storefront`.
+        - Host port `9000` mapped to its container port.
+        - Environment variable `INVENTORY_URL` pointing at the other service, such as `http://name:port`.
+        - Depends on `inventory`.
+      edit: *compose_edit
+      starter_code: |
+        services:
+          inventory:
+            build: ./inventory
+      solution: |
+        services:
+          inventory:
+            build: ./inventory
+            environment:
+              DB_PATH: /data/stock.db
+            volumes:
+              - stock:/data
+
+          storefront:
+            build: ./storefront
+            ports:
+              - "9000:8000"
+            environment:
+              INVENTORY_URL: http://inventory:8000
+            depends_on:
+              - inventory
+
+        volumes:
+          stock:
+      check: |
+        from containers import read_compose, FileProblem, ports, volumes, environment, depends_on, build_context
+        try:
+            doc = read_compose()
+            services = doc["services"]
+            for name in ("inventory", "storefront"):
+                assert name in services, f"Add a service called '{name}'."
+                got = build_context(services[name])
+                assert got in (f"./{name}", name), f"Build '{name}' from ./{name}."
+            inv, shop = services["inventory"], services["storefront"]
+
+            assert not ports(inv), "'inventory' should not publish any ports."
+            assert environment(inv).get("DB_PATH") == "/data/stock.db", "Set DB_PATH to /data/stock.db on 'inventory'."
+            assert "stock:/data" in [v.rstrip("/") for v in volumes(inv)], "Mount the volume as stock:/data on 'inventory'."
+            assert isinstance(doc.get("volumes"), dict) and "stock" in doc["volumes"], \
+                "Declare 'stock' under a top-level volumes: section."
+
+            assert "9000:8000" in ports(shop), 'Map host port 9000 to container port 8000 on \'storefront\': "9000:8000".'
+            url = environment(shop).get("INVENTORY_URL", "")
+            assert "localhost" not in url and "127.0.0.1" not in url, \
+                "Inside a container, localhost is the container itself. Use the service name."
+            assert url.rstrip("/") == "http://inventory:8000", "Set INVENTORY_URL to http://inventory:8000 on 'storefront'."
+            assert "inventory" in depends_on(shop), "Make 'storefront' depend on 'inventory'."
+        except FileProblem as exc:
+            raise AssertionError(str(exc))
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 65
+  - slug: deployment
+    number: 65
+    title: Deployment
+    summary: Running applications on servers
+    minutes: 30
+    helpers: [flask_lab]
+    explanation: |
+      Deployment puts your app on a server where other people can use it. Flask's built-in server is meant for development. In production you hand the app to a proper application server, keep settings and secrets in the environment, and give the platform a way to check that the app is healthy.
+    technical: |
+      ```text
+      Browser --HTTPS--> Reverse proxy (Nginx) --> gunicorn --> Flask app
+      ```
+
+      **gunicorn** is a production server for Python web apps on Linux. It runs several worker processes:
+
+      ```bash
+      python -m pip install gunicorn
+      gunicorn --bind 0.0.0.0:8000 --workers 3 app:app
+      ```
+
+      `app:app` means the module `app.py` and the variable `app` inside it. For a factory, use `"app:create_app()"`. gunicorn does not run on Windows, where you can use Docker, WSL or the Waitress server.
+
+      A common deployment path on a Linux server:
+
+      1. Get a server, copy the code or pull the image, and set environment variables.
+      2. Keep the app running with Docker's `restart: unless-stopped` or a `systemd` service.
+      3. Put a reverse proxy such as Nginx or Caddy in front to handle HTTPS.
+      4. Point a domain name at the server's IP address.
+
+      Hosting platforms package these same steps for you.
+
+      **Prepare the code:**
+
+      ```python
+      def create_app():
+          app = Flask(__name__)
+          secret = os.getenv("SECRET_KEY")
+          if not secret:
+              raise RuntimeError("SECRET_KEY is missing")
+          app.config.update(
+              SECRET_KEY=secret,
+              DEBUG=os.getenv("DEBUG", "false").lower() == "true",
+              SESSION_COOKIE_SECURE=True,     # Send cookies over HTTPS only
+          )
+
+          @app.get("/health")
+          def health():
+              return {"status": "ok"}
+
+          return app
+
+      app = create_app()
+      ```
+
+      - **Never enable debug mode in production.** Its interactive debugger lets visitors run code on your server.
+      - Generate a key with `python -c "import secrets; print(secrets.token_hex(32))"`.
+      - A `/health` route lets Docker, load balancers and uptime monitors check the app.
+      - Write logs to standard output, back up data and keep a way to roll back.
+
+      **Common mistakes:** leaving `debug=True` on, falling back to a hard-coded secret key, and expecting in-memory data to be shared between gunicorn workers.
+    real_world: |
+      Many teams deploy automatically. A merge runs the tests, builds an image and replaces containers one at a time while health checks confirm the new version works. This site runs under gunicorn with a `/health` route and a secret key kept outside the code.
+    example_code: |
+      import os
+      from flask import Flask
+
+      # On a server these values come from the environment.
+      os.environ["SECRET_KEY"] = "lesson-only-key"
+
+
+      def create_app():
+          secret = os.getenv("SECRET_KEY")
+          if not secret:
+              raise RuntimeError("SECRET_KEY is missing")
+          app = Flask(__name__)
+          app.config.update(SECRET_KEY=secret, DEBUG=False, SESSION_COOKIE_SECURE=True)
+
+          @app.get("/health")
+          def health():
+              return {"status": "ok", "version": os.getenv("APP_VERSION", "1.0")}
+
+          return app
+
+
+      app = create_app()
+      print("Debug:", app.debug)
+      print("Secure cookies:", app.config["SESSION_COOKIE_SECURE"])
+      response = app.test_client().get("/health")
+      print(response.status_code, response.get_json())
+
+      del os.environ["SECRET_KEY"]
+      try:
+          create_app()
+      except RuntimeError as error:
+          print("Refused to start:", error)
+    expected_output: |
+      Debug: False
+      Secure cookies: True
+      200 {'status': 'ok', 'version': '1.0'}
+      Refused to start: SECRET_KEY is missing
+    exercise:
+      instructions: |
+        Get this app ready for production. Rewrite `create_app()` so that each time it is called it:
+
+        1. Raises `RuntimeError` if the `SECRET_KEY` environment variable is missing or empty, and otherwise uses it as `app.config["SECRET_KEY"]`.
+        2. Sets `DEBUG` to `True` only when `APP_ENV` is `development`. Treat every other value, and a missing one, as production.
+        3. Sets `SESSION_COOKIE_SECURE` to `True` in production and `False` in development.
+        4. Adds `GET /health`, returning `{"status": "ok", "env": "production"}` where `env` is the value of `APP_ENV`, or `production` when it is missing. This route must not reveal the secret.
+
+        Also remove the `app.run(debug=True)` development start and create `app = create_app()` at module level so gunicorn can find it.
+      requires: [def]
+      files:
+        .env: |
+          SECRET_KEY=lesson-only-key
+          APP_ENV=production
+      starter_code: |
+        import os
+        from dotenv import load_dotenv
+        from flask import Flask
+
+        load_dotenv()
+
+
+        def create_app():
+            app = Flask(__name__)
+            app.config["SECRET_KEY"] = "dev"
+            app.config["DEBUG"] = True
+            return app
+
+
+        if __name__ == "__main__":
+            create_app().run(debug=True)
+      solution: |
+        import os
+        from dotenv import load_dotenv
+        from flask import Flask
+
+        load_dotenv()
+
+
+        def create_app():
+            secret = os.getenv("SECRET_KEY")
+            if not secret:
+                raise RuntimeError("SECRET_KEY is missing")
+            env = os.getenv("APP_ENV", "production")
+            dev = env == "development"
+
+            app = Flask(__name__)
+            app.config.update(SECRET_KEY=secret, DEBUG=dev, SESSION_COOKIE_SECURE=not dev)
+
+            @app.get("/health")
+            def health():
+                return {"status": "ok", "env": env}
+
+            return app
+
+
+        app = create_app()
+      check: |
+        import os, re
+        from flask import Flask
+        from flask_lab import Client
+        create = func("create_app")
+        source = "\n".join(line.split("#")[0] for line in read_file("main.py").splitlines())
+        assert not re.search(r"\.run\s*\(", source), "Remove the call to .run(). gunicorn starts the app in production."
+        assert isinstance(user.get("app"), Flask), "Create app = create_app() at module level so gunicorn can find it."
+
+        def build(secret, env):
+            for key, value in (("SECRET_KEY", secret), ("APP_ENV", env)):
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
+            return create()
+
+        for missing in (None, ""):
+            try:
+                build(missing, "production")
+            except RuntimeError:
+                continue
+            except Exception as exc:
+                raise AssertionError(f"With no SECRET_KEY, raise RuntimeError. Got {type(exc).__name__}.")
+            raise AssertionError("Raise RuntimeError when SECRET_KEY is missing or empty.")
+
+        for env, dev in (("production", False), ("development", True), (None, False), ("staging", False)):
+            label = f"APP_ENV={env}" if env else "APP_ENV missing"
+            secret = f"check-{env}-9f2c"
+            try:
+                app = build(secret, env)
+            except Exception as exc:
+                raise AssertionError(f"create_app() with {label} failed with {type(exc).__name__}: {exc}")
+            assert isinstance(app, Flask), "create_app() should return a Flask app."
+            assert app.config.get("SECRET_KEY") == secret, "Read SECRET_KEY from the environment each time create_app() runs."
+            assert bool(app.debug) == dev, f"With {label}, DEBUG should be {dev}."
+            assert bool(app.config.get("SESSION_COOKIE_SECURE")) == (not dev), \
+                f"With {label}, SESSION_COOKIE_SECURE should be {not dev}."
+            response = Client(app).send("GET", "/health", 200)
+            assert secret not in response.get_data(as_text=True), "/health must not reveal SECRET_KEY."
+            expect_equal(f"GET /health with {label}", response.get_json(silent=True),
+                         {"status": "ok", "env": env or "production"})
+      tests:
+        - {}

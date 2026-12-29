@@ -189,6 +189,18 @@ def _failure(message, **details):
     return {"passed": False, "message": message, "details": details}
 
 
+def prepare_run(edit, code, files):
+    """Return (python_code, files) for a run.
+
+    When the learner edits another kind of file, that file is saved under its
+    own name and the lesson's trusted driver runs as main.py.
+    """
+    files = {k: v or "" for k, v in files.items()}
+    if not edit:
+        return code, files
+    return edit["driver"], {**files, edit["file"]: code}
+
+
 def check_exercise(exercise, code):
     if not code.strip():
         return _failure("Write some code before checking your answer.")
@@ -206,13 +218,15 @@ def check_exercise(exercise, code):
     tests = exercise["tests"]
     check = exercise.get("check", "")
     files = exercise.get("files", {})
+    edit = exercise.get("edit")
     jobs = []
     for test in tests:
         # A test case can set up values for the shared check and replace the files.
         source = "\n".join(part for part in (test.get("setup", ""), check) if part)
-        jobs.append({"code": code, "stdin": str(test.get("stdin", "")), "mode": "check",
+        program, run_files = prepare_run(edit, code, test.get("files", files))
+        jobs.append({"code": program, "stdin": str(test.get("stdin", "")), "mode": "check",
                      "check": CHECK_HELPERS + source if source else "",
-                     "files": {k: v or "" for k, v in test.get("files", files).items()},
+                     "files": run_files,
                      "helpers": exercise.get("helpers", [])})
     results = runner_client.execute_batch(jobs)
 
@@ -222,7 +236,7 @@ def check_exercise(exercise, code):
             context["stdin"] = str(test["stdin"])
         if test.get("files") and test["files"] != files:
             context["files"] = "\n\n".join(
-                f"--- {name} ---\n{text.rstrip()}" for name, text in jobs[number - 1]["files"].items())
+                f"--- {name} ---\n{(text or '').rstrip()}" for name, text in test["files"].items())
         if result["status"] != "ok":
             return _failure("Your code stopped with an error.", output=result["stdout"],
                             error=result["stderr"], **context)

@@ -43,6 +43,21 @@ def test_sql_fixtures_and_helpers():
         executor.execute("", helpers=["os"])
 
 
+def test_flask_helper():
+    code = ("from flask import Flask\napp = Flask(__name__)\n"
+            "@app.get('/bad')\ndef bad():\n    return 1 / 0\napp.run()\n")
+    result = executor.execute(code, helpers=["flask_lab"])
+    assert result["status"] == "ok" and "skipped" in result["stdout"]
+
+    result = executor.execute(code + "app.test_client().get('/bad')", helpers=["flask_lab"])
+    assert result["status"] == "error" and "ZeroDivisionError" in result["stderr"]
+    assert "werkzeug" not in result["stderr"]
+
+    check = "from flask_lab import client\nclient(user).send('GET', '/bad', 200)"
+    result = executor.execute(code, mode="check", check=check, helpers=["flask_lab"])
+    assert result["stdout"] == "" and "ZeroDivisionError" in result["check_error"]
+
+
 def test_infinite_loop_times_out():
     result = executor.execute("while True: pass", timeout=1)
     assert result["status"] == "timeout"
