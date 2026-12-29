@@ -2,7 +2,7 @@
 
 This fast-track roadmap focuses on building practical AI applications using locally hosted LLMs with Ollama, multilingual embeddings with Sentence Transformers, LangChain for LLM orchestration, and LangGraph for stateful AI workflows.
 
-The course is organised as **levels**. Levels 1–10 match the lessons in this project. Level 10 is **Ollama: Local LLM Engineering**. Later levels continue the same sequence.
+The course is organised as **levels**. Levels 1–11 match the lessons in this project. Level 10 is **Ollama: Local LLM Engineering**. Level 11 is **LangChain Fundamentals**. Later levels continue the same sequence.
 
 ## **Learning priority labels**
 
@@ -272,33 +272,33 @@ Later lessons ask for JSON with `"format": "json"`, let the model request a tool
 
 **Duration: 3 days | Difficulty: Intermediate**
 
-| ID     | Topic                                  | Priority   |
-| ------ | -------------------------------------- | ---------- |
-| L11-01 | LangChain architecture                 | CORE       |
-| L11-02 | LangChain package ecosystem            | CORE       |
-| L11-03 | LangChain Ollama integration           | HANDS-ON   |
-| L11-04 | ChatOllama                             | CORE       |
-| L11-05 | PromptTemplate                         | CORE       |
-| L11-06 | ChatPromptTemplate                     | CORE       |
-| L11-07 | MessagesPlaceholder                    | CORE       |
-| L11-08 | SystemMessage, HumanMessage, AIMessage | CORE       |
-| L11-09 | Output parsers                         | CORE       |
-| L11-10 | StrOutputParser                        | HANDS-ON   |
-| L11-11 | Structured output with Pydantic        | HANDS-ON   |
-| L11-12 | LangChain Expression Language (LCEL)   | CORE       |
-| L11-13 | RunnableSequence                       | CORE       |
-| L11-14 | RunnableParallel                       | FAST-TRACK |
-| L11-15 | RunnableLambda                         | FAST-TRACK |
-| L11-16 | invoke, batch and stream               | CORE       |
-| L11-17 | Asynchronous invocation                | FAST-TRACK |
-| L11-18 | Tool definitions                       | CORE       |
-| L11-19 | Tool binding                           | HANDS-ON   |
-| L11-20 | Callbacks and tracing                  | ADVANCED   |
+| ID  | Topic                                  | Priority   |
+| --- | -------------------------------------- | ---------- |
+| 106 | LangChain architecture                 | CORE       |
+| 107 | LangChain package ecosystem            | CORE       |
+| 108 | LangChain Ollama integration           | HANDS-ON   |
+| 109 | ChatOllama                             | CORE       |
+| 110 | PromptTemplate                         | CORE       |
+| 111 | ChatPromptTemplate                     | CORE       |
+| 112 | MessagesPlaceholder                    | CORE       |
+| 113 | SystemMessage, HumanMessage, AIMessage | CORE       |
+| 114 | Output parsers                         | CORE       |
+| 115 | StrOutputParser                        | HANDS-ON   |
+| 116 | Structured output with Pydantic        | HANDS-ON   |
+| 117 | LangChain Expression Language (LCEL)   | CORE       |
+| 118 | RunnableSequence                       | CORE       |
+| 119 | RunnableParallel                       | FAST-TRACK |
+| 120 | RunnableLambda                         | FAST-TRACK |
+| 121 | invoke, batch and stream               | CORE       |
+| 122 | Asynchronous invocation                | FAST-TRACK |
+| 123 | Tool definitions                       | CORE       |
+| 124 | Tool binding                           | HANDS-ON   |
+| 125 | Callbacks and tracing                  | ADVANCED   |
 
-### **Installation**
+This course installs `langchain-core` and `langchain-ollama` in the lesson runner. On your own computer:
 
 ```bash
-pip install langchain langchain-core langchain-ollama
+python -m pip install langchain-core langchain-ollama
 ```
 
 ### **Basic LangChain pipeline**
@@ -308,10 +308,7 @@ from langchain_ollama import ChatOllama
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 
-llm = ChatOllama(
-    model="qwen3:4b",
-    temperature=0
-)
+llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
 
 prompt = ChatPromptTemplate.from_messages([
     ("system", "You are a helpful AI assistant."),
@@ -326,6 +323,8 @@ result = chain.invoke({
 
 print(result)
 ```
+
+Lessons 106–125 follow the table above. The light stack answers with the practice model. Start the `ai` profile when the chain should call the real local model.
 
 **L11-PROJECT:** Build a reusable LangChain question-answering pipeline with structured output.
 

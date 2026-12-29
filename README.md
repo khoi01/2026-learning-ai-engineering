@@ -1,6 +1,6 @@
 # Python Roadmap
 
-A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. Levels 1–10 are included.
+A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. Levels 1–11 are included.
 
 ## Run with Docker
 
@@ -10,7 +10,7 @@ Levels 1–8 use the light stack. This command does not download or start a lang
 docker compose up --build -d
 ```
 
-Levels 9 and 10 can be studied on that same stack. Model lessons then use a small practice model, so the code still runs. To answer those lessons with a real local model, start the optional AI profile instead. The first start downloads the model and needs more memory:
+Levels 9 to 11 can be studied on that same stack. Model lessons then use a small practice model, so the code still runs. To answer those lessons with a real local model, start the optional AI profile instead. The first start downloads the model and needs more memory:
 
 ```bash
 docker compose --profile ai up --build -d
@@ -49,7 +49,7 @@ This setup is meant for local use. The app is bound to `127.0.0.1` on purpose. R
 
 ## Adding lessons
 
-Lessons live in `content/level_*.yaml`. Add a file such as `content/level_11.yaml` with the same structure, then rebuild with `docker compose up --build -d`. Lessons are matched by `slug` on startup, so edits keep existing progress.
+Lessons live in `content/level_*.yaml`. Add a file such as `content/level_12.yaml` with the same structure, then rebuild with `docker compose up --build -d`. Lessons are matched by `slug` on startup, so edits keep existing progress.
 
 ```yaml
 level:
@@ -93,9 +93,9 @@ Further options:
 - `helpers: [containers]` provides parsers for Dockerfile and Compose files. Docker is never run.
 - `example_edit` on a lesson and `edit` in an exercise let the learner edit another kind of file. `example_edit: {file: Dockerfile, driver: "..."}` saves the editor text under that name and runs the `driver` Python code as `main.py`. An optional `note` there is shown above the editor in place of the driver.
 - `helpers: [git_lab]` provides a small practice version of Git. The real Git program is not installed.
-- `helpers: [ollama_lab]` sends Ollama requests for `http://127.0.0.1:11434` through `ollama-relay` when the `ai` profile is running. Otherwise a practice model answers. The helper also provides `import ollama`, a small stand-in for the Python SDK, plus a practice command line and a Modelfile reader. These runs get up to 90 seconds. Checks should inspect `ollama_lab.calls`, because a real model's wording changes.
+- `helpers: [ollama_lab]` sends Ollama requests for `http://127.0.0.1:11434` through `ollama-relay` when the `ai` profile is running. Otherwise a practice model answers. The helper also provides `import ollama`, a small stand-in for the Python SDK, plus a practice command line and a Modelfile reader. Level 11 uses the same helper so `ChatOllama` reaches that model. These runs get up to 90 seconds. Checks should inspect `ollama_lab.calls`, because a real model's wording changes.
 - Supporting files may also be named `Modelfile`.
-- Third-party packages available to learner code are listed in `runner/requirements.txt`.
+- Third-party packages available to learner code are listed in `runner/requirements.txt`. Level 11 uses `langchain-core` and `langchain-ollama`.
 - `files` on a single test case replaces the exercise's files for that case, and `setup` on a test case runs before the shared `check`, typically to set expected values.
 - More helpers inside `check`: `read_file(path)`, `query(db, sql)`, `cls(name, base)`, `make(name, *args)` and `expect_equal(label, actual, expected)`.
 

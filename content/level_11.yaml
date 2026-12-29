@@ -1,0 +1,1251 @@
+level:
+  number: 11
+  title: LangChain Fundamentals
+  description: Build a local question-answering pipeline with LangChain. Prompts, chat models, parsers and tools stay separate pieces, then join into one chain. The light stack uses the practice model. Start the ai profile for the real local model.
+
+tutorials:
+  # ------------------------------------------------------------------ 106
+  - slug: langchain-architecture
+    number: 106
+    title: LangChain architecture
+    summary: CORE · model, prompt, parser and chain
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      LangChain is a small set of parts for programs that talk to a language model. A **chat model** sends messages and returns a reply. A **prompt** fills a template. A **parser** turns the reply into the value your program wants. A **chain** runs those parts in order.
+
+      Your code stays the same when the model behind the chat model changes. Level 10 called Ollama directly. This level puts that call behind LangChain.
+    technical: |
+      ```python
+      from langchain_ollama import ChatOllama
+      from langchain_core.prompts import ChatPromptTemplate
+      from langchain_core.output_parsers import StrOutputParser
+
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "You are a helpful AI assistant."),
+          ("human", "{question}"),
+      ])
+      chain = prompt | llm | StrOutputParser()
+      print(chain.invoke({"question": "What is artificial intelligence?"}))
+      ```
+
+      The `|` symbol joins the parts. `invoke` runs the chain once. The course model is `qwen2.5:0.5b`.
+    real_world: |
+      A support desk keeps the prompt, the model and the output check as separate pieces. Changing the wording of the prompt does not require rewriting the code that calls the model.
+    example_code: |
+      from langchain_ollama import ChatOllama
+      from langchain_core.prompts import ChatPromptTemplate
+      from langchain_core.output_parsers import StrOutputParser
+
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "You are a helpful AI assistant."),
+          ("human", "{question}"),
+      ])
+      chain = prompt | llm | StrOutputParser()
+      print(chain.invoke({"question": "What is artificial intelligence?"}))
+    expected_output: |
+      Artificial intelligence is software that performs tasks that usually need human judgment.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Build the same chain and print its answer to `What is artificial intelligence?`.
+
+        Use `ChatOllama` with model `qwen2.5:0.5b` and `temperature=0`, a chat prompt, and `StrOutputParser`.
+      requires: [import]
+      starter_code: |
+        from langchain_ollama import ChatOllama
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_core.output_parsers import StrOutputParser
+
+        # Build the chain, then print one answer
+      solution: |
+        from langchain_ollama import ChatOllama
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_core.output_parsers import StrOutputParser
+
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", "You are a helpful AI assistant."),
+            ("human", "{question}"),
+        ])
+        chain = prompt | llm | StrOutputParser()
+        print(chain.invoke({"question": "What is artificial intelligence?"}))
+      check: |
+        import ollama_lab
+
+        assert ollama_lab.calls, "Call the local model through the chain."
+        assert ollama_lab.calls[-1]["path"] == "/api/chat", "ChatOllama uses /api/chat."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 107
+  - slug: langchain-package-ecosystem
+    number: 107
+    title: LangChain package ecosystem
+    summary: CORE · langchain-core and langchain-ollama
+    minutes: 15
+    helpers: [ollama_lab]
+    explanation: |
+      LangChain is split into packages. `langchain-core` holds the shared pieces: prompts, messages, parsers and chains. `langchain-ollama` holds the chat model that talks to Ollama.
+
+      This editor already has both packages. On your own computer, install them with `python -m pip install langchain-core langchain-ollama`.
+    technical: |
+      ```python
+      import langchain_core
+      import langchain_ollama
+
+      print(langchain_core.__name__)
+      print(langchain_ollama.__name__)
+      ```
+
+      Import prompts and parsers from `langchain_core`. Import `ChatOllama` from `langchain_ollama`. The older habit of importing everything from `langchain` hides which package owns each piece.
+    real_world: |
+      A project pins the packages it imports. When a chat integration changes, the team updates `langchain-ollama` and leaves the prompt code alone.
+    example_code: |
+      import langchain_core
+      import langchain_ollama
+
+      print("core:", langchain_core.__name__)
+      print("ollama:", langchain_ollama.__name__)
+    expected_output: |
+      core: langchain_core
+      ollama: langchain_ollama
+    exercise:
+      instructions: |
+        Import `langchain_core` and `langchain_ollama`.
+
+        Print `core: langchain_core` and `ollama: langchain_ollama`.
+      requires: [import]
+      starter_code: |
+        # Import both packages and print their names
+      solution: |
+        import langchain_core
+        import langchain_ollama
+
+        print("core:", langchain_core.__name__)
+        print("ollama:", langchain_ollama.__name__)
+      tests:
+        - expected_output: |
+            core: langchain_core
+            ollama: langchain_ollama
+
+  # ------------------------------------------------------------------ 108
+  - slug: langchain-ollama-integration
+    number: 108
+    title: LangChain Ollama integration
+    summary: HANDS-ON · send a chat through ChatOllama
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      `langchain-ollama` connects LangChain to the local Ollama server. The chat model still uses `http://127.0.0.1:11434`. If that server is down, the call fails the same way a direct request fails.
+    technical: |
+      ```python
+      from langchain_ollama import ChatOllama
+
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      reply = llm.invoke("Say hello.")
+      print(reply.content)
+      ```
+
+      `invoke` returns a message. The reply text is `content`. This editor sends the call through the same practice model or local model as Level 10.
+    real_world: |
+      An internal app can keep Ollama on the office network and let LangChain own the request shape. The model name stays in one place.
+    example_code: |
+      from langchain_ollama import ChatOllama
+
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      reply = llm.invoke("Say hello.")
+      print(reply.content)
+    expected_output: |
+      Hello! How can I help you today?
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Create `ChatOllama` for `qwen2.5:0.5b` with `temperature=0`.
+
+        Invoke it with `Say hello.` and print the reply text.
+      requires: [import]
+      starter_code: |
+        from langchain_ollama import ChatOllama
+
+        # Create the chat model, then print one reply
+      solution: |
+        from langchain_ollama import ChatOllama
+
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        reply = llm.invoke("Say hello.")
+        print(reply.content)
+      check: |
+        import ollama_lab
+
+        assert any(call["path"] == "/api/chat" for call in ollama_lab.calls), "Use ChatOllama, which calls /api/chat."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 109
+  - slug: chatollama
+    number: 109
+    title: ChatOllama
+    summary: CORE · model name and temperature
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      `ChatOllama` is the chat model for a local Ollama server. Set `model` to the name you pulled. Set `temperature` to `0` when you want steadier wording for the same prompt.
+    technical: |
+      ```python
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      ```
+
+      The object is reusable. Call `invoke` for each question. A higher temperature lets the wording change more freely.
+    real_world: |
+      A form that extracts a city name uses temperature `0`. A brainstorming screen can raise the temperature after the factual path is working.
+    example_code: |
+      from langchain_ollama import ChatOllama
+
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      print(llm.model)
+      print(llm.temperature)
+      print(llm.invoke("Say hello.").content)
+    expected_output: |
+      qwen2.5:0.5b
+      0.0
+      Hello! How can I help you today?
+    expected_pattern: 'qwen2\.5:0\.5b\n0\.0\n[\s\S]+'
+    exercise:
+      instructions: |
+        Write `ask(question)` that creates `ChatOllama` for `qwen2.5:0.5b` with `temperature=0` and **returns** the reply text.
+
+        Print `ask("Say hello.")`.
+      requires: [def, import]
+      starter_code: |
+        from langchain_ollama import ChatOllama
+
+        def ask(question):
+            pass
+
+
+        print(ask("Say hello."))
+      solution: |
+        from langchain_ollama import ChatOllama
+
+        def ask(question):
+            llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+            return llm.invoke(question).content
+
+
+        print(ask("Say hello."))
+      check: |
+        import ollama_lab
+
+        text = func("ask")("Say hello.")
+        assert isinstance(text, str) and text.strip(), "Return the reply text."
+        assert ollama_lab.calls[-1]["body"]["messages"][-1]["content"] == "Say hello."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 110
+  - slug: prompt-template
+    number: 110
+    title: PromptTemplate
+    summary: CORE · fill one text template
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      A `PromptTemplate` is one piece of text with named slots. You fill the slots later, so the wording stays in one string and the values come from the program.
+    technical: |
+      ```python
+      from langchain_core.prompts import PromptTemplate
+
+      prompt = PromptTemplate.from_template("Explain {topic} in one sentence.")
+      print(prompt.format(topic="tokens"))
+      ```
+
+      `format` returns the filled text. Use this when the model expects one prompt string.
+    real_world: |
+      A report job fills the same template for every product name. The template is reviewed once, and the names come from the database.
+    example_code: |
+      from langchain_core.prompts import PromptTemplate
+
+      prompt = PromptTemplate.from_template("Explain {topic} in one sentence.")
+      print(prompt.format(topic="tokens"))
+    expected_output: |
+      Explain tokens in one sentence.
+    exercise:
+      instructions: |
+        Create a `PromptTemplate` from `Explain {topic} in one sentence.`
+
+        Print the text filled with `topic` set to `tokens`.
+      requires: [import]
+      starter_code: |
+        from langchain_core.prompts import PromptTemplate
+
+        # Create the template and print the filled text
+      solution: |
+        from langchain_core.prompts import PromptTemplate
+
+        prompt = PromptTemplate.from_template("Explain {topic} in one sentence.")
+        print(prompt.format(topic="tokens"))
+      tests:
+        - expected_output: |
+            Explain tokens in one sentence.
+
+  # ------------------------------------------------------------------ 111
+  - slug: chat-prompt-template
+    number: 111
+    title: ChatPromptTemplate
+    summary: CORE · fill a list of chat messages
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      A `ChatPromptTemplate` builds a list of chat messages. Each message has a role and text. Slots such as `{question}` are filled when the chain runs.
+    technical: |
+      ```python
+      from langchain_core.prompts import ChatPromptTemplate
+
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "You are a helpful AI assistant."),
+          ("human", "{question}"),
+      ])
+      messages = prompt.invoke({"question": "Say hello."}).to_messages()
+      print(messages[0].type)
+      print(messages[1].content)
+      ```
+
+      `human` becomes a user message. `system` becomes a system message.
+    real_world: |
+      A chat screen keeps the system instruction fixed and fills only the latest question. The template makes that split obvious.
+    example_code: |
+      from langchain_core.prompts import ChatPromptTemplate
+
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "You are a helpful AI assistant."),
+          ("human", "{question}"),
+      ])
+      messages = prompt.invoke({"question": "Say hello."}).to_messages()
+      print(messages[0].type)
+      print(messages[1].content)
+    expected_output: |
+      system
+      Say hello.
+    exercise:
+      instructions: |
+        Build a chat prompt with a system message `You are a helpful AI assistant.` and a human message `{question}`.
+
+        Fill it with `Say hello.` and print the second message's content.
+      requires: [import]
+      starter_code: |
+        from langchain_core.prompts import ChatPromptTemplate
+
+        # Build the chat prompt and print the filled question
+      solution: |
+        from langchain_core.prompts import ChatPromptTemplate
+
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", "You are a helpful AI assistant."),
+            ("human", "{question}"),
+        ])
+        messages = prompt.invoke({"question": "Say hello."}).to_messages()
+        print(messages[1].content)
+      tests:
+        - expected_output: |
+            Say hello.
+
+  # ------------------------------------------------------------------ 112
+  - slug: messages-placeholder
+    number: 112
+    title: MessagesPlaceholder
+    summary: CORE · leave a slot for earlier turns
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      `MessagesPlaceholder` leaves a named slot for a list of earlier messages. The system text and the new question stay in the template. The history is passed in when the prompt runs.
+    technical: |
+      ```python
+      from langchain_core.messages import AIMessage, HumanMessage
+      from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "You are a concise cafe assistant."),
+          MessagesPlaceholder("history"),
+          ("human", "{question}"),
+      ])
+      value = prompt.invoke({
+          "history": [
+              HumanMessage("When do you open?"),
+              AIMessage("We open at 9."),
+          ],
+          "question": "And on Sunday?",
+      })
+      print(len(value.to_messages()))
+      ```
+
+      The history messages are inserted where the placeholder sits.
+    real_world: |
+      A chat window stores the transcript and passes it back on the next turn. The placeholder is the place that transcript enters the prompt.
+    example_code: |
+      from langchain_core.messages import AIMessage, HumanMessage
+      from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "You are a concise cafe assistant."),
+          MessagesPlaceholder("history"),
+          ("human", "{question}"),
+      ])
+      messages = prompt.invoke({
+          "history": [
+              HumanMessage("When do you open?"),
+              AIMessage("We open at 9."),
+          ],
+          "question": "And on Sunday?",
+      }).to_messages()
+      print(len(messages))
+      print(messages[-1].content)
+    expected_output: |
+      4
+      And on Sunday?
+    exercise:
+      instructions: |
+        Build a chat prompt with a system message, a `MessagesPlaceholder` named `history`, and a human question.
+
+        Invoke it with two history messages and the question `And on Sunday?`. Print how many messages the prompt produced.
+      requires: [import]
+      starter_code: |
+        from langchain_core.messages import AIMessage, HumanMessage
+        from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+
+        # Build the prompt, add two history messages, and print the message count
+      solution: |
+        from langchain_core.messages import AIMessage, HumanMessage
+        from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", "You are a concise cafe assistant."),
+            MessagesPlaceholder("history"),
+            ("human", "{question}"),
+        ])
+        messages = prompt.invoke({
+            "history": [
+                HumanMessage("When do you open?"),
+                AIMessage("We open at 9."),
+            ],
+            "question": "And on Sunday?",
+        }).to_messages()
+        print(len(messages))
+      tests:
+        - expected_output: |
+            4
+
+  # ------------------------------------------------------------------ 113
+  - slug: chat-message-classes
+    number: 113
+    title: SystemMessage, HumanMessage, AIMessage
+    summary: CORE · build messages in Python
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      LangChain represents each chat turn as an object. `SystemMessage` holds the standing instruction. `HumanMessage` holds the user's text. `AIMessage` holds a reply the model already gave.
+    technical: |
+      ```python
+      from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+
+      messages = [
+          SystemMessage("You are a concise cafe assistant."),
+          HumanMessage("When do you open?"),
+          AIMessage("We open at 9."),
+      ]
+      for message in messages:
+          print(message.type)
+      ```
+
+      A chat model can take this list directly. The template lessons build the same objects for you.
+    real_world: |
+      Saved chat logs become these message objects before the next model call. The role stays attached to the text.
+    example_code: |
+      from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+
+      messages = [
+          SystemMessage("You are a concise cafe assistant."),
+          HumanMessage("When do you open?"),
+          AIMessage("We open at 9."),
+      ]
+      for message in messages:
+          print(message.type)
+    expected_output: |
+      system
+      human
+      ai
+    exercise:
+      instructions: |
+        Create one `SystemMessage`, one `HumanMessage` and one `AIMessage`.
+
+        Print each message's `type` on its own line.
+      requires: [import]
+      starter_code: |
+        from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+
+        # Create the three messages and print each type
+      solution: |
+        from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+
+        messages = [
+            SystemMessage("You are a concise cafe assistant."),
+            HumanMessage("When do you open?"),
+            AIMessage("We open at 9."),
+        ]
+        for message in messages:
+            print(message.type)
+      tests:
+        - expected_output: |
+            system
+            human
+            ai
+
+  # ------------------------------------------------------------------ 114
+  - slug: output-parsers
+    number: 114
+    title: Output parsers
+    summary: CORE · turn a reply into a value
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      A chat model returns a message object. An **output parser** reads that message and returns the value the next step wants, such as plain text or a checked object.
+    technical: |
+      ```python
+      from langchain_ollama import ChatOllama
+
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      reply = llm.invoke("Say hello.")
+      print(type(reply).__name__)
+      print(reply.content)
+      ```
+
+      Without a parser, your code reads `content` itself. A parser does that job in the chain.
+    real_world: |
+      One screen wants a sentence. Another step wants a number. The parser is the boundary between the model's message and the rest of the program.
+    example_code: |
+      from langchain_ollama import ChatOllama
+
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      reply = llm.invoke("Say hello.")
+      print(type(reply).__name__)
+      print(reply.content)
+    expected_output: |
+      AIMessage
+      Hello! How can I help you today?
+    expected_pattern: 'AIMessage\n[\s\S]+'
+    exercise:
+      instructions: |
+        Invoke `ChatOllama` with `Say hello.`
+
+        Print the reply object's class name, then print `content`.
+      requires: [import]
+      starter_code: |
+        from langchain_ollama import ChatOllama
+
+        # Invoke the model and print the class name and the text
+      solution: |
+        from langchain_ollama import ChatOllama
+
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        reply = llm.invoke("Say hello.")
+        print(type(reply).__name__)
+        print(reply.content)
+      check: |
+        import ollama_lab
+
+        assert ollama_lab.calls, "Call the chat model."
+      tests:
+        - pattern: 'AIMessage\n[\s\S]+'
+
+  # ------------------------------------------------------------------ 115
+  - slug: str-output-parser
+    number: 115
+    title: StrOutputParser
+    summary: HANDS-ON · return the reply text
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      `StrOutputParser` takes the chat message and returns its text. Put it at the end of a chain when the next step wants the sentence itself.
+    technical: |
+      ```python
+      chain = prompt | llm | StrOutputParser()
+      text = chain.invoke({"question": "Say hello."})
+      print(text)
+      ```
+
+      After the parser, printing the result shows the reply text. Without the parser, `invoke` returns an `AIMessage` and the text is in `content`.
+    real_world: |
+      A web route can return the parser's string directly. The route does not need to know about message objects.
+    example_code: |
+      from langchain_ollama import ChatOllama
+      from langchain_core.output_parsers import StrOutputParser
+      from langchain_core.prompts import ChatPromptTemplate
+
+      prompt = ChatPromptTemplate.from_messages([("human", "{question}")])
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      chain = prompt | llm | StrOutputParser()
+      text = chain.invoke({"question": "Say hello."})
+      print(text)
+    expected_output: |
+      Hello! How can I help you today?
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Build a chain that ends with `StrOutputParser`.
+
+        Invoke it with `Say hello.` and print the reply text.
+      requires: [import]
+      starter_code: |
+        from langchain_ollama import ChatOllama
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+
+        # Build the chain and print the reply text
+      solution: |
+        from langchain_ollama import ChatOllama
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+
+        prompt = ChatPromptTemplate.from_messages([("human", "{question}")])
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        chain = prompt | llm | StrOutputParser()
+        print(chain.invoke({"question": "Say hello."}))
+      check: |
+        import ollama_lab
+
+        assert ollama_lab.calls, "Run the chain so the parser receives a model reply."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 116
+  - slug: structured-output-pydantic
+    number: 116
+    title: Structured output with Pydantic
+    summary: HANDS-ON · parse a reply into a model
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      `with_structured_output` asks the model for fields that match a Pydantic class. The result is an object, so your code reads `place.city` instead of parsing a paragraph.
+    technical: |
+      ```python
+      from pydantic import BaseModel
+      from langchain_ollama import ChatOllama
+
+      class Place(BaseModel):
+          city: str
+          country: str
+
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      place = llm.with_structured_output(Place).invoke(
+          "Return the city and country for Ipoh."
+      )
+      print(place.city)
+      ```
+
+      Name the fields in the class. If the reply does not match, Pydantic raises an error instead of passing bad data on.
+    real_world: |
+      An order form needs `item` and `qty`. A Pydantic class is the check that those fields exist before the till sees them.
+    example_code: |
+      from pydantic import BaseModel
+      from langchain_ollama import ChatOllama
+
+      class Place(BaseModel):
+          city: str
+          country: str
+
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      place = llm.with_structured_output(Place).invoke("Return the city and country for Ipoh.")
+      print(place.city)
+      print(place.country)
+    expected_output: |
+      Ipoh
+      Malaysia
+    expected_pattern: '[\s\S]+\n[\s\S]+'
+    exercise:
+      instructions: |
+        Define a Pydantic model `Place` with `city` and `country`.
+
+        Use `with_structured_output` and print `place.city`.
+      requires: [class, import]
+      starter_code: |
+        from pydantic import BaseModel
+        from langchain_ollama import ChatOllama
+
+        # Define Place, call the model, and print the city
+      solution: |
+        from pydantic import BaseModel
+        from langchain_ollama import ChatOllama
+
+        class Place(BaseModel):
+            city: str
+            country: str
+
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        place = llm.with_structured_output(Place).invoke("Return the city and country for Ipoh.")
+        print(place.city)
+      check: |
+        import ollama_lab
+
+        assert ollama_lab.calls, "Ask the model for structured output."
+        assert ollama_lab.calls[-1]["body"].get("format"), "with_structured_output sends a format schema."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 117
+  - slug: langchain-expression-language
+    number: 117
+    title: LangChain Expression Language (LCEL)
+    summary: CORE · join parts with a pipe
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      LCEL is the pipe style used to join LangChain parts. Each part receives the previous part's output. The chain is still one object with `invoke`.
+    technical: |
+      ```python
+      chain = prompt | llm | StrOutputParser()
+      ```
+
+      Read the pipe from left to right: fill the prompt, call the model, then parse the text. You can print the chain and still run it.
+    real_world: |
+      A pipeline written with pipes shows the order of work in one line. A later step can be added without rewriting the call site.
+    example_code: |
+      from langchain_ollama import ChatOllama
+      from langchain_core.output_parsers import StrOutputParser
+      from langchain_core.prompts import ChatPromptTemplate
+
+      prompt = ChatPromptTemplate.from_messages([("human", "{question}")])
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      chain = prompt | llm | StrOutputParser()
+      print(chain.invoke({"question": "Say hello."}))
+    expected_output: |
+      Hello! How can I help you today?
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Join a chat prompt, `ChatOllama` and `StrOutputParser` with `|`.
+
+        Print the answer to `Say hello.`
+      requires: [import]
+      starter_code: |
+        from langchain_ollama import ChatOllama
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+
+        # Join the three parts with | and print one answer
+      solution: |
+        from langchain_ollama import ChatOllama
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+
+        prompt = ChatPromptTemplate.from_messages([("human", "{question}")])
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        chain = prompt | llm | StrOutputParser()
+        print(chain.invoke({"question": "Say hello."}))
+      check: |
+        import ollama_lab
+
+        assert ollama_lab.calls, "Run the piped chain."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 118
+  - slug: runnable-sequence
+    number: 118
+    title: RunnableSequence
+    summary: CORE · the chain behind the pipe
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      A pipe builds a `RunnableSequence`. That sequence stores the steps and runs them in order. You can also build the same sequence directly.
+    technical: |
+      ```python
+      from langchain_core.runnables import RunnableSequence
+
+      chain = RunnableSequence(prompt, llm, StrOutputParser())
+      print(type(chain).__name__)
+      ```
+
+      `prompt | llm | StrOutputParser()` creates the same kind of sequence.
+    real_world: |
+      When a chain misbehaves, the sequence is the list of steps to inspect. The first step that received bad input is the place to look.
+    example_code: |
+      from langchain_core.output_parsers import StrOutputParser
+      from langchain_core.prompts import ChatPromptTemplate
+      from langchain_core.runnables import RunnableSequence
+      from langchain_ollama import ChatOllama
+
+      prompt = ChatPromptTemplate.from_messages([("human", "{question}")])
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      chain = RunnableSequence(prompt, llm, StrOutputParser())
+      print(type(chain).__name__)
+      print(chain.invoke({"question": "Say hello."}))
+    expected_output: |
+      RunnableSequence
+      Hello! How can I help you today?
+    expected_pattern: 'RunnableSequence\n[\s\S]+'
+    exercise:
+      instructions: |
+        Build a `RunnableSequence` from a chat prompt, `ChatOllama` and `StrOutputParser`.
+
+        Print the sequence's class name, then print one answer to `Say hello.`
+      requires: [import]
+      starter_code: |
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_core.runnables import RunnableSequence
+        from langchain_ollama import ChatOllama
+
+        # Build the sequence, print its class name, then print one answer
+      solution: |
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_core.runnables import RunnableSequence
+        from langchain_ollama import ChatOllama
+
+        prompt = ChatPromptTemplate.from_messages([("human", "{question}")])
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        chain = RunnableSequence(prompt, llm, StrOutputParser())
+        print(type(chain).__name__)
+        print(chain.invoke({"question": "Say hello."}))
+      check: |
+        import ollama_lab
+
+        assert ollama_lab.calls, "Run the sequence."
+      tests:
+        - pattern: 'RunnableSequence\n[\s\S]+'
+
+  # ------------------------------------------------------------------ 119
+  - slug: runnable-parallel
+    number: 119
+    title: RunnableParallel
+    summary: FAST-TRACK · run branches together
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      `RunnableParallel` runs several branches on the same input and returns a dictionary. Each key names one branch.
+    technical: |
+      ```python
+      from langchain_core.runnables import RunnableParallel
+
+      chain = RunnableParallel(
+          shout=lambda text: text.upper(),
+          size=lambda text: len(text),
+      )
+      print(chain.invoke("tea"))
+      ```
+
+      The branches do not depend on each other. Use this when one question should feed two checks.
+    real_world: |
+      A review screen can score a comment and also extract the product name from the same text. The parallel result keeps both answers under clear keys.
+    example_code: |
+      from langchain_core.runnables import RunnableParallel
+
+      chain = RunnableParallel(
+          shout=lambda text: text.upper(),
+          size=lambda text: len(text),
+      )
+      result = chain.invoke("tea")
+      print(result["shout"])
+      print(result["size"])
+    expected_output: |
+      TEA
+      3
+    exercise:
+      instructions: |
+        Build a `RunnableParallel` with `shout` and `size` for the input text.
+
+        Invoke it with `tea` and print both values.
+      requires: [import]
+      starter_code: |
+        from langchain_core.runnables import RunnableParallel
+
+        # Run both branches and print the results
+      solution: |
+        from langchain_core.runnables import RunnableParallel
+
+        chain = RunnableParallel(
+            shout=lambda text: text.upper(),
+            size=lambda text: len(text),
+        )
+        result = chain.invoke("tea")
+        print(result["shout"])
+        print(result["size"])
+      tests:
+        - expected_output: |
+            TEA
+            3
+
+  # ------------------------------------------------------------------ 120
+  - slug: runnable-lambda
+    number: 120
+    title: RunnableLambda
+    summary: FAST-TRACK · put a function in a chain
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      `RunnableLambda` wraps a Python function so it can sit in a chain. Use it for a small cleanup step, such as trimming text or picking one field.
+    technical: |
+      ```python
+      from langchain_core.runnables import RunnableLambda
+
+      clean = RunnableLambda(lambda text: text.strip().title())
+      print(clean.invoke("  ipoh  "))
+      ```
+
+      The function receives the previous step's output and returns the next value.
+    real_world: |
+      Model text often arrives with extra spaces. A lambda step cleans it before the next check.
+    example_code: |
+      from langchain_core.runnables import RunnableLambda
+
+      clean = RunnableLambda(lambda text: text.strip().title())
+      print(clean.invoke("  ipoh  "))
+    expected_output: |
+      Ipoh
+    exercise:
+      instructions: |
+        Wrap a function with `RunnableLambda` that strips spaces and applies `title()`.
+
+        Print the result for `"  ipoh  "`.
+      requires: [import]
+      starter_code: |
+        from langchain_core.runnables import RunnableLambda
+
+        # Clean the text through a lambda step
+      solution: |
+        from langchain_core.runnables import RunnableLambda
+
+        clean = RunnableLambda(lambda text: text.strip().title())
+        print(clean.invoke("  ipoh  "))
+      tests:
+        - expected_output: |
+            Ipoh
+
+  # ------------------------------------------------------------------ 121
+  - slug: invoke-batch-stream
+    number: 121
+    title: invoke, batch and stream
+    summary: CORE · one call, many calls, or pieces
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      `invoke` runs one input. `batch` runs a list of inputs. `stream` yields the reply in pieces as it arrives.
+    technical: |
+      ```python
+      llm.invoke("Say hello.")
+      llm.batch(["Say hello.", "Say hello."])
+      for chunk in llm.stream("Say hello."):
+          print(chunk.content, end="")
+      ```
+
+      Use `invoke` for one question, `batch` for a list, and `stream` when the screen should show text early.
+    real_world: |
+      A chat window streams. A nightly job batches yesterday's questions. A button click invokes once.
+    example_code: |
+      from langchain_ollama import ChatOllama
+
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      print(llm.invoke("Say hello.").content)
+      print(len(llm.batch(["Say hello.", "Say hello."])))
+      print("".join(chunk.content for chunk in llm.stream("Say hello.")))
+    expected_output: |
+      Hello! How can I help you today?
+      2
+      Hello! How can I help you today?
+    expected_pattern: '[\s\S]+\n2\n[\s\S]+'
+    exercise:
+      instructions: |
+        Create `ChatOllama` for `qwen2.5:0.5b` with `temperature=0`.
+
+        Print the text from `invoke("Say hello.")`.
+        Print how many replies `batch` returns for two `Say hello.` inputs.
+      requires: [import]
+      starter_code: |
+        from langchain_ollama import ChatOllama
+
+        # Print one invoke reply, then the batch size
+      solution: |
+        from langchain_ollama import ChatOllama
+
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        print(llm.invoke("Say hello.").content)
+        print(len(llm.batch(["Say hello.", "Say hello."])))
+      check: |
+        import ollama_lab
+
+        assert len(ollama_lab.calls) >= 3, "Call invoke once and batch twice."
+      tests:
+        - pattern: '[\s\S]+\n2'
+
+  # ------------------------------------------------------------------ 122
+  - slug: async-invocation
+    number: 122
+    title: Asynchronous invocation
+    summary: FAST-TRACK · await one chain result
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      `ainvoke` is the async form of `invoke`. Use it inside an `async` function when the rest of the program is already waiting on other work.
+    technical: |
+      ```python
+      import asyncio
+
+      async def main():
+          reply = await llm.ainvoke("Say hello.")
+          print(reply.content)
+
+      asyncio.run(main())
+      ```
+
+      `await` pauses that function until the reply arrives. Other async work can run during the wait.
+    real_world: |
+      A web server that already uses async routes can await the model instead of blocking the worker.
+    example_code: |
+      import asyncio
+      from langchain_ollama import ChatOllama
+
+      async def main():
+          llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+          reply = await llm.ainvoke("Say hello.")
+          print(reply.content)
+
+      asyncio.run(main())
+    expected_output: |
+      Hello! How can I help you today?
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Write an async function that awaits `ainvoke("Say hello.")` and prints the reply text.
+
+        Run it with `asyncio.run`.
+      requires: [import]
+      starter_code: |
+        import asyncio
+        from langchain_ollama import ChatOllama
+
+        # Await one reply and print it
+      solution: |
+        import asyncio
+        from langchain_ollama import ChatOllama
+
+        async def main():
+            llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+            reply = await llm.ainvoke("Say hello.")
+            print(reply.content)
+
+        asyncio.run(main())
+      check: |
+        import ollama_lab
+
+        assert ollama_lab.calls, "Await the chat model."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 123
+  - slug: tool-definitions
+    number: 123
+    title: Tool definitions
+    summary: CORE · describe a function the model may call
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      A tool is a Python function with a name, a description and typed arguments. The model does not run the function. It asks your program to run it.
+    technical: |
+      ```python
+      from langchain_core.tools import tool
+
+      @tool
+      def lookup_price(item: str) -> str:
+          """Return the price of a menu item."""
+          return "RM4"
+
+      print(lookup_price.name)
+      print(lookup_price.invoke({"item": "tea"}))
+      ```
+
+      The docstring becomes the tool description. Keep it specific.
+    real_world: |
+      A price lookup reads the till. The model writes the sentence. The tool returns the number.
+    example_code: |
+      from langchain_core.tools import tool
+
+      @tool
+      def lookup_price(item: str) -> str:
+          """Return the price of a menu item."""
+          return "RM4"
+
+      print(lookup_price.name)
+      print(lookup_price.invoke({"item": "tea"}))
+    expected_output: |
+      lookup_price
+      RM4
+    exercise:
+      instructions: |
+        Define a tool `lookup_price` that takes `item` and returns `RM4`.
+
+        Print the tool name, then print the result for `tea`.
+      requires: [def, import]
+      starter_code: |
+        from langchain_core.tools import tool
+
+        # Define the tool, then print its name and one result
+      solution: |
+        from langchain_core.tools import tool
+
+        @tool
+        def lookup_price(item: str) -> str:
+            """Return the price of a menu item."""
+            return "RM4"
+
+        print(lookup_price.name)
+        print(lookup_price.invoke({"item": "tea"}))
+      tests:
+        - expected_output: |
+            lookup_price
+            RM4
+
+  # ------------------------------------------------------------------ 124
+  - slug: tool-binding
+    number: 124
+    title: Tool binding
+    summary: HANDS-ON · let the model request a tool
+    minutes: 25
+    helpers: [ollama_lab]
+    explanation: |
+      `bind_tools` tells the chat model which tools exist. The reply may contain `tool_calls` instead of a final sentence. Your program runs the named tool and can send the result back.
+    technical: |
+      ```python
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0).bind_tools([lookup_price])
+      reply = llm.invoke("What is the price of tea?")
+      if reply.tool_calls:
+          print(reply.tool_calls[0]["name"])
+      ```
+
+      A small model may answer directly. Check for `tool_calls` before reading a name. Run only a tool you defined.
+    real_world: |
+      The assistant asks for `lookup_price`. The program fetches `RM4` and lets the model write the final sentence.
+    example_code: |
+      from langchain_core.tools import tool
+      from langchain_ollama import ChatOllama
+
+      @tool
+      def lookup_price(item: str) -> str:
+          """Return the price of a menu item."""
+          return "RM4"
+
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0).bind_tools([lookup_price])
+      reply = llm.invoke("What is the price of tea?")
+      print(len(reply.tool_calls))
+    expected_output: |
+      1
+    expected_pattern: '\d+'
+    exercise:
+      instructions: |
+        Bind `lookup_price` to `ChatOllama` and invoke `What is the price of tea?`.
+
+        Print how many tool calls came back.
+      requires: [def, import]
+      starter_code: |
+        from langchain_core.tools import tool
+        from langchain_ollama import ChatOllama
+
+        # Bind the tool and print the number of tool calls
+      solution: |
+        from langchain_core.tools import tool
+        from langchain_ollama import ChatOllama
+
+        @tool
+        def lookup_price(item: str) -> str:
+            """Return the price of a menu item."""
+            return "RM4"
+
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0).bind_tools([lookup_price])
+        reply = llm.invoke("What is the price of tea?")
+        print(len(reply.tool_calls))
+      check: |
+        import ollama_lab
+
+        assert ollama_lab.calls, "Call the model with the bound tool."
+        assert ollama_lab.calls[-1]["body"].get("tools"), "bind_tools sends the tool list."
+      tests:
+        - pattern: '\d+'
+
+  # ------------------------------------------------------------------ 125
+  - slug: callbacks-and-tracing
+    number: 125
+    title: Callbacks and tracing
+    summary: ADVANCED · watch tokens as they arrive
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      A callback receives events while a chain runs. You can count tokens, log a start time, or send a trace to another system. The model call itself stays the same.
+    technical: |
+      ```python
+      from langchain_core.callbacks import BaseCallbackHandler
+
+      class Counter(BaseCallbackHandler):
+          def __init__(self):
+              self.tokens = 0
+          def on_llm_new_token(self, token, **kwargs):
+              self.tokens += 1
+
+      counter = Counter()
+      llm.invoke("Say hello.", config={"callbacks": [counter]})
+      print(counter.tokens)
+      ```
+
+      Pass the handler in `config`. `on_llm_new_token` runs for each streamed piece. ChatOllama streams internally, so the counter can rise above zero.
+    real_world: |
+      A trace shows how long the model took and how many pieces arrived. That record is what you inspect when one request feels slow.
+    example_code: |
+      from langchain_core.callbacks import BaseCallbackHandler
+      from langchain_ollama import ChatOllama
+
+      class Counter(BaseCallbackHandler):
+          def __init__(self):
+              self.tokens = 0
+
+          def on_llm_new_token(self, token, **kwargs):
+              self.tokens += 1
+
+      counter = Counter()
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      llm.invoke("Say hello.", config={"callbacks": [counter]})
+      print(counter.tokens > 0)
+    expected_output: |
+      True
+    exercise:
+      instructions: |
+        Create a callback handler that counts `on_llm_new_token`.
+
+        Invoke the model with that callback and print whether the count is greater than zero.
+      requires: [class, import]
+      starter_code: |
+        from langchain_core.callbacks import BaseCallbackHandler
+        from langchain_ollama import ChatOllama
+
+        # Count streamed tokens and print whether any arrived
+      solution: |
+        from langchain_core.callbacks import BaseCallbackHandler
+        from langchain_ollama import ChatOllama
+
+        class Counter(BaseCallbackHandler):
+            def __init__(self):
+                self.tokens = 0
+
+            def on_llm_new_token(self, token, **kwargs):
+                self.tokens += 1
+
+        counter = Counter()
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        llm.invoke("Say hello.", config={"callbacks": [counter]})
+        print(counter.tokens > 0)
+      check: |
+        import ollama_lab
+
+        assert ollama_lab.calls, "Invoke the model with the callback."
+      tests:
+        - expected_output: |
+            True

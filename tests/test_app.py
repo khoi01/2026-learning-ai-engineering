@@ -38,7 +38,7 @@ def test_login_logout_and_validation(client, app):
 
 def test_lessons_render_and_hide_solutions(client):
     lessons = client.get("/api/tutorials").get_json()["tutorials"]
-    assert [item["number"] for item in lessons] == list(range(1, 106))
+    assert [item["number"] for item in lessons] == list(range(1, 126))
     for item in lessons:
         assert client.get(f"/learn/{item['slug']}").status_code == 200
     detail = client.get(LESSON).get_json()

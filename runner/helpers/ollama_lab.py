@@ -135,6 +135,8 @@ def practice_reply(body):
         text = "4"
     elif "hello" in low or "say hi" in low:
         text = "Hello! How can I help you today?"
+    elif "artificial intelligence" in low:
+        text = "Artificial intelligence is software that performs tasks that usually need human judgment."
     elif "order" in low and "a17" in low:
         text = "Order A17 is ready."
     elif system:
@@ -343,10 +345,85 @@ def _sdk_list():
     return _Box(response.json())
 
 
+def _plain_messages(messages):
+    plain = []
+    for message in messages or []:
+        if isinstance(message, dict):
+            plain.append(dict(message))
+        else:
+            item = {"role": getattr(message, "role", "user"), "content": getattr(message, "content", "") or ""}
+            plain.append(item)
+    return plain
+
+
+class Client:
+    """Small Ollama client that sends requests through the lesson helper."""
+
+    def __init__(self, host=None, **kwargs):
+        self.host = host or f"http://127.0.0.1:{PORT}"
+
+    def list(self):
+        return _sdk_list()
+
+    def chat(self, model=MODEL, messages=None, stream=False, tools=None, format=None, options=None, **kwargs):
+        if options is not None and not isinstance(options, dict):
+            options = dict(options)
+        return _sdk_chat(
+            model=model or MODEL,
+            messages=_plain_messages(messages),
+            stream=stream,
+            options=options,
+            format=format,
+            tools=tools,
+        )
+
+    def generate(self, model=MODEL, prompt="", stream=False, options=None, system=None, format=None, **kwargs):
+        if options is not None and not isinstance(options, dict):
+            options = dict(options)
+        return _sdk_generate(model=model or MODEL, prompt=prompt, stream=stream, options=options, system=system, format=format)
+
+    def close(self):
+        return None
+
+
+class AsyncClient:
+    def __init__(self, host=None, **kwargs):
+        self._sync = Client(host=host, **kwargs)
+
+    async def list(self):
+        return self._sync.list()
+
+    async def chat(self, *args, **kwargs):
+        result = self._sync.chat(*args, **kwargs)
+        if kwargs.get("stream"):
+            async def lines():
+                for item in result:
+                    yield item
+            return lines()
+        return result
+
+    async def close(self):
+        return None
+
+
 sdk = types.ModuleType("ollama")
 sdk.chat = _sdk_chat
 sdk.generate = _sdk_generate
 sdk.list = _sdk_list
+sdk.Client = Client
+sdk.AsyncClient = AsyncClient
+sdk.Message = dict
+sdk.Options = dict
+
+
+class ResponseError(Exception):
+    def __init__(self, error, status_code=-1):
+        super().__init__(error)
+        self.error = error
+        self.status_code = status_code
+
+
+sdk.ResponseError = ResponseError
 sys.modules["ollama"] = sdk
 
 
