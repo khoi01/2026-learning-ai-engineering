@@ -1,0 +1,8 @@
+FROM python:3.12-slim
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+WORKDIR /opt/relay
+COPY relay.py ./
+RUN chmod 644 relay.py
+USER 65534:65534
+EXPOSE 8080
+CMD ["python", "relay.py"]

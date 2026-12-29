@@ -46,7 +46,10 @@ services:
       RUNNER_TIMEOUT: "5"
       RUNNER_MEMORY_MB: "128"
       RUNNER_MAX_OUTPUT: "20000"
+      RUNNER_MODEL_TIMEOUT: "90"
       API_RELAY_URL: http://api-relay:8080
+      # Used only when the ai profile starts ollama-relay. Otherwise lessons use the practice model.
+      OLLAMA_RELAY_URL: http://ollama-relay:8080
     networks:
       - sandbox
     cap_drop:
@@ -86,11 +89,73 @@ services:
     mem_limit: 128m
     pids_limit: 64
 
+  # Level 9 and later. Not started by `docker compose up`.
+  ollama:
+    profiles: ["ai"]
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ollama-data:/root/.ollama
+    networks:
+      - models
+    mem_limit: 3g
+    cpus: 2.0
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  ollama-setup:
+    profiles: ["ai"]
+    image: ollama/ollama:latest
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:0.5b}
+    entrypoint: ["/bin/sh", "-c", "ollama pull \"$$OLLAMA_MODEL\""]
+    networks:
+      - models
+
+  # The only way a sandbox run can reach the model.
+  ollama-relay:
+    profiles: ["ai"]
+    build: ./ollama-relay
+    restart: unless-stopped
+    init: true
+    read_only: true
+    depends_on:
+      ollama-setup:
+        condition: service_completed_successfully
+    environment:
+      OLLAMA_HOST: ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:0.5b}
+    networks:
+      - sandbox
+      - models
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 128m
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
 volumes:
   app-data:
+  ollama-data:
 
 networks:
   frontend:
   egress:
   sandbox:
     internal: true
+  models:

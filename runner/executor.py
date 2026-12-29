@@ -23,7 +23,9 @@ MAX_OUTPUT = int(os.environ.get("RUNNER_MAX_OUTPUT", "20000"))
 MAX_PROCS = int(os.environ.get("RUNNER_MAX_PROCS", "16"))
 WORKDIR = os.environ.get("RUNNER_WORKDIR") or None
 NETWORK_TIMEOUT = float(os.environ.get("RUNNER_NETWORK_TIMEOUT", "15"))
+MODEL_TIMEOUT = float(os.environ.get("RUNNER_MODEL_TIMEOUT", "90"))
 API_RELAY_URL = os.environ.get("API_RELAY_URL", "")
+OLLAMA_RELAY_URL = os.environ.get("OLLAMA_RELAY_URL", "")
 SANDBOX_UID = int(os.environ.get("RUNNER_UID", "20000"))
 
 # Executions share one sandbox user, so they run one at a time.
@@ -148,8 +150,13 @@ def _read_fd(fd):
 def execute(code, stdin="", mode="live", check="", timeout=None, files=None, helpers=None):
     files = files or {}
     helpers = helpers or []
-    # Lessons that call a web API get extra time for network latency.
-    timeout = timeout or (max(TIMEOUT, NETWORK_TIMEOUT) if "jsonplaceholder" in helpers else TIMEOUT)
+    # Lessons that call a web API or a local model get extra time.
+    if timeout is None and "ollama_lab" in helpers:
+        timeout = max(TIMEOUT, MODEL_TIMEOUT)
+    elif timeout is None and "jsonplaceholder" in helpers:
+        timeout = max(TIMEOUT, NETWORK_TIMEOUT)
+    elif timeout is None:
+        timeout = TIMEOUT
     for name in helpers:
         if not re.fullmatch(r"\w+", name) or not (HELPERS_DIR / f"{name}.py").exists():
             raise ValueError(f"Unknown helper: {name}")
@@ -183,6 +190,8 @@ def _execute(code, stdin, mode, check, timeout, files, helpers):
         env["HARNESS_HELPERS"] = ",".join(helpers)
         if API_RELAY_URL:
             env["API_RELAY_URL"] = API_RELAY_URL
+        if OLLAMA_RELAY_URL:
+            env["OLLAMA_RELAY_URL"] = OLLAMA_RELAY_URL
     if any(name.endswith(".sql") for name in files):
         env["HARNESS_SQL"] = "1"
     extra = {}

@@ -58,6 +58,33 @@ def test_flask_helper():
     assert result["stdout"] == "" and "ZeroDivisionError" in result["check_error"]
 
 
+def test_ollama_practice_model():
+    code = (
+        "import requests\n"
+        "tags = requests.get('http://127.0.0.1:11434/api/tags', timeout=5)\n"
+        "print(tags.json()['models'][0]['name'])\n"
+        "reply = requests.post('http://127.0.0.1:11434/api/chat', json={\n"
+        "    'model': 'qwen2.5:0.5b',\n"
+        "    'messages': [{'role': 'user', 'content': 'What is a large language model?'}],\n"
+        "    'stream': False,\n"
+        "}, timeout=5)\n"
+        "print(reply.status_code)\n"
+        "print(reply.json()['message']['content'])\n"
+    )
+    result = executor.execute(code, helpers=["ollama_lab"])
+    assert result["status"] == "ok", result["stderr"]
+    assert result["stdout"].startswith("qwen2.5:0.5b\n200\n")
+    assert "next token" in result["stdout"]
+
+    check = (
+        "import ollama_lab\n"
+        "assert ollama_lab.calls[-1]['path'] == '/api/chat'\n"
+        "assert ollama_lab.calls[-1]['body']['messages'][-1]['role'] == 'user'\n"
+    )
+    result = executor.execute(code, mode="check", check=check, helpers=["ollama_lab"])
+    assert result["status"] == "ok" and not result["check_error"]
+
+
 def test_git_lab():
     script = ('git init\ngit add .\ngit commit -m "one"\ngit checkout -b side\n'
               'edit app.py more\ngit commit -am "two"\ngit switch main\nedit README.md more\n'

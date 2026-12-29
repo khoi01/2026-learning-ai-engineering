@@ -1,16 +1,24 @@
 # Python Roadmap
 
-A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. The 70 lessons of Levels 1–8 are included.
+A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. Levels 1–9 are included.
 
 ## Run with Docker
+
+Levels 1–8 use the light stack. This command does not download or start a language model:
 
 ```bash
 docker compose up --build -d
 ```
 
+Level 9 can be studied on that same stack. Chat lessons then use a small practice model, so the code still runs. To answer those lessons with a real local model, start the optional AI profile instead. The first start downloads the model and needs more memory:
+
+```bash
+docker compose --profile ai up --build -d
+```
+
 Open <http://localhost:5000> and create an account.
 
-To stop the app and keep your data, run `docker compose down`. `docker compose down -v` deletes the database volume.
+To stop the app and keep your data, run `docker compose down`. Add `--profile ai` if that profile is running. `docker compose down -v` deletes the database volume. `docker compose --profile ai down -v` also deletes the downloaded model.
 
 ### Settings
 
@@ -21,16 +29,19 @@ Set these in your shell or in a `.env` file next to `compose.yaml`.
 | `APP_PORT` | `5000` | Port on `127.0.0.1` |
 | `SECRET_KEY` | generated in the data volume | Signs session cookies |
 | `ALLOW_REGISTRATION` | `true` | Set to `false` to close sign-ups |
+| `OLLAMA_MODEL` | `qwen2.5:0.5b` | Model pulled by the `ai` profile |
 
 ## How code execution works
 
-`compose.yaml` starts three services:
+`compose.yaml` starts three services by default:
 
 - `app` runs Flask behind gunicorn and stores SQLite in the `app-data` volume.
 - `runner` executes learner code. It sits on an internal network with no internet access and no published port, and cannot see the database.
 - `api-relay` is the runner's only route outside. It forwards requests to `jsonplaceholder.typicode.com` and nowhere else.
 
-Each run gets a fresh temporary directory and runs as an unprivileged user. Limits are 5 seconds, 128 MB of memory, 16 processes and about 20 KB of output. Any leftover processes are killed afterwards. Runs are executed one at a time. See `runner/executor.py` and `compose.yaml` to adjust them.
+The `ai` profile adds `ollama`, a one-time model download, and `ollama-relay`. The model stays off the sandbox network. Learner code can only chat through the relay, and only with the configured model.
+
+Each run gets a fresh temporary directory and runs as an unprivileged user. Limits are 5 seconds, 128 MB of memory, 16 processes and about 20 KB of output. Lessons that call a web API get 15 seconds. Lessons that chat with a model get 90 seconds. Any leftover processes are killed afterwards. Runs are executed one at a time. See `runner/executor.py` and `compose.yaml` to adjust them.
 
 The editor echoes supplied input after each `input()` prompt. Exercise checks hide prompt text, so any wording works.
 
@@ -38,7 +49,7 @@ This setup is meant for local use. The app is bound to `127.0.0.1` on purpose. R
 
 ## Adding lessons
 
-Lessons live in `content/level_*.yaml`. Add a file such as `content/level_9.yaml` with the same structure, then rebuild with `docker compose up --build -d`. Lessons are matched by `slug` on startup, so edits keep existing progress.
+Lessons live in `content/level_*.yaml`. Add a file such as `content/level_10.yaml` with the same structure, then rebuild with `docker compose up --build -d`. Lessons are matched by `slug` on startup, so edits keep existing progress.
 
 ```yaml
 level:
@@ -82,6 +93,7 @@ Further options:
 - `helpers: [containers]` provides parsers for Dockerfile and Compose files. Docker is never run.
 - `example_edit` on a lesson and `edit` in an exercise let the learner edit another kind of file. `example_edit: {file: Dockerfile, driver: "..."}` saves the editor text under that name and runs the `driver` Python code as `main.py`. An optional `note` there is shown above the editor in place of the driver.
 - `helpers: [git_lab]` provides a small practice version of Git. The real Git program is not installed.
+- `helpers: [ollama_lab]` sends chat requests for `http://127.0.0.1:11434` through `ollama-relay` when the `ai` profile is running. Otherwise a practice model answers. These runs get up to 90 seconds. Checks should inspect `ollama_lab.calls`, because a real model's wording changes.
 - Third-party packages available to learner code are listed in `runner/requirements.txt`.
 - `files` on a single test case replaces the exercise's files for that case, and `setup` on a test case runs before the shared `check`, typically to set expected values.
 - More helpers inside `check`: `read_file(path)`, `query(db, sql)`, `cls(name, base)`, `make(name, *args)` and `expect_equal(label, actual, expected)`.

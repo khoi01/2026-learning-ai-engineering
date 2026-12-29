@@ -1,0 +1,1541 @@
+level:
+  number: 9
+  title: Large Language Model Fundamentals
+  description: Learn what a language model does, then chat with a small local model, shape its replies, and spot its limits. Levels 1–8 stay on the light stack. The real model is optional and starts with the ai profile.
+
+tutorials:
+  # ------------------------------------------------------------------ 71
+  - slug: what-is-an-llm
+    number: 71
+    title: What is an LLM?
+    summary: CORE · next-token models
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      A large language model, or LLM, is a program trained on a huge amount of text. It does one main job: given the text so far, it guesses what token comes next. A token is a piece of text, often a word or part of a word. Repeating that guess produces a sentence, a paragraph, or a whole answer.
+
+      The model does not look facts up in a database. It continues the text in a way that fits the patterns it learned. That is why the same question can get slightly different wording, and why a confident answer can still be wrong.
+    technical: |
+      You talk to the local model with an HTTP request, the same idea as Level 7. The address is the usual Ollama address:
+
+      ```python
+      import requests
+
+      response = requests.post(
+          "http://127.0.0.1:11434/api/chat",
+          json={
+              "model": "qwen2.5:0.5b",
+              "messages": [{"role": "user", "content": "What is an LLM?"}],
+              "stream": False,
+          },
+          timeout=60,
+      )
+      print(response.json()["message"]["content"])
+      ```
+
+      - `model` names the model. This course uses the small model `qwen2.5:0.5b`.
+      - `messages` is the conversation. A user message is what you ask.
+      - `stream: False` asks for one complete reply instead of pieces.
+      - The reply text is in `response.json()["message"]["content"]`.
+
+      Always pass a `timeout`. A model on a CPU can take several seconds.
+
+      **Common mistakes:** forgetting `stream: False`, reading the reply from the wrong key, and treating the answer as a guaranteed fact.
+    real_world: |
+      Chat assistants, coding helpers and support bots are LLMs with a product around them. The product sends your messages to the model and shows the tokens it generates. Knowing that the model is predicting text, not searching a verified source, changes how you check its work.
+    example_code: |
+      import requests
+
+      response = requests.post(
+          "http://127.0.0.1:11434/api/chat",
+          json={
+              "model": "qwen2.5:0.5b",
+              "messages": [
+                  {"role": "user", "content": "What is a large language model? Answer in one sentence."}
+              ],
+              "stream": False,
+          },
+          timeout=60,
+      )
+      response.raise_for_status()
+      print(response.json()["message"]["content"])
+    expected_output: |
+      A large language model predicts the next token in a sequence of text.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Write `ask(prompt)` that sends `prompt` as one user message to `http://127.0.0.1:11434/api/chat` and **returns** the reply text.
+
+        Use model `qwen2.5:0.5b`, set `stream` to `False`, and pass a `timeout`. Then print `ask("What is an LLM?")`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        URL = "http://127.0.0.1:11434/api/chat"
+
+
+        def ask(prompt):
+            # Send the prompt and return the reply text
+            pass
+
+
+        print(ask("What is an LLM?"))
+      solution: |
+        import requests
+
+        URL = "http://127.0.0.1:11434/api/chat"
+
+
+        def ask(prompt):
+            response = requests.post(
+                URL,
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "messages": [{"role": "user", "content": prompt}],
+                    "stream": False,
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            return response.json()["message"]["content"]
+
+
+        print(ask("What is an LLM?"))
+      check: |
+        import ollama_lab
+
+        answer = func("ask")("What is an LLM?")
+        assert isinstance(answer, str) and answer.strip(), "ask() should return the reply text."
+        assert ollama_lab.calls, "Send the prompt with requests.post."
+        call = ollama_lab.calls[-1]
+        assert call["path"] == "/api/chat", "POST to /api/chat."
+        assert call["timeout"] is not None, "Add a timeout to the request."
+        body = call["body"]
+        assert body.get("stream") is False, "Set stream to False so the reply arrives in one piece."
+        messages = body.get("messages") or []
+        assert messages and messages[-1].get("role") == "user", "Send the prompt as a user message."
+        assert messages[-1].get("content") == "What is an LLM?", "Pass the prompt through to the user message."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 72
+  - slug: generative-ai-fundamentals
+    number: 72
+    title: Generative AI fundamentals
+    summary: CORE · creating text, not only labels
+    minutes: 20
+    explanation: |
+      Some programs are **discriminative**: they choose a label for something that already exists, such as spam or not spam. **Generative** programs create something new: a sentence, an image, or a block of code.
+
+      A language model generates by sampling the next token, adding it to the text, and sampling again. The output is new text, not a row retrieved from a table. Two runs can produce different sentences that still answer the same request.
+    technical: |
+      A tiny stand-in for that loop is a list of candidate next words and a choice among them:
+
+      ```python
+      import random
+
+      starters = {
+          "the shop": ["opens", "closes"],
+          "the shop opens": ["at", "soon"],
+      }
+
+      text = "the shop"
+      for _ in range(2):
+          text = text + " " + random.choice(starters[text])
+      print(text)
+      ```
+
+      The real model has a huge vocabulary and learned probabilities, but the loop is the same: look at the text so far, pick a continuation, repeat.
+
+      Generation is useful for drafts, summaries and explanations. It is a poor fit when you need an exact stored value, such as a bank balance. Fetch that from your own data.
+    real_world: |
+      A shop might use a classifier to mark a review as positive or negative, and a generative model to draft a reply to that review. The classifier's job is to choose. The generator's job is to write. Mixing the two up leads to answers that sound fluent and still invent the order total.
+    example_code: |
+      candidates = {
+          "today": ["the", "we"],
+          "today the": ["cafe", "shop"],
+          "today the cafe": ["opens", "closes"],
+          "today we": ["open", "rest"],
+      }
+
+      def continue_text(text):
+          return text + " " + candidates[text][0]
+
+      text = "today"
+      for _ in range(3):
+          text = continue_text(text)
+          print(text)
+    expected_output: |
+      today the
+      today the cafe
+      today the cafe opens
+    exercise:
+      instructions: |
+        The dictionary `choices` maps the text so far to possible next words. Always take the **first** word in the list.
+
+        Start from `text = "rain"`. Repeat **3** times: add the next word, then print the whole text.
+      files: {}
+      starter_code: |
+        choices = {
+            "rain": ["fell", "stopped"],
+            "rain fell": ["hard", "softly"],
+            "rain fell hard": ["today", "yesterday"],
+        }
+
+        text = "rain"
+        # Continue the text three times and print it after each step
+      solution: |
+        choices = {
+            "rain": ["fell", "stopped"],
+            "rain fell": ["hard", "softly"],
+            "rain fell hard": ["today", "yesterday"],
+        }
+
+        text = "rain"
+        for _ in range(3):
+            text = text + " " + choices[text][0]
+            print(text)
+      tests:
+        - expected_output: |
+            rain fell
+            rain fell hard
+            rain fell hard today
+
+  # ------------------------------------------------------------------ 73
+  - slug: transformer-architecture
+    number: 73
+    title: Transformer architecture concepts
+    summary: FAST-TRACK · attention over tokens
+    minutes: 25
+    explanation: |
+      Modern LLMs are built from **transformers**. You do not need to train one to use a model, but the main idea explains why a model can connect words that are far apart.
+
+      Each token starts as a vector of numbers. An **attention** step lets every token look at the other tokens and pull in the ones that matter for understanding it. In "the trophy did not fit in the suitcase because it was too big", attention helps "it" link to "trophy".
+
+      A transformer stacks many of these steps. Early steps notice nearby words. Later steps build a more useful picture of the whole passage. The last step turns that picture into scores for the next token.
+    technical: |
+      Attention compares a token with the others and turns the comparisons into weights that add up to 1. A higher weight means "pay more attention here".
+
+      ```python
+      scores = [2.0, 1.0, 0.0]
+      total = sum(scores)
+      weights = [score / total for score in scores]
+      print(weights)   # [0.666..., 0.333..., 0.0]
+      ```
+
+      Real models use a smoother function called softmax, and many attention heads look at different kinds of links at once. The weighted mix is then passed through ordinary neural-network layers.
+
+      You will not implement a transformer in this course. When a lesson says the model "saw" a message, it means those tokens were inside the attention window for that request.
+    real_world: |
+      Transformers replaced older models that read text strictly left to right and struggled with long gaps. Search, translation and chat products all rely on this ability to connect distant pieces of a prompt. The context-window lesson later is the practical limit of how much text those attention steps can consider at once.
+    example_code: |
+      tokens = ["the", "trophy", "suitcase", "it"]
+      # Made-up attention scores: how strongly "it" looks at each token.
+      scores = [0.2, 1.5, 0.3, 0.4]
+
+      total = sum(scores)
+      weights = [round(score / total, 2) for score in scores]
+
+      for token, weight in zip(tokens, weights):
+          print(token, weight)
+      print("Strongest link:", tokens[weights.index(max(weights))])
+    expected_output: |
+      the 0.08
+      trophy 0.62
+      suitcase 0.12
+      it 0.17
+      Strongest link: trophy
+    exercise:
+      instructions: |
+        `scores` holds attention scores for the tokens `["menu", "price", "it"]`.
+
+        Print one line per token: the token, a space, and its weight rounded to 2 decimal places. A weight is the score divided by the sum of all scores.
+
+        Then print `Focus: price` using the token with the largest weight.
+      starter_code: |
+        tokens = ["menu", "price", "it"]
+        scores = [0.5, 1.5, 1.0]
+
+        # Print each token and its weight, then the strongest token
+      solution: |
+        tokens = ["menu", "price", "it"]
+        scores = [0.5, 1.5, 1.0]
+
+        total = sum(scores)
+        weights = [score / total for score in scores]
+        for token, weight in zip(tokens, weights):
+            print(token, round(weight, 2))
+        print("Focus:", tokens[weights.index(max(weights))])
+      tests:
+        - expected_output: |
+            menu 0.17
+            price 0.5
+            it 0.33
+            Focus: price
+
+  # ------------------------------------------------------------------ 74
+  - slug: tokens-and-tokenisation
+    number: 74
+    title: Tokens and tokenisation
+    summary: CORE · text split into tokens
+    minutes: 20
+    explanation: |
+      A model does not read letters or Python strings directly. A **tokeniser** splits text into tokens and maps each token to a number. The model only sees those numbers. After generation, the tokeniser turns numbers back into text.
+
+      Common words may be one token. Rare words are often split into pieces. Spaces, punctuation and capital letters can change the split. That is why `"Hello"` and `"hello"` are not always the same token, and why a short sentence can still use many tokens.
+    technical: |
+      Different models use different tokenisers, so token counts are not universal. A rough beginner check is to split on spaces and punctuation, then count the pieces:
+
+      ```python
+      import re
+
+      text = "Cafe opens at 9."
+      pieces = re.findall(r"[A-Za-z0-9]+|[^\sA-Za-z0-9]", text)
+      print(pieces)
+      print(len(pieces))
+      ```
+
+      This is not the model's real tokeniser. It is enough to see that punctuation and numbers take room too.
+
+      Token counts matter because models charge, and limit context, by tokens rather than by words. A long prompt costs more and leaves less room for the reply.
+    real_world: |
+      API bills and context limits are counted in tokens. A support bot that pastes an entire policy into every request spends tokens before the customer has asked anything. Measuring prompt size keeps both cost and latency under control.
+    example_code: |
+      import re
+
+      samples = [
+          "Tokens are pieces of text.",
+          "Open-source models help.",
+          "Price: RM12.50",
+      ]
+
+      for text in samples:
+          pieces = re.findall(r"[A-Za-z0-9]+|[^\sA-Za-z0-9]", text)
+          print(len(pieces), pieces)
+    expected_output: |
+      6 ['Tokens', 'are', 'pieces', 'of', 'text', '.']
+      6 ['Open', '-', 'source', 'models', 'help', '.']
+      5 ['Price', ':', 'RM12', '.', '50']
+    exercise:
+      instructions: |
+        Write `piece_count(text)` that **returns** how many pieces `re.findall` finds with the pattern `[A-Za-z0-9]+|[^\sA-Za-z0-9]`.
+
+        Print `piece_count("Tea, please.")`.
+      requires: [def]
+      starter_code: |
+        import re
+
+        def piece_count(text):
+            pass
+
+
+        print(piece_count("Tea, please."))
+      solution: |
+        import re
+
+        def piece_count(text):
+            return len(re.findall(r"[A-Za-z0-9]+|[^\sA-Za-z0-9]", text))
+
+
+        print(piece_count("Tea, please."))
+      check: |
+        expect_call("piece_count", ("Tea, please.",), 4)
+        expect_call("piece_count", ("Hi",), 1)
+        expect_call("piece_count", ("A B",), 2)
+      tests:
+        - expected_output: "4"
+
+  # ------------------------------------------------------------------ 75
+  - slug: context-windows
+    number: 75
+    title: Context windows
+    summary: CORE · how much text fits
+    minutes: 20
+    explanation: |
+      A **context window** is the maximum number of tokens the model can consider for one request. The system message, the earlier conversation, the new question and the reply all share that window.
+
+      If the conversation grows past the window, the oldest tokens fall out or the request is rejected. The model then cannot use details that are no longer in the prompt. It does not remember a previous chat unless your program sends that chat again.
+    technical: |
+      You can protect a window by keeping only the latest turns:
+
+      ```python
+      def recent(messages, limit):
+          return messages[-limit:]
+      ```
+
+      Count the system message separately if it must always stay. A practical pattern is: system message, a short summary of older turns, then the latest messages.
+
+      Long documents should be shortened or split before they are sent. Pasting a whole book into one request will not work, even if the file itself is small on disk.
+    real_world: |
+      A customer-support chat can run for an hour. The app stores the full transcript in its own database and sends the model only the recent turns plus a summary. Without that cut, the request eventually exceeds the window or becomes slow and expensive.
+    example_code: |
+      messages = [
+          {"role": "user", "content": "My order is A17."},
+          {"role": "assistant", "content": "Thanks, I found order A17."},
+          {"role": "user", "content": "It is late."},
+          {"role": "assistant", "content": "I can check the delivery."},
+          {"role": "user", "content": "Please do."},
+      ]
+
+      window = messages[-3:]
+      print("Kept", len(window), "of", len(messages))
+      for message in window:
+          print(message["role"] + ":", message["content"])
+    expected_output: |
+      Kept 3 of 5
+      user: It is late.
+      assistant: I can check the delivery.
+      user: Please do.
+    exercise:
+      instructions: |
+        Write `fit_window(messages, limit)` that **returns** the last `limit` messages. If there are fewer messages than `limit`, return all of them.
+
+        Print how many messages `fit_window(chat, 2)` keeps, when `chat` has 4 messages.
+      requires: [def]
+      starter_code: |
+        chat = [
+            {"role": "user", "content": "Hello"},
+            {"role": "assistant", "content": "Hi"},
+            {"role": "user", "content": "Hours?"},
+            {"role": "assistant", "content": "We open at 9."},
+        ]
+
+
+        def fit_window(messages, limit):
+            pass
+
+
+        print(len(fit_window(chat, 2)))
+      solution: |
+        chat = [
+            {"role": "user", "content": "Hello"},
+            {"role": "assistant", "content": "Hi"},
+            {"role": "user", "content": "Hours?"},
+            {"role": "assistant", "content": "We open at 9."},
+        ]
+
+
+        def fit_window(messages, limit):
+            return messages[-limit:]
+
+
+        print(len(fit_window(chat, 2)))
+      check: |
+        kept = func("fit_window")(user["chat"], 2)
+        assert [m["content"] for m in kept] == ["Hours?", "We open at 9."], \
+            "Keep the last messages, not the first ones."
+        assert func("fit_window")(user["chat"], 10) == user["chat"], \
+            "If the chat is shorter than the limit, return every message."
+      tests:
+        - expected_output: "2"
+
+  # ------------------------------------------------------------------ 76
+  - slug: llm-inference
+    number: 76
+    title: LLM inference
+    summary: CORE · sending a prompt and reading the reply
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      **Inference** means using a trained model, rather than training it. Your program sends a prompt, the model generates tokens, and you read the finished reply.
+
+      Training is a long, expensive job done once for a model family. Inference happens every time a user asks a question. Most application code only does inference.
+    technical: |
+      A chat request returns JSON. Useful fields:
+
+      - `message.content`: the reply text
+      - `prompt_eval_count`: tokens in the prompt
+      - `eval_count`: tokens in the reply
+      - `done_reason`: usually `stop` when the model finished
+
+      ```python
+      data = response.json()
+      print(data["message"]["content"])
+      print("Reply tokens:", data["eval_count"])
+      ```
+
+      Check the status code before reading the reply. `raise_for_status()` turns a failed request into an error you can catch.
+
+      Inference time grows with the prompt length, the reply length and the machine. A CPU is slower than a GPU, which the later lesson compares.
+    real_world: |
+      Every "Ask" button in a product is an inference call. The app builds the messages, waits for the model, stores the reply and shows it. Timeouts and a clear error message matter, because inference can fail or take longer than a normal web request.
+    example_code: |
+      import requests
+
+      response = requests.post(
+          "http://127.0.0.1:11434/api/chat",
+          json={
+              "model": "qwen2.5:0.5b",
+              "messages": [{"role": "user", "content": "Say hello in one short sentence."}],
+              "stream": False,
+          },
+          timeout=60,
+      )
+      response.raise_for_status()
+      data = response.json()
+      print(data["message"]["role"])
+      print(data["message"]["content"])
+      print("Finished:", data["done"])
+    expected_output: |
+      assistant
+      Hello! How can I help you today?
+      Finished: True
+    expected_pattern: 'assistant\n[\s\S]+\nFinished: True'
+    exercise:
+      instructions: |
+        Write `reply_tokens(prompt)` that asks the model and **returns** `eval_count` from the JSON reply.
+
+        Use the same chat URL and model as the example, with `stream` set to `False` and a timeout. Print `reply_tokens("Say hello in one short sentence.")`. The number can differ between the practice model and the real model. The checker only requires a positive integer.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def reply_tokens(prompt):
+            pass
+
+
+        print(reply_tokens("Say hello in one short sentence."))
+      solution: |
+        import requests
+
+        def reply_tokens(prompt):
+            response = requests.post(
+                "http://127.0.0.1:11434/api/chat",
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "messages": [{"role": "user", "content": prompt}],
+                    "stream": False,
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            return response.json()["eval_count"]
+
+
+        print(reply_tokens("Say hello in one short sentence."))
+      check: |
+        import ollama_lab
+
+        count = func("reply_tokens")("Say hello in one short sentence.")
+        assert type(count) is int and count > 0, "Return eval_count as a positive int."
+        assert ollama_lab.calls, "Call the chat API with requests."
+        call = ollama_lab.calls[-1]
+        assert call["path"] == "/api/chat" and call["timeout"] is not None, \
+            "POST to /api/chat and include a timeout."
+        assert call["body"].get("stream") is False, "Set stream to False."
+      tests:
+        - pattern: '[1-9]\d*'
+
+  # ------------------------------------------------------------------ 77
+  - slug: temperature
+    number: 77
+    title: Temperature
+    summary: CORE · how freely the model samples
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      **Temperature** changes how the model picks the next token. A low temperature makes it prefer the most likely tokens, so replies are steadier and more repetitive. A higher temperature gives less likely tokens a better chance, so replies vary more and can become less focused.
+
+      Temperature `0` is the usual choice for facts, extraction and code-like answers. A moderate temperature suits brainstorming, where several different drafts are useful.
+    technical: |
+      Send temperature inside `options`:
+
+      ```python
+      json={
+          "model": "qwen2.5:0.5b",
+          "messages": [{"role": "user", "content": "Name a colour."}],
+          "stream": False,
+          "options": {"temperature": 0},
+      }
+      ```
+
+      Temperature does not add knowledge. A high temperature will not make a wrong model right. It only changes how adventurous the sampling is.
+
+      For a fair comparison, keep the prompt the same and change only the temperature.
+    real_world: |
+      A billing assistant should stay close to temperature 0, because the wording of an amount must be stable. A slogan generator can use a higher temperature so the team sees several options. The product chooses the temperature; the user usually does not.
+    example_code: |
+      import requests
+
+      def ask(temperature):
+          response = requests.post(
+              "http://127.0.0.1:11434/api/chat",
+              json={
+                  "model": "qwen2.5:0.5b",
+                  "messages": [{"role": "user", "content": "Name one colour. Answer with one word."}],
+                  "stream": False,
+                  "options": {"temperature": temperature},
+              },
+              timeout=60,
+          )
+          response.raise_for_status()
+          return response.json()["message"]["content"].strip()
+
+      print("Steady:", ask(0))
+      print("Varied:", ask(1.2))
+    expected_output: |
+      Steady: Python
+      Varied: Python The wording can change when temperature is above zero.
+    expected_pattern: 'Steady: [\s\S]+\nVaried: [\s\S]+'
+    exercise:
+      instructions: |
+        Write `ask(prompt, temperature)` that sends the prompt with that temperature and **returns** the reply text.
+
+        Include `options` with the temperature, `stream` set to `False`, and a timeout. Print `ask("Name one colour.", 0)`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def ask(prompt, temperature):
+            pass
+
+
+        print(ask("Name one colour.", 0))
+      solution: |
+        import requests
+
+        def ask(prompt, temperature):
+            response = requests.post(
+                "http://127.0.0.1:11434/api/chat",
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "messages": [{"role": "user", "content": prompt}],
+                    "stream": False,
+                    "options": {"temperature": temperature},
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            return response.json()["message"]["content"]
+
+
+        print(ask("Name one colour.", 0))
+      check: |
+        import ollama_lab
+
+        text = func("ask")("Name one colour.", 0)
+        assert isinstance(text, str) and text.strip(), "Return the reply text."
+        call = ollama_lab.calls[-1]
+        assert call["timeout"] is not None, "Add a timeout."
+        assert call["body"].get("options", {}).get("temperature") == 0, \
+            "Send the temperature inside options."
+        assert call["body"].get("stream") is False, "Set stream to False."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 78
+  - slug: top-k-and-top-p
+    number: 78
+    title: Top-K and Top-P
+    summary: FAST-TRACK · limiting the token choices
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      Before temperature is applied, the model has a score for every token in its vocabulary. **Top-K** keeps only the K tokens with the highest scores. **Top-P**, also called nucleus sampling, keeps the smallest set of top tokens whose probabilities add up to P.
+
+      Both settings stop the model from picking a very unlikely token. They are usually tuned together with temperature, not instead of it.
+    technical: |
+      ```python
+      "options": {"temperature": 0.7, "top_k": 40, "top_p": 0.9}
+      ```
+
+      - A smaller `top_k` makes the choice narrower.
+      - `top_p` of `0.9` keeps tokens until their probabilities reach 90 percent.
+      - `top_p` of `1` and a large `top_k` leave more of the vocabulary available.
+
+      If you only need a stable factual answer, temperature `0` matters more than fine-tuning these two. Use Top-K and Top-P when you want varied text without letting rare tokens through.
+    real_world: |
+      Creative writing tools expose these controls to advanced users. Most business apps hide them and ship one tested combination, because an unlucky sample can produce an odd customer-facing sentence.
+    example_code: |
+      import requests
+
+      response = requests.post(
+          "http://127.0.0.1:11434/api/chat",
+          json={
+              "model": "qwen2.5:0.5b",
+              "messages": [{"role": "user", "content": "Suggest a short name for a neighbourhood cafe."}],
+              "stream": False,
+              "options": {"temperature": 0.7, "top_k": 20, "top_p": 0.8},
+          },
+          timeout=60,
+      )
+      response.raise_for_status()
+      print("top_k: 20")
+      print("top_p: 0.8")
+      print(response.json()["message"]["content"].strip())
+    expected_output: |
+      top_k: 20
+      top_p: 0.8
+      Here is a short practice answer.
+    expected_pattern: 'top_k: 20\ntop_p: 0\.8\n[\s\S]+'
+    exercise:
+      instructions: |
+        Write `suggest(prompt)` that asks the model with temperature `0.7`, `top_k` 20 and `top_p` 0.8, then **returns** the reply text.
+
+        Print `suggest("Suggest a short cafe name.")`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def suggest(prompt):
+            pass
+
+
+        print(suggest("Suggest a short cafe name."))
+      solution: |
+        import requests
+
+        def suggest(prompt):
+            response = requests.post(
+                "http://127.0.0.1:11434/api/chat",
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "messages": [{"role": "user", "content": prompt}],
+                    "stream": False,
+                    "options": {"temperature": 0.7, "top_k": 20, "top_p": 0.8},
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            return response.json()["message"]["content"]
+
+
+        print(suggest("Suggest a short cafe name."))
+      check: |
+        import ollama_lab
+
+        text = func("suggest")("Suggest a short cafe name.")
+        assert isinstance(text, str) and text.strip(), "Return the reply text."
+        options = ollama_lab.calls[-1]["body"].get("options") or {}
+        assert options.get("top_k") == 20, "Set top_k to 20."
+        assert options.get("top_p") == 0.8, "Set top_p to 0.8."
+        assert options.get("temperature") == 0.7, "Set temperature to 0.7."
+        assert ollama_lab.calls[-1]["timeout"] is not None, "Add a timeout."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 79
+  - slug: chat-messages
+    number: 79
+    title: System, user and assistant messages
+    summary: CORE · roles in a chat
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      A chat request is a list of messages. Each message has a **role**:
+
+      - `system` sets standing instructions, such as the assistant's job and limits.
+      - `user` is what the person asks.
+      - `assistant` is what the model said earlier.
+
+      The model reads the whole list and writes the next assistant message. Your program must send the earlier turns again if the next answer should use them.
+    technical: |
+      ```python
+      messages = [
+          {"role": "system", "content": "You are a librarian. Answer in one sentence."},
+          {"role": "user", "content": "When do you open?"},
+          {"role": "assistant", "content": "The library opens at 9."},
+          {"role": "user", "content": "And on Sunday?"},
+      ]
+      ```
+
+      Put the system message first. Keep it short and specific. A user message should contain the actual question, not the standing rules.
+
+      The reply role is `assistant`. Store that reply if you want the next request to include it.
+    real_world: |
+      A booking bot keeps one system message for every customer: be brief, do not invent prices, ask for the date if it is missing. Each customer turn is a user message, and each bot turn is saved as an assistant message for the next request.
+    example_code: |
+      import requests
+
+      messages = [
+          {"role": "system", "content": "You are a librarian. Answer in one short sentence."},
+          {"role": "user", "content": "When does the library open?"},
+      ]
+      response = requests.post(
+          "http://127.0.0.1:11434/api/chat",
+          json={"model": "qwen2.5:0.5b", "messages": messages, "stream": False},
+          timeout=60,
+      )
+      response.raise_for_status()
+      reply = response.json()["message"]["content"].strip()
+      print("system:", messages[0]["content"])
+      print("user:", messages[1]["content"])
+      print("assistant:", reply)
+    expected_output: |
+      system: You are a librarian. Answer in one short sentence.
+      user: When does the library open?
+      assistant: The library opens at 9.
+    expected_pattern: 'system: You are a librarian\. Answer in one short sentence\.\nuser: When does the library open\?\nassistant: [\s\S]+'
+    exercise:
+      instructions: |
+        Write `chat(system, question)` that sends a system message followed by a user message and **returns** the reply text.
+
+        Print `chat("You are a librarian. Answer in one short sentence.", "When does the library open?")`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def chat(system, question):
+            pass
+
+
+        print(chat("You are a librarian. Answer in one short sentence.", "When does the library open?"))
+      solution: |
+        import requests
+
+        def chat(system, question):
+            response = requests.post(
+                "http://127.0.0.1:11434/api/chat",
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "messages": [
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": question},
+                    ],
+                    "stream": False,
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            return response.json()["message"]["content"]
+
+
+        print(chat("You are a librarian. Answer in one short sentence.", "When does the library open?"))
+      check: |
+        import ollama_lab
+
+        text = func("chat")(
+            "You are a librarian. Answer in one short sentence.",
+            "When does the library open?",
+        )
+        assert isinstance(text, str) and text.strip(), "Return the reply text."
+        messages = ollama_lab.calls[-1]["body"].get("messages") or []
+        roles = [m.get("role") for m in messages]
+        assert roles[:2] == ["system", "user"], "Send the system message first, then the user message."
+        assert messages[0].get("content") == "You are a librarian. Answer in one short sentence."
+        assert messages[1].get("content") == "When does the library open?"
+        assert ollama_lab.calls[-1]["timeout"] is not None, "Add a timeout."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 80
+  - slug: prompt-engineering
+    number: 80
+    title: Prompt engineering
+    summary: CORE · asking so the reply is usable
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      **Prompt engineering** is the craft of writing instructions the model can follow. A vague prompt such as "tell me about tea" gives a vague answer. A useful prompt says the task, the audience, the length and the format.
+
+      The model follows the latest clear instruction more reliably than a hint buried in a long paragraph. Put the important constraint where it is easy to see, often in the system message or at the end of the user message.
+    technical: |
+      Compare these:
+
+      ```text
+      Tell me about tea.
+      ```
+
+      ```text
+      Explain what green tea is, in two short sentences, for a beginner.
+      ```
+
+      Useful constraints:
+
+      - the task: explain, classify, rewrite, extract
+      - the length: one sentence, three bullets
+      - the audience: a beginner, a shop owner
+      - what to leave out: no prices, no greetings
+
+      Change one thing at a time when a reply is wrong, so you can see which instruction helped.
+    real_world: |
+      Teams keep successful prompts in code, the same way they keep SQL. A prompt that says "reply with only the order id" is easier to parse than a friendly paragraph, and it fails in a way the program can detect.
+    example_code: |
+      import requests
+
+      prompt = "List three steps for making tea. Reply with bullet points only."
+      response = requests.post(
+          "http://127.0.0.1:11434/api/chat",
+          json={
+              "model": "qwen2.5:0.5b",
+              "messages": [{"role": "user", "content": prompt}],
+              "stream": False,
+              "options": {"temperature": 0},
+          },
+          timeout=60,
+      )
+      response.raise_for_status()
+      print(prompt)
+      print("---")
+      print(response.json()["message"]["content"].strip())
+    expected_output: |
+      List three steps for making tea. Reply with bullet points only.
+      ---
+      - Read the question
+      - Answer briefly
+      - Stop
+    expected_pattern: 'List three steps for making tea\. Reply with bullet points only\.\n---\n[\s\S]+'
+    exercise:
+      instructions: |
+        Write `brief(topic)` that asks the model to explain `topic` in **one sentence** for a beginner, and **returns** the reply text.
+
+        Put the length and the audience in the user message. Print `brief("tokens")`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def brief(topic):
+            pass
+
+
+        print(brief("tokens"))
+      solution: |
+        import requests
+
+        def brief(topic):
+            prompt = f"Explain {topic} in one sentence for a beginner."
+            response = requests.post(
+                "http://127.0.0.1:11434/api/chat",
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "messages": [{"role": "user", "content": prompt}],
+                    "stream": False,
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            return response.json()["message"]["content"]
+
+
+        print(brief("tokens"))
+      check: |
+        import ollama_lab
+
+        text = func("brief")("tokens")
+        assert isinstance(text, str) and text.strip(), "Return the reply text."
+        content = ollama_lab.calls[-1]["body"]["messages"][-1]["content"].lower()
+        assert "tokens" in content, "Include the topic in the prompt."
+        assert "one sentence" in content, "Ask for one sentence."
+        assert "beginner" in content, "Say the answer is for a beginner."
+        assert ollama_lab.calls[-1]["timeout"] is not None, "Add a timeout."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 81
+  - slug: zero-shot-prompting
+    number: 81
+    title: Zero-shot prompting
+    summary: CORE · a task with no examples
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      **Zero-shot** prompting asks the model to do a task without showing any examples. You describe the task, give the input, and let the model use what it learned during training.
+
+      This is the right first try. It is short, and it works well for common tasks such as translation, summarising and simple classification.
+    technical: |
+      ```python
+      prompt = "Classify the sentiment of this review as positive or negative. Reply with one word.\nReview: The soup was excellent."
+      ```
+
+      Name the allowed answers. "Reply with one word: positive or negative" is easier to check than an open comment.
+
+      If zero-shot answers wander, try a clearer instruction before you add examples. Examples cost tokens and belong in the next lesson.
+    real_world: |
+      A shop can sort incoming reviews with a zero-shot prompt before anyone labels a training set. The program checks that the reply is exactly `positive` or `negative` and sends anything else to a person.
+    example_code: |
+      import requests
+
+      review = "The soup was excellent."
+      prompt = (
+          "Classify the sentiment of this review as positive or negative. "
+          "Reply with one word.\n"
+          f"Review: {review}"
+      )
+      response = requests.post(
+          "http://127.0.0.1:11434/api/chat",
+          json={
+              "model": "qwen2.5:0.5b",
+              "messages": [{"role": "user", "content": prompt}],
+              "stream": False,
+              "options": {"temperature": 0},
+          },
+          timeout=60,
+      )
+      response.raise_for_status()
+      print(response.json()["message"]["content"].strip().lower())
+    expected_output: |
+      positive
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Write `sentiment(review)` that uses a **zero-shot** prompt: describe the task and include the review, with no example reviews. **Return** the reply text.
+
+        Ask for one word, `positive` or `negative`. Print `sentiment("The soup was excellent.")`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def sentiment(review):
+            pass
+
+
+        print(sentiment("The soup was excellent."))
+      solution: |
+        import requests
+
+        def sentiment(review):
+            prompt = (
+                "Classify the sentiment of this review as positive or negative. "
+                "Reply with one word.\n"
+                f"Review: {review}"
+            )
+            response = requests.post(
+                "http://127.0.0.1:11434/api/chat",
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "messages": [{"role": "user", "content": prompt}],
+                    "stream": False,
+                    "options": {"temperature": 0},
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            return response.json()["message"]["content"]
+
+
+        print(sentiment("The soup was excellent."))
+      check: |
+        import ollama_lab
+
+        text = func("sentiment")("The soup was excellent.")
+        assert isinstance(text, str) and text.strip(), "Return the reply text."
+        messages = ollama_lab.calls[-1]["body"].get("messages") or []
+        assert not any(m.get("role") == "assistant" for m in messages), \
+            "Zero-shot means no example assistant replies."
+        content = messages[-1]["content"].lower()
+        assert "excellent" in content, "Include the review in the prompt."
+        assert "positive" in content and "negative" in content, \
+            "Name the two allowed labels in the prompt."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 82
+  - slug: few-shot-prompting
+    number: 82
+    title: Few-shot prompting
+    summary: CORE · a task with a few examples
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      **Few-shot** prompting shows the model a few examples of the task before the real input. Each example is usually a user message and the assistant reply you wanted.
+
+      Examples teach the output shape: one word, a fixed label, or a short template. They are useful when zero-shot replies are inconsistent.
+    technical: |
+      ```python
+      messages = [
+          {"role": "user", "content": "Review: I love this.\nSentiment:"},
+          {"role": "assistant", "content": "positive"},
+          {"role": "user", "content": "Review: The bread was stale.\nSentiment:"},
+          {"role": "assistant", "content": "negative"},
+          {"role": "user", "content": "Review: The soup was excellent.\nSentiment:"},
+      ]
+      ```
+
+      Keep examples short and correct. A wrong example teaches the wrong pattern. Two or three examples are often enough. The final user message has no assistant reply yet; that is the one the model should answer.
+    real_world: |
+      Invoice tools use few-shot prompts to lock a reply into a pattern such as `date | total`. The examples are cheaper than fine-tuning when the format is simple and the volume is modest.
+    example_code: |
+      import requests
+
+      messages = [
+          {"role": "user", "content": "Review: I love this.\nSentiment:"},
+          {"role": "assistant", "content": "positive"},
+          {"role": "user", "content": "Review: The bread was stale.\nSentiment:"},
+          {"role": "assistant", "content": "negative"},
+          {"role": "user", "content": "Review: The soup was excellent.\nSentiment:"},
+      ]
+      response = requests.post(
+          "http://127.0.0.1:11434/api/chat",
+          json={
+              "model": "qwen2.5:0.5b",
+              "messages": messages,
+              "stream": False,
+              "options": {"temperature": 0},
+          },
+          timeout=60,
+      )
+      response.raise_for_status()
+      print(response.json()["message"]["content"].strip().lower())
+    expected_output: |
+      positive
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Write `sentiment(review)` that sends **two** example turns, then the new review, and **returns** the reply text.
+
+        Use these examples:
+
+        - `Review: I love this.` → `positive`
+        - `Review: The bread was stale.` → `negative`
+
+        The last user message should contain `review`. Do not add an assistant reply after it. Print `sentiment("The soup was excellent.")`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def sentiment(review):
+            pass
+
+
+        print(sentiment("The soup was excellent."))
+      solution: |
+        import requests
+
+        def sentiment(review):
+            messages = [
+                {"role": "user", "content": "Review: I love this.\nSentiment:"},
+                {"role": "assistant", "content": "positive"},
+                {"role": "user", "content": "Review: The bread was stale.\nSentiment:"},
+                {"role": "assistant", "content": "negative"},
+                {"role": "user", "content": f"Review: {review}\nSentiment:"},
+            ]
+            response = requests.post(
+                "http://127.0.0.1:11434/api/chat",
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "messages": messages,
+                    "stream": False,
+                    "options": {"temperature": 0},
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            return response.json()["message"]["content"]
+
+
+        print(sentiment("The soup was excellent."))
+      check: |
+        import ollama_lab
+
+        text = func("sentiment")("The soup was excellent.")
+        assert isinstance(text, str) and text.strip(), "Return the reply text."
+        messages = ollama_lab.calls[-1]["body"].get("messages") or []
+        roles = [m.get("role") for m in messages]
+        assert roles.count("assistant") >= 2, "Include at least two example assistant replies."
+        assert roles[-1] == "user", "End with the new user message, not an assistant reply."
+        assert "excellent" in messages[-1].get("content", "").lower(), "Put the new review in the last user message."
+        labels = " ".join(m.get("content", "") for m in messages if m.get("role") == "assistant").lower()
+        assert "positive" in labels and "negative" in labels, "Show both labels in the examples."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 83
+  - slug: structured-output
+    number: 83
+    title: Structured output
+    summary: CORE · replies a program can parse
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      People can read a friendly paragraph. Programs need fields. **Structured output** asks the model to reply in a format such as JSON, then your code parses that JSON and uses the values.
+
+      Even with a format request, check the result. Parse it, confirm the keys you need, and decide what to do if parsing fails.
+    technical: |
+      Ollama can ask for JSON with `"format": "json"`:
+
+      ```python
+      payload = {
+          "model": "qwen2.5:0.5b",
+          "messages": [{"role": "user", "content": "Return the city and country of Ipoh as JSON."}],
+          "stream": False,
+          "format": "json",
+      }
+      data = json.loads(response.json()["message"]["content"])
+      print(data["city"])
+      ```
+
+      Tell the model which keys to use. After `json.loads`, a missing key should be an error in your program, not a silent blank.
+
+      `format` can also be a JSON schema on newer servers. This course uses `"json"` and checks the keys in Python.
+    real_world: |
+      A delivery app cannot store "Ipoh, I think, in Malaysia maybe". It stores `{"city": "Ipoh", "country": "Malaysia"}` after validating both fields. Structured output is the bridge between a language model and the rest of the program.
+    example_code: |
+      import json
+      import requests
+
+      response = requests.post(
+          "http://127.0.0.1:11434/api/chat",
+          json={
+              "model": "qwen2.5:0.5b",
+              "messages": [
+                  {"role": "user", "content": "Return the city and country for Ipoh as JSON with keys city and country."}
+              ],
+              "stream": False,
+              "format": "json",
+              "options": {"temperature": 0},
+          },
+          timeout=60,
+      )
+      response.raise_for_status()
+      data = json.loads(response.json()["message"]["content"])
+      print(data["city"])
+      print(data["country"])
+    expected_output: |
+      Ipoh
+      Malaysia
+    expected_pattern: '[\s\S]+\n[\s\S]+'
+    exercise:
+      instructions: |
+        Write `place(question)` that asks the model for JSON with keys `city` and `country`, parses the reply, and **returns** the dictionary.
+
+        Set `format` to `"json"`. Print `place("Ipoh")["city"]`.
+      requires: [def, import]
+      starter_code: |
+        import json
+        import requests
+
+        def place(question):
+            pass
+
+
+        print(place("Ipoh")["city"])
+      solution: |
+        import json
+        import requests
+
+        def place(question):
+            response = requests.post(
+                "http://127.0.0.1:11434/api/chat",
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "messages": [
+                        {"role": "user", "content": f"Return the city and country for {question} as JSON with keys city and country."}
+                    ],
+                    "stream": False,
+                    "format": "json",
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            return json.loads(response.json()["message"]["content"])
+
+
+        print(place("Ipoh")["city"])
+      check: |
+        import ollama_lab
+
+        data = func("place")("Ipoh")
+        assert isinstance(data, dict), "Return the parsed dictionary."
+        assert "city" in data and "country" in data, "The dictionary needs city and country."
+        body = ollama_lab.calls[-1]["body"]
+        assert body.get("format") == "json", 'Set format to "json".'
+        assert ollama_lab.calls[-1]["timeout"] is not None, "Add a timeout."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 84
+  - slug: hallucination
+    number: 84
+    title: Hallucination
+    summary: CORE · fluent answers that are wrong
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      A **hallucination** is a reply that sounds confident and is not true. The model is predicting likely text. If it has no reliable source for a fact, it may still invent a name, a date or a citation.
+
+      You reduce the damage by giving the model the facts it should use, telling it to say when the notes do not contain the answer, and checking important claims against your own data.
+    technical: |
+      Put the allowed facts in the prompt:
+
+      ```python
+      system = (
+          "Answer using only the notes. "
+          "If the notes do not contain the answer, say you don't know.\n"
+          "Notes: The capital of Penang is George Town."
+      )
+      ```
+
+      Then ask the question as the user message. For anything that affects money, health or access, treat the model reply as a draft and verify it in code or with a person.
+
+      A low temperature makes the wording steadier. It does not make an unsupported fact true.
+    real_world: |
+      A travel bot that invents an opening time can send a customer to a closed museum. The safer design looks up the opening time in the shop database and uses the model only to phrase the sentence around that value.
+    example_code: |
+      import requests
+
+      system = (
+          "Answer using only the notes. If the notes do not contain the answer, say you don't know.\n"
+          "Notes: The capital of Penang is George Town."
+      )
+
+      def ask(question):
+          response = requests.post(
+              "http://127.0.0.1:11434/api/chat",
+              json={
+                  "model": "qwen2.5:0.5b",
+                  "messages": [
+                      {"role": "system", "content": system},
+                      {"role": "user", "content": question},
+                  ],
+                  "stream": False,
+                  "options": {"temperature": 0},
+              },
+              timeout=60,
+          )
+          response.raise_for_status()
+          return response.json()["message"]["content"].strip()
+
+      print("Known:", ask("What is the capital of Penang?"))
+      print("Unknown:", ask("What is the capital of Atlantis?"))
+    expected_output: |
+      Known: George Town
+      Unknown: I don't know from the notes.
+    expected_pattern: 'Known: [\s\S]+\nUnknown: [\s\S]+'
+    exercise:
+      instructions: |
+        Write `answer(question)` that sends this system message, then the question, and **returns** the reply text:
+
+        `Answer using only the notes. If the notes do not contain the answer, say you don't know.`
+
+        Add a second line to the system message: `Notes: The shop opens at 9.`
+
+        Print `answer("What is the capital of Atlantis?")`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def answer(question):
+            pass
+
+
+        print(answer("What is the capital of Atlantis?"))
+      solution: |
+        import requests
+
+        def answer(question):
+            system = (
+                "Answer using only the notes. If the notes do not contain the answer, say you don't know.\n"
+                "Notes: The shop opens at 9."
+            )
+            response = requests.post(
+                "http://127.0.0.1:11434/api/chat",
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "messages": [
+                        {"role": "system", "content": system},
+                        {"role": "user", "content": question},
+                    ],
+                    "stream": False,
+                    "options": {"temperature": 0},
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            return response.json()["message"]["content"]
+
+
+        print(answer("What is the capital of Atlantis?"))
+      check: |
+        import ollama_lab
+
+        text = func("answer")("What is the capital of Atlantis?")
+        assert isinstance(text, str) and text.strip(), "Return the reply text."
+        messages = ollama_lab.calls[-1]["body"].get("messages") or []
+        assert messages and messages[0].get("role") == "system", "Send the rules as a system message."
+        system = messages[0].get("content", "").lower()
+        assert "only the notes" in system or "only use the notes" in system, \
+            "Tell the model to answer using only the notes."
+        assert "don't know" in system or "do not know" in system or "dont know" in system, \
+            "Tell the model to say when it does not know."
+        assert "opens at 9" in system, "Include the shop note."
+        assert messages[-1].get("content") == "What is the capital of Atlantis?"
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 85
+  - slug: model-quantisation
+    number: 85
+    title: Model quantisation
+    summary: FAST-TRACK · smaller numbers, smaller models
+    minutes: 20
+    explanation: |
+      A model's knowledge sits in a huge set of numbers called weights. **Quantisation** stores those weights with fewer bits. A weight that used 16 bits might be stored with 8 or 4 bits.
+
+      The file becomes smaller and inference needs less memory. The answers can become slightly worse, because some detail in the weights is rounded away. For a local beginner setup, a small quantised model is often the practical choice.
+    technical: |
+      Rounding is the core idea:
+
+      ```python
+      weight = 0.183
+      print(round(weight, 1))   # 0.2
+      ```
+
+      Fewer decimal places is a stand-in for fewer bits. Real quantisation uses integer scales, and good methods round in a way that protects the weights that matter most.
+
+      Model tags often hint at the format, such as a 4-bit quantisation. A smaller quantised file is easier to download and to run on a laptop CPU. Compare quality on your own prompts before you switch.
+    real_world: |
+      A team that wants a private model on an office PC often cannot fit the full-precision weights in memory. A quantised build can fit, answer internal questions, and keep the data on that machine. They test it on real questions, because a smaller file is only useful if the answers stay good enough.
+    example_code: |
+      weights = [0.183, -0.427, 0.951, 0.024]
+
+      def quantise(values, places):
+          return [round(value, places) for value in values]
+
+      print("Original:", weights)
+      print("1 decimal:", quantise(weights, 1))
+      print("0 decimals:", quantise(weights, 0))
+    expected_output: |
+      Original: [0.183, -0.427, 0.951, 0.024]
+      1 decimal: [0.2, -0.4, 1.0, 0.0]
+      0 decimals: [0.0, -0.0, 1.0, 0.0]
+    exercise:
+      instructions: |
+        Write `quantise(values)` that **returns** a new list with every number rounded to 1 decimal place.
+
+        Print `quantise([0.26, 1.04, -0.55])`.
+      requires: [def]
+      starter_code: |
+        def quantise(values):
+            pass
+
+
+        print(quantise([0.26, 1.04, -0.55]))
+      solution: |
+        def quantise(values):
+            return [round(value, 1) for value in values]
+
+
+        print(quantise([0.26, 1.04, -0.55]))
+      check: |
+        expect_call("quantise", ([0.26, 1.04, -0.55],), [0.3, 1.0, -0.6])
+        expect_call("quantise", ([0.0],), [0.0])
+        original = [0.26, 1.04]
+        func("quantise")(original)
+        assert original == [0.26, 1.04], "Return a new list and leave the original unchanged."
+      tests:
+        - expected_output: "[0.3, 1.0, -0.6]"
+
+  # ------------------------------------------------------------------ 86
+  - slug: gpu-vs-cpu-inference
+    number: 86
+    title: GPU vs CPU inference
+    summary: FAST-TRACK · where the model runs
+    minutes: 15
+    explanation: |
+      Inference is a large pile of arithmetic. A **CPU** can do that arithmetic, and a small model can run on a laptop CPU. A **GPU** has many more cores built for the same kind of maths, so it usually generates tokens much faster.
+
+      The trade-off is hardware. A GPU needs enough memory to hold the model. If the model does not fit, people use a smaller or more quantised model, or they stay on the CPU and accept a slower reply.
+    technical: |
+      You can compare two machines with the same rough measure: tokens per second.
+
+      ```python
+      def tokens_per_second(tokens, seconds):
+          return tokens / seconds
+      ```
+
+      A reply of 40 tokens that takes 8 seconds is 5 tokens per second. The same reply in 1 second is 40 tokens per second.
+
+      This course's local model is small so it can run on a CPU. The first reply after the model loads is often slower than the next one, because the weights have to be read into memory.
+    real_world: |
+      An internal tool used by a few staff can run a small model on a CPU server. A customer chat used by thousands of people usually needs GPUs, batching and a queue, because waiting many seconds for each reply does not scale.
+    example_code: |
+      def tokens_per_second(tokens, seconds):
+          return tokens / seconds
+
+      cpu = tokens_per_second(40, 8)
+      gpu = tokens_per_second(40, 1)
+      print(f"CPU: {cpu:.1f} tokens/s")
+      print(f"GPU: {gpu:.1f} tokens/s")
+      print("Faster:", "GPU" if gpu > cpu else "CPU")
+    expected_output: |
+      CPU: 5.0 tokens/s
+      GPU: 40.0 tokens/s
+      Faster: GPU
+    exercise:
+      instructions: |
+        Write `tokens_per_second(tokens, seconds)` that **returns** `tokens / seconds`.
+
+        A CPU produced 30 tokens in 6 seconds. Print the rate with 1 decimal place, in this form:
+
+        ```text
+        5.0
+        ```
+      requires: [def]
+      starter_code: |
+        def tokens_per_second(tokens, seconds):
+            pass
+
+
+        print(f"{tokens_per_second(30, 6):.1f}")
+      solution: |
+        def tokens_per_second(tokens, seconds):
+            return tokens / seconds
+
+
+        print(f"{tokens_per_second(30, 6):.1f}")
+      check: |
+        expect_call("tokens_per_second", (30, 6), 5)
+        expect_call("tokens_per_second", (40, 1), 40)
+      tests:
+        - expected_output: "5.0"
+
+  # ------------------------------------------------------------------ 87
+  - slug: fine-tuning-concepts
+    number: 87
+    title: Fine-tuning concepts
+    summary: OPTIONAL · adapting a trained model
+    minutes: 20
+    explanation: |
+      **Fine-tuning** starts from a model that is already trained and continues training on a smaller, specific dataset. The aim is to shift the model's style or task skill, such as answering in a company's support tone or following a specialist format.
+
+      Fine-tuning is not the first tool to reach for. Clear prompts, examples in the prompt, and facts retrieved from your own database solve many problems without training. Fine-tuning needs good examples, time, and a way to check that the new model did not get worse at ordinary questions.
+    technical: |
+      A useful split of jobs:
+
+      - Prompting: change the instructions for this request.
+      - Retrieval: put the relevant facts into the prompt.
+      - Fine-tuning: change the weights so a behaviour becomes more natural.
+
+      Fine-tuning data is a set of input and desired output pairs. If those pairs are wrong, biased or tiny, the fine-tuned model learns that. Keep a separate set of questions for testing, and compare the base model with the fine-tuned model on the same questions.
+
+      This course does not fine-tune a model. Later projects can call a model that someone else has already prepared.
+    real_world: |
+      A legal team might fine-tune a model to draft clauses in the firm's house style. They still retrieve the current clause library at question time, because fine-tuning does not reliably store every updated document inside the weights.
+    example_code: |
+      base = {"tone": "general", "answers_checked": 20, "answers_good": 12}
+      tuned = {"tone": "support desk", "answers_checked": 20, "answers_good": 17}
+
+      def score(result):
+          return result["answers_good"] / result["answers_checked"]
+
+      print("Base:", f"{score(base):.0%}")
+      print("Tuned:", f"{score(tuned):.0%}")
+      print("Use tuned:", score(tuned) > score(base))
+    expected_output: |
+      Base: 60%
+      Tuned: 85%
+      Use tuned: True
+    exercise:
+      instructions: |
+        Write `improved(base_good, tuned_good, total)` that **returns** `True` when the tuned model got more good answers than the base model, and `False` otherwise. Both models were checked on `total` answers.
+
+        Print `improved(12, 17, 20)`.
+      requires: [def]
+      starter_code: |
+        def improved(base_good, tuned_good, total):
+            pass
+
+
+        print(improved(12, 17, 20))
+      solution: |
+        def improved(base_good, tuned_good, total):
+            return tuned_good / total > base_good / total
+
+
+        print(improved(12, 17, 20))
+      check: |
+        expect_call("improved", (12, 17, 20), True)
+        expect_call("improved", (17, 12, 20), False)
+        expect_call("improved", (10, 10, 20), False)
+      tests:
+        - expected_output: "True"
