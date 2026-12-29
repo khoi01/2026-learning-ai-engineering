@@ -1,6 +1,6 @@
 # Python Roadmap
 
-A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. The 65 lessons of Levels 1–8 are included.
+A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. The 66 lessons of Levels 1–8 are included.
 
 ## Run with Docker
 
@@ -47,7 +47,7 @@ level:
   description: Go beyond the basics.
 tutorials:
   - slug: iterators
-    number: 66
+    number: 67
     title: Iterators
     summary: Iterators and generators
     minutes: 20

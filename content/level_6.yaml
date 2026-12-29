@@ -4,9 +4,9 @@ level:
   description: Model real things with classes and objects, and share behaviour through inheritance, polymorphism and abstraction.
 
 tutorials:
-  # ------------------------------------------------------------------ 38
+  # ------------------------------------------------------------------ 39
   - slug: classes-and-objects
-    number: 38
+    number: 39
     title: Classes and objects
     summary: class
     minutes: 15
@@ -77,9 +77,9 @@ tutorials:
       tests:
         - expected_output: "Aina, year 2"
 
-  # ------------------------------------------------------------------ 39
+  # ------------------------------------------------------------------ 40
   - slug: constructors
-    number: 39
+    number: 40
     title: Constructors
     summary: __init__()
     minutes: 20
@@ -148,9 +148,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 40
+  # ------------------------------------------------------------------ 41
   - slug: attributes
-    number: 40
+    number: 41
     title: Attributes
     summary: Object properties
     minutes: 20
@@ -235,9 +235,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 41
+  # ------------------------------------------------------------------ 42
   - slug: methods
-    number: 41
+    number: 42
     title: Methods
     summary: Object behaviour
     minutes: 20
@@ -345,9 +345,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 42
+  # ------------------------------------------------------------------ 43
   - slug: inheritance
-    number: 42
+    number: 43
     title: Inheritance
     summary: Parent and child classes
     minutes: 25
@@ -457,9 +457,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 43
+  # ------------------------------------------------------------------ 44
   - slug: encapsulation
-    number: 43
+    number: 44
     title: Encapsulation
     summary: Controlling access to attributes
     minutes: 25
@@ -571,9 +571,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 44
+  # ------------------------------------------------------------------ 45
   - slug: polymorphism
-    number: 44
+    number: 45
     title: Polymorphism
     summary: Different implementations
     minutes: 20
@@ -688,9 +688,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 45
+  # ------------------------------------------------------------------ 46
   - slug: abstraction
-    number: 45
+    number: 46
     title: Abstraction
     summary: Abstract classes
     minutes: 25

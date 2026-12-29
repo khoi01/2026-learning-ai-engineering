@@ -4,9 +4,9 @@ level:
   description: Manage packages and settings, store data in SQLite, call web APIs, and keep code healthy with logging, debugging and tests.
 
 tutorials:
-  # ------------------------------------------------------------------ 46
+  # ------------------------------------------------------------------ 47
   - slug: package-management
-    number: 46
+    number: 47
     title: Package management
     summary: pip
     minutes: 15
@@ -96,9 +96,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 47
+  # ------------------------------------------------------------------ 48
   - slug: virtual-environment
-    number: 47
+    number: 48
     title: Virtual environment
     summary: venv
     minutes: 20
@@ -195,9 +195,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 48
+  # ------------------------------------------------------------------ 49
   - slug: dependencies
-    number: 48
+    number: 49
     title: Dependencies
     summary: requirements.txt
     minutes: 15
@@ -298,9 +298,9 @@ tutorials:
         - files: {requirements.txt: "pytest==8.3.2\n# ok=true\nrich==13.7.1\n\npyyaml==6.0.2"}
           setup: 'expected = {"pytest": "8.3.2", "rich": "13.7.1", "pyyaml": "6.0.2"}'
 
-  # ------------------------------------------------------------------ 49
+  # ------------------------------------------------------------------ 50
   - slug: environment-variables
-    number: 49
+    number: 50
     title: Environment variables
     summary: .env, python-dotenv
     minutes: 20
@@ -401,9 +401,9 @@ tutorials:
         - files: {.env: "DB_HOST=staging\nCACHE=false\nTIMEOUT=45\n"}
           setup: 'expected = {"host": "staging", "timeout": 45, "cache": False}'
 
-  # ------------------------------------------------------------------ 50
+  # ------------------------------------------------------------------ 51
   - slug: database-connection
-    number: 50
+    number: 51
     title: Database connection
     summary: SQLite
     minutes: 25
@@ -521,9 +521,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 51
+  # ------------------------------------------------------------------ 52
   - slug: crud-operations
-    number: 51
+    number: 52
     title: CRUD operations
     summary: Create, Read, Update, Delete
     minutes: 30
@@ -658,9 +658,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 52
+  # ------------------------------------------------------------------ 53
   - slug: http-requests
-    number: 52
+    number: 53
     title: HTTP requests
     summary: requests
     minutes: 25
@@ -775,9 +775,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 53
+  # ------------------------------------------------------------------ 54
   - slug: rest-api
-    number: 53
+    number: 54
     title: REST API
     summary: GET, POST, PUT, DELETE
     minutes: 25
@@ -913,9 +913,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 54
+  # ------------------------------------------------------------------ 55
   - slug: logging
-    number: 54
+    number: 55
     title: Logging
     summary: logging
     minutes: 20
@@ -1012,9 +1012,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 55
+  # ------------------------------------------------------------------ 56
   - slug: debugging
-    number: 55
+    number: 56
     title: Debugging
     summary: VS Code debugger
     minutes: 25
@@ -1093,9 +1093,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 56
+  # ------------------------------------------------------------------ 57
   - slug: unit-testing
-    number: 56
+    number: 57
     title: Unit testing
     summary: unittest, pytest
     minutes: 30

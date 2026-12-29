@@ -491,8 +491,188 @@ tutorials:
         - expected_output: "Dev\nBen\nAina\nChen"
 
   # ------------------------------------------------------------------ 29
-  - slug: modules
+  - slug: type-hints
     number: 29
+    title: Type hints
+    summary: Annotating parameters and return values
+    minutes: 20
+    explanation: |
+      A type hint says what kind of data a variable, parameter or return value is meant to hold. Anyone reading `def total(price: float, qty: int) -> float` knows how to call it without opening the body. Editors use hints to suggest methods and to warn about mistakes before the code runs.
+    technical: |
+      ```python
+      name: str = "Aina"
+      count: int = 3
+
+      def total(price: float, qty: int = 1) -> float:
+          return price * qty
+      ```
+
+      Write `: type` after a variable or parameter and `-> type` after the brackets for the return value. Use `-> None` when a function returns nothing.
+
+      | Hint | Meaning |
+      |------|---------|
+      | `int`, `float`, `str`, `bool` | Basic types |
+      | `list[str]` | A list of strings |
+      | `dict[str, int]` | A dictionary with string keys and integer values |
+      | `tuple[str, int]` | A pair holding a string then an integer |
+      | `set[str]` | A set of strings |
+
+      The `|` symbol allows more than one type. `int | str` means an integer or a string, and `str | None` means a string or no value. When a value can be `None`, check for it before use:
+
+      ```python
+      def greet(name: str | None = None) -> str:
+          if name is None:
+              return "Hello, guest"
+          return f"Hello, {name.title()}"
+      ```
+
+      **Python does not enforce hints.** Calling `total("two", 2)` still runs and returns `"twotwo"`. Your editor, such as VS Code with the Python extension, and separate tools called **type checkers** (for example mypy) are what flag the mismatch.
+
+      **Going further.** Python's `typing` module describes more detailed shapes. You will learn `import` in the next lesson. A `TypedDict` names the keys of a dictionary:
+
+      ```python
+      from typing import TypedDict
+
+      class Message(TypedDict):
+          role: str
+          content: str
+      ```
+
+      Older code writes `List[str]` and `Optional[str]`, which mean the same as `list[str]` and `str | None`. After you learn classes in Level 6, look at **dataclasses**, which use hints to build data-holding objects.
+
+      **Common mistakes:** expecting hints to convert or reject values, writing `list(str)` with round brackets, and annotating a value as `str` when it can also be `None`.
+    real_world: |
+      Most modern Python libraries document their functions with type hints. In AI engineering, tools such as Pydantic and FastAPI read hints to validate incoming data, and many AI frameworks turn an annotated function into a description of a tool that a model can call.
+    example_code: |
+      shop: str = "Kedai Runcit"
+      stock: dict[str, int] = {"rice": 12, "eggs": 30}
+
+
+      def value(price: float, qty: int) -> float:
+          return price * qty
+
+
+      def find_stock(item: str) -> int | None:
+          return stock.get(item)
+
+
+      def report(items: list[str]) -> None:
+          print(shop)
+          for item in items:
+              qty = find_stock(item)
+              if qty is None:
+                  print(item, "is not sold here")
+              else:
+                  print(item, qty)
+
+
+      report(["rice", "milk"])
+      print(value(2.5, 4))
+
+      # Python stores hints but does not enforce them
+      print(value.__annotations__)
+      print(value("ab", 2))
+    expected_output: |
+      Kedai Runcit
+      rice 12
+      milk is not sold here
+      10.0
+      {'price': <class 'float'>, 'qty': <class 'int'>, 'return': <class 'float'>}
+      abab
+    exercise:
+      instructions: |
+        Add type hints to the starter code and finish the last function. Keep the existing names.
+
+        1. Annotate `team` as a list of strings.
+        2. Annotate both parameters and the return value of `label`. `number` is an integer and `name` is a string.
+        3. Annotate both parameters and the return value of `passing`. `scores` maps player names to whole-number scores, and `minimum` is also a whole number.
+        4. Finish `lookup`. It returns the score for `name`, or `None` when the name is missing. Annotate it fully, allowing for `None` in the result.
+      requires: [def]
+      starter_code: |
+        team = ["Aina", "Ben"]
+
+
+        def label(name, number):
+            return f"{number}. {name}"
+
+
+        def passing(scores, minimum):
+            return [name for name, score in scores.items() if score >= minimum]
+
+
+        def lookup(scores, name):
+            pass
+      solution: |
+        team: list[str] = ["Aina", "Ben"]
+
+
+        def label(name: str, number: int) -> str:
+            return f"{number}. {name}"
+
+
+        def passing(scores: dict[str, int], minimum: int) -> list[str]:
+            return [name for name, score in scores.items() if score >= minimum]
+
+
+        def lookup(scores: dict[str, int], name: str) -> int | None:
+            return scores.get(name)
+      check: |
+        import types, typing
+
+        def norm(hint):
+            origin, args = typing.get_origin(hint), typing.get_args(hint)
+            if origin in (typing.Union, types.UnionType):
+                return ("union", frozenset(norm(a) for a in args))
+            if origin is not None:
+                return (origin, tuple(norm(a) for a in args))
+            return hint
+
+        def show(hint):
+            return hint.__name__ if isinstance(hint, type) and not typing.get_args(hint) else str(hint)
+
+        def hints_of(obj, owner):
+            try:
+                return typing.get_type_hints(obj, globalns=dict(user))
+            except Exception as exc:
+                raise AssertionError(f"Could not read the type hints on {owner}: {exc}")
+
+        def expect_hint(hints, key, expected, where):
+            target = f"'{key}' in {where}" if key != "return" else f"the return value of {where}"
+            if where is None:
+                target = f"'{key}'"
+            assert key in hints, f"Add a type hint for {target}."
+            assert norm(hints[key]) == norm(expected), \
+                f"The type hint for {target} is {show(hints[key])}, which is not the expected type."
+
+        var("team")
+        module = types.ModuleType("m")
+        module.__dict__.update(user)
+        module.__annotations__ = dict(user.get("__annotations__", {}))
+        expect_hint(hints_of(module, "a variable"), "team", list[str], None)
+
+        table = dict[str, int]
+        wanted = {
+            "label": {"name": str, "number": int, "return": str},
+            "passing": {"scores": table, "minimum": int, "return": list[str]},
+            "lookup": {"scores": table, "name": str, "return": int | None},
+        }
+        for name, expected in wanted.items():
+            hints = hints_of(func(name), f"{name}()")
+            for key, hint in expected.items():
+                expect_hint(hints, key, hint, f"{name}()")
+
+        data = {"Aina": 80, "Ben": 0, "Chen": 50}
+        expect_call("label", ("Aina", 2), "2. Aina")
+        expect_call("passing", (data, 50), ["Aina", "Chen"])
+        expect_call("lookup", (data, "Aina"), 80)
+        expect_call("lookup", (data, "Ben"), 0)
+        expect_call("lookup", (data, "Zed"), None)
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 30
+  - slug: modules
+    number: 30
     title: Modules
     summary: import
     minutes: 20
@@ -587,9 +767,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 30
+  # ------------------------------------------------------------------ 31
   - slug: packages
-    number: 30
+    number: 31
     title: Packages
     summary: Organising Python code
     minutes: 25

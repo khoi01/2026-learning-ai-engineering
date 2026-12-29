@@ -4,9 +4,9 @@ level:
   description: Read and write text, CSV and JSON files, recover from errors, manage folders and work with dates.
 
 tutorials:
-  # ------------------------------------------------------------------ 31
+  # ------------------------------------------------------------------ 32
   - slug: read-text-files
-    number: 31
+    number: 32
     title: Read text files
     summary: open(), read()
     minutes: 20
@@ -88,9 +88,9 @@ tutorials:
         - files: {attendance.txt: "Absent Dev\nAbsent Eli\nPresent Fay\nPresent Gus\nPresent Hana\n"}
           expected_output: "Fay\nGus\nHana\nPresent today: 3"
 
-  # ------------------------------------------------------------------ 32
+  # ------------------------------------------------------------------ 33
   - slug: write-text-files
-    number: 32
+    number: 33
     title: Write text files
     summary: write()
     minutes: 20
@@ -169,9 +169,9 @@ tutorials:
           files: {visitors.txt: "Dev\nEli\nFay\n"}
           setup: 'expected = ["Dev", "Eli", "Fay", "Mei"]'
 
-  # ------------------------------------------------------------------ 33
+  # ------------------------------------------------------------------ 34
   - slug: csv-files
-    number: 33
+    number: 34
     title: CSV files
     summary: csv module
     minutes: 25
@@ -277,9 +277,9 @@ tutorials:
         - {}
         - files: {stock.csv: "item,price,qty\nLamp,60,2\nDesk,300,1\nChair,150,0\n"}
 
-  # ------------------------------------------------------------------ 34
+  # ------------------------------------------------------------------ 35
   - slug: json-files
-    number: 34
+    number: 35
     title: JSON files
     summary: json module
     minutes: 20
@@ -378,9 +378,9 @@ tutorials:
         - files: {tasks.json: '[{"title": "Deploy", "done": false}, {"title": "Test", "done": true}]'}
           expected_output: "Deploy"
 
-  # ------------------------------------------------------------------ 35
+  # ------------------------------------------------------------------ 36
   - slug: exception-handling
-    number: 35
+    number: 36
     title: Exception handling
     summary: try, except, finally
     minutes: 25
@@ -484,9 +484,9 @@ tutorials:
         - {stdin: "x,y", expected_output: "Total: 0\nInvalid: 2\nChecked: 2"}
         - {stdin: "7,8,9,10", expected_output: "Total: 34\nInvalid: 0\nChecked: 4"}
 
-  # ------------------------------------------------------------------ 36
+  # ------------------------------------------------------------------ 37
   - slug: file-and-directory-management
-    number: 36
+    number: 37
     title: File and directory management
     summary: os, pathlib
     minutes: 25
@@ -596,9 +596,9 @@ tutorials:
           setup: 'expected_csv, keep = ["a.csv", "b.csv", "c.csv"], "todo.md"'
           expected_output: "a.csv\nb.csv\nc.csv"
 
-  # ------------------------------------------------------------------ 37
+  # ------------------------------------------------------------------ 38
   - slug: date-and-time
-    number: 37
+    number: 38
     title: Date and time
     summary: datetime
     minutes: 25

@@ -4,9 +4,9 @@ level:
   description: Build web apps and REST APIs with Flask, add templates, logins and a database, then package and deploy them.
 
 tutorials:
-  # ------------------------------------------------------------------ 57
+  # ------------------------------------------------------------------ 58
   - slug: flask
-    number: 57
+    number: 58
     title: Flask
     summary: Basic web applications
     minutes: 25
@@ -146,15 +146,15 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 58
+  # ------------------------------------------------------------------ 59
   - slug: flask-rest-api
-    number: 58
+    number: 59
     title: REST API with Flask
     summary: REST API development
     minutes: 30
     helpers: [flask_lab]
     explanation: |
-      In lesson 53 you called someone else's REST API. With Flask you can build your own. Each route handles one method on one resource and answers in JSON, which a mobile app, a web front end or another script can read.
+      In lesson 54 you called someone else's REST API. With Flask you can build your own. Each route handles one method on one resource and answers in JSON, which a mobile app, a web front end or another script can read.
     technical: |
       ```python
       from flask import Flask, request, abort
@@ -189,7 +189,7 @@ tutorials:
 
       **Validate input.** Anyone can send your API anything. `silent=True` gives `None` for a missing or broken body where a plain `request.get_json()` would stop with its own error.
 
-      Data in a dictionary vanishes when the program stops. Lesson 62 stores it in a database.
+      Data in a dictionary vanishes when the program stops. Lesson 63 stores it in a database.
 
       **Common mistakes:** using `@app.route` without `methods=["POST"]`, which gives 405, and trusting that a field exists in the request body.
     real_world: |
@@ -355,9 +355,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 59
+  # ------------------------------------------------------------------ 60
   - slug: html-templates
-    number: 59
+    number: 60
     title: HTML templates
     summary: Jinja2
     minutes: 25
@@ -549,9 +549,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 60
+  # ------------------------------------------------------------------ 61
   - slug: mvc-architecture
-    number: 60
+    number: 61
     title: MVC architecture
     summary: Model, View, Controller
     minutes: 30
@@ -759,9 +759,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 61
+  # ------------------------------------------------------------------ 62
   - slug: authentication
-    number: 61
+    number: 62
     title: Authentication
     summary: Login and sessions
     minutes: 30
@@ -980,9 +980,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 62
+  # ------------------------------------------------------------------ 63
   - slug: database-integration
-    number: 62
+    number: 63
     title: Database integration
     summary: Flask and SQLite
     minutes: 30
@@ -1191,9 +1191,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 63
+  # ------------------------------------------------------------------ 64
   - slug: docker
-    number: 63
+    number: 64
     title: Docker
     summary: Dockerfile
     minutes: 25
@@ -1345,9 +1345,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 64
+  # ------------------------------------------------------------------ 65
   - slug: docker-compose
-    number: 64
+    number: 65
     title: Docker Compose
     summary: Multi-container applications
     minutes: 25
@@ -1497,9 +1497,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 65
+  # ------------------------------------------------------------------ 66
   - slug: deployment
-    number: 65
+    number: 66
     title: Deployment
     summary: Running applications on servers
     minutes: 30
