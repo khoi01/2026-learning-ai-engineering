@@ -24,6 +24,10 @@ To stop the app and keep your data, run `docker compose down`. Add `--profile ai
 
 Copy `.env.example` to `.env` next to `compose.yaml`, then edit the values. You can also set them in your shell.
 
+```bash
+cp .env.example .env
+```
+
 | Variable | Default | Purpose |
 |----------|---------|---------|
 | `APP_PORT` | `5000` | Port on `127.0.0.1` |
@@ -34,18 +38,53 @@ Copy `.env.example` to `.env` next to `compose.yaml`, then edit the values. You 
 | `SHEETS_SECRET` | empty | Shared secret that the Apps Script checks |
 | `OLLAMA_MODEL` | `qwen2.5:0.5b` | Model pulled by the `ai` profile |
 
+After changing `.env`, restart the app:
+
+```bash
+docker compose up -d
+```
+
 ## Shared class progress
 
 Each learner still runs this project on their own computer. Passwords stay in the local SQLite database. When `SHEETS_SCRIPT_URL` and `SHEETS_SECRET` are set, the app sends a progress summary to a Google Sheet: username, role, completed lessons, exercises passed and last activity. Saved code and notes stay local.
 
+### Teacher setup
+
 1. Create a Google Sheet.
 2. Open **Extensions → Apps Script**, paste `docs/google-apps-script.js`, and save.
-3. In Apps Script, open **Project Settings → Script properties** and add `SHEETS_SECRET`.
-4. Deploy as a web app that runs as you and is accessible to anyone with the URL.
-5. Put the web app URL, the same secret, and `ADMIN_USERNAME` in `.env`, then restart with `docker compose up --build -d`.
-6. Register or log in with the admin username and open **Admin**. That page reads the **Users** and **Progress** tabs.
+3. In Apps Script, open **Project Settings → Script properties** and add `SHEETS_SECRET`. Use a long random value, for example `python-class-7f3k9`.
+4. Click **Deploy → New deployment → Web app**. Set **Execute as** to **Me** and **Who has access** to **Anyone**. Copy the web app URL. It ends with `/exec`.
+5. Put these values in the teacher `.env`:
 
-If the sheet is unreachable, the local app keeps working and retries the sync later.
+```bash
+ADMIN_USERNAME=your-teacher-username
+SHEETS_SCRIPT_URL=https://script.google.com/macros/s/your-deployment-id/exec
+SHEETS_SECRET=python-class-7f3k9
+```
+
+6. Restart with `docker compose up -d`.
+7. Register or log in with that admin username and open **Admin**. That page reads the **Users** and **Progress** tabs.
+
+Give every student the same `SHEETS_SCRIPT_URL` and `SHEETS_SECRET`. Keep the secret private to the class.
+
+### Student `.env`
+
+A student copies `.env.example` to `.env` and sets only the two sheet values from the teacher:
+
+```bash
+ADMIN_USERNAME=
+SHEETS_SCRIPT_URL=https://script.google.com/macros/s/your-deployment-id/exec
+SHEETS_SECRET=python-class-7f3k9
+```
+
+Leave `ADMIN_USERNAME` empty. The student then starts the app, opens <http://localhost:5000>, and creates their own account. Their progress syncs to the class sheet after they log in, open a lesson, complete a lesson, or pass an exercise.
+
+| Who | `ADMIN_USERNAME` | `SHEETS_SCRIPT_URL` | `SHEETS_SECRET` |
+|-----|------------------|---------------------|-----------------|
+| Teacher | their login username | class web app URL | class secret |
+| Student | leave empty | same class web app URL | same class secret |
+
+If the sheet is unreachable, the local app keeps working and retries the sync later. If **Admin** shows `unauthorized`, the `SHEETS_SECRET` in `.env` does not match the Apps Script script property. If it shows `Not Found`, copy the current `/exec` URL from **Deploy → Manage deployments**.
 
 ## How code execution works
 
