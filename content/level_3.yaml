@@ -1,0 +1,520 @@
+level:
+  number: 3
+  title: Data Structures
+  description: Store groups of values in lists, tuples, dictionaries and sets, then sort and loop through them.
+
+tutorials:
+  # ------------------------------------------------------------------ 16
+  - slug: lists
+    number: 16
+    title: Lists
+    summary: Create, insert, update, delete
+    minutes: 25
+    explanation: |
+      A list holds many values in one variable, in a fixed order. A shopping cart is a good picture of one: you can add items, replace them and take them out again. That ability to change makes a list **mutable**.
+    technical: |
+      ```python
+      cart = ["milk", "bread", "eggs"]
+      ```
+
+      | Action | Code |
+      |--------|------|
+      | Create | `items = []` or `items = ["a", "b"]` |
+      | Read | `items[0]`, `items[-1]`, `items[1:3]` |
+      | Add to the end | `items.append("c")` |
+      | Insert at a position | `items.insert(0, "z")` |
+      | Update | `items[1] = "B"` |
+      | Delete by value | `items.remove("a")` |
+      | Delete by position | `items.pop(0)` or `del items[0]` |
+      | Count and check | `len(items)`, `"a" in items` |
+
+      Indexing and slicing work just like they do for strings.
+
+      **Common mistakes**
+
+      - Reading `items[len(items)]` raises an `IndexError`. The last position is `len(items) - 1`.
+      - `items = items.append("c")` sets `items` to `None`, because `append()` changes the list in place and returns nothing.
+      - `remove()` raises a `ValueError` if the value is missing. Check with `in` first.
+      - `other = items` gives the same list a second name. Use `items.copy()` for a separate list.
+    real_world: |
+      Shopping carts, playlists, to-do apps and search results are all ordered collections that grow and shrink. When a program loads rows from a file or results from a web service, it usually holds them in a list.
+    example_code: |
+      playlist = ["Intro", "Sunrise", "Drive"]
+      print(playlist[0], "and", len(playlist) - 1, "more")
+
+      playlist.append("Outro")
+      playlist.insert(1, "Morning")
+      playlist[2] = "Sunrise (Live)"
+      playlist.remove("Drive")
+      last = playlist.pop()
+
+      print("Removed:", last)
+      print(playlist)
+      print("Intro" in playlist)
+    expected_output: |
+      Intro and 2 more
+      Removed: Outro
+      ['Intro', 'Morning', 'Sunrise (Live)']
+      True
+    exercise:
+      instructions: |
+        Change the `cart` list in these steps:
+
+        1. Add `"eggs"` to the end.
+        2. Replace `"rice"` with `"brown rice"`.
+        3. Remove `"milk"`.
+
+        Then print the cart and its size:
+
+        ```text
+        ['bread', 'brown rice', 'eggs']
+        Items: 3
+        ```
+      starter_code: |
+        cart = ["milk", "bread", "rice"]
+        # Update the cart here
+
+      solution: |
+        cart = ["milk", "bread", "rice"]
+        cart.append("eggs")
+        cart[2] = "brown rice"
+        cart.remove("milk")
+        print(cart)
+        print(f"Items: {len(cart)}")
+      check: |
+        expect_var("cart", ["bread", "brown rice", "eggs"])
+      tests:
+        - expected_output: "['bread', 'brown rice', 'eggs']\nItems: 3"
+
+  # ------------------------------------------------------------------ 17
+  - slug: tuples
+    number: 17
+    title: Tuples
+    summary: Immutable collections
+    minutes: 15
+    explanation: |
+      A tuple is like a list that cannot be changed after it is created. This is called being **immutable**. Tuples suit a small group of values that belong together, such as a pair of map coordinates or the red, green and blue parts of a colour.
+    technical: |
+      ```python
+      point = (3, 8)
+      print(point[0])      # 3
+      x, y = point         # Unpacking: x is 3, y is 8
+
+      single = (5,)        # One item needs a trailing comma
+      ```
+
+      | | List | Tuple |
+      |-|------|-------|
+      | Brackets | `[1, 2]` | `(1, 2)` |
+      | Can change | Yes | No |
+      | Typical use | Many similar items | One fixed record |
+
+      Tuples only have two methods, `count()` and `index()`. If you need a changed version, build a new tuple or convert with `list()`.
+
+      **Common mistakes:** assigning to `point[0]` raises a `TypeError`, `(5)` is just the number 5, and unpacking into the wrong number of variables raises a `ValueError`.
+    real_world: |
+      Map apps store a location as `(latitude, longitude)`, and design tools store colours as `(255, 128, 0)`. Database libraries in Python often return each row as a tuple, and functions use tuples to send back more than one result.
+    example_code: |
+      location = (5.4164, 100.3327)
+      latitude, longitude = location
+      print(f"Latitude: {latitude}")
+      print(f"Longitude: {longitude}")
+
+      colour = (255, 200, 0)
+      red, green, blue = colour
+      print("Green value:", green)
+      print("Parts:", len(colour))
+    expected_output: |
+      Latitude: 5.4164
+      Longitude: 100.3327
+      Green value: 200
+      Parts: 3
+    exercise:
+      instructions: |
+        1. Create a tuple named `office` containing `3.15` and `101.71`.
+        2. Unpack it into `lat` and `lon`.
+        3. Print:
+
+        ```text
+        Office at 3.15, 101.71
+        ```
+      starter_code: |
+        # Create the office tuple and unpack it
+
+      solution: |
+        office = (3.15, 101.71)
+        lat, lon = office
+        print(f"Office at {lat}, {lon}")
+      check: |
+        expect_var("office", (3.15, 101.71))
+        expect_var("lat", 3.15)
+        expect_var("lon", 101.71)
+      tests:
+        - expected_output: "Office at 3.15, 101.71"
+
+  # ------------------------------------------------------------------ 18
+  - slug: dictionaries
+    number: 18
+    title: Dictionaries
+    summary: Key-value pairs
+    minutes: 25
+    explanation: |
+      A dictionary stores values under names called **keys**. In a list you find an item by its position, and in a dictionary you look it up by its key, the way a phone book pairs each name with a number.
+    technical: |
+      ```python
+      prices = {"tea": 4, "coffee": 6}
+      ```
+
+      | Action | Code |
+      |--------|------|
+      | Read | `prices["tea"]` |
+      | Read safely | `prices.get("juice", 0)` |
+      | Add or update | `prices["juice"] = 5` |
+      | Delete | `del prices["tea"]` or `prices.pop("tea")` |
+      | Check for a key | `"coffee" in prices` |
+      | View contents | `prices.keys()`, `prices.values()`, `prices.items()` |
+
+      - Each key is unique. Assigning to an existing key replaces its value.
+      - Keys must be immutable, such as strings, numbers or tuples.
+      - Dictionaries keep items in the order they were added.
+
+      **Common mistakes:** reading a missing key with brackets raises a `KeyError`, so use `get()` when a key might be absent. Also, `in` checks keys only.
+    real_world: |
+      Dictionaries describe records such as a user with a name, email and role. They are the usual way to count things, hold settings and map product codes to prices. JSON, the format most web APIs use, maps almost directly to dictionaries and lists.
+    example_code: |
+      stock = {"pen": 40, "ruler": 12}
+
+      print(stock["pen"])
+      print(stock.get("eraser", 0))
+
+      stock["eraser"] = 25
+      stock["ruler"] -= 2
+      del stock["pen"]
+
+      print(stock)
+      print(list(stock.keys()))
+      print("pen" in stock)
+    expected_output: |
+      40
+      0
+      {'ruler': 10, 'eraser': 25}
+      ['ruler', 'eraser']
+      False
+    exercise:
+      instructions: |
+        The dictionary `menu` holds prices.
+
+        1. Add `"noodles"` with the price `9`.
+        2. Change the price of `"rice"` to `8`.
+        3. Read a dish name. Print `Price: <price>`, or `Price: not found` if the dish is missing.
+
+        `get()` with a fallback value handles step 3.
+      starter_code: |
+        menu = {"rice": 7, "soup": 5}
+        dish = input("Dish: ")
+        # Update the menu and print the price
+
+      sample_stdin: "noodles"
+      solution: |
+        menu = {"rice": 7, "soup": 5}
+        dish = input("Dish: ")
+        menu["noodles"] = 9
+        menu["rice"] = 8
+        print(f"Price: {menu.get(dish, 'not found')}")
+      check: |
+        expect_var("menu", {"rice": 8, "soup": 5, "noodles": 9})
+      tests:
+        - {stdin: "noodles", expected_output: "Price: 9"}
+        - {stdin: "rice", expected_output: "Price: 8"}
+        - {stdin: "soup", expected_output: "Price: 5"}
+        - {stdin: "pizza", expected_output: "Price: not found"}
+
+  # ------------------------------------------------------------------ 19
+  - slug: sets
+    number: 19
+    title: Sets
+    summary: Unique values
+    minutes: 15
+    explanation: |
+      A set is a collection in which every value appears once. Sets have no fixed order. They are handy for removing duplicates, checking whether something is present, and comparing two groups.
+    technical: |
+      ```python
+      tags = {"python", "web", "python"}   # {"python", "web"}
+      empty = set()                        # {} would be a dictionary
+      tags.add("api")
+      tags.discard("web")                  # No error if missing
+      ```
+
+      | Operation | Operator | Method | Result |
+      |-----------|----------|--------|--------|
+      | Union | &#124; | `union()` | Everything in either set |
+      | Intersection | `&` | `intersection()` | Only what both share |
+      | Difference | `-` | `difference()` | In the first set only |
+
+      Checking `x in my_set` stays fast even for very large sets. To print a set in a predictable order, use `sorted(my_set)`, which returns a list.
+
+      **Common mistakes:** creating an empty set with `{}`, trying to index a set, and relying on the order in which a set prints.
+    real_world: |
+      Analytics scripts count unique visitors from a long list of page views. Mailing tools remove duplicate addresses, and social apps find mutual friends with an intersection.
+    example_code: |
+      visitors = ["ana", "bo", "ana", "cy", "bo"]
+      unique = set(visitors)
+      print("Unique visitors:", len(unique))
+
+      monday = {"ana", "bo", "cy"}
+      tuesday = {"bo", "cy", "di"}
+      print("Both days:", sorted(monday & tuesday))
+      print("Either day:", sorted(monday | tuesday))
+      print("Monday only:", sorted(monday - tuesday))
+    expected_output: |
+      Unique visitors: 3
+      Both days: ['bo', 'cy']
+      Either day: ['ana', 'bo', 'cy', 'di']
+      Monday only: ['ana']
+    exercise:
+      instructions: |
+        Each input line is a comma-separated list of skills for one candidate, and skills may repeat. Find the skills they share and print them as a sorted list. For `python,sql,git` and `git,java,sql`:
+
+        ```text
+        Shared: ['git', 'sql']
+        ```
+      starter_code: |
+        first = input("Candidate 1: ").split(",")
+        second = input("Candidate 2: ").split(",")
+        # Find the shared skills
+
+      sample_stdin: "python,sql,git\ngit,java,sql"
+      solution: |
+        first = input("Candidate 1: ").split(",")
+        second = input("Candidate 2: ").split(",")
+        shared = set(first) & set(second)
+        print(f"Shared: {sorted(shared)}")
+      feedback: "Print a sorted list of the skills that appear in both lines."
+      tests:
+        - {stdin: "python,sql,git\ngit,java,sql", expected_output: "Shared: ['git', 'sql']"}
+        - {stdin: "excel,excel,docker,aws\nexcel,aws", expected_output: "Shared: ['aws', 'excel']"}
+        - {stdin: "go\nrust", expected_output: "Shared: []"}
+
+  # ------------------------------------------------------------------ 20
+  - slug: list-comprehension
+    number: 20
+    title: List comprehension
+    summary: Simplified list creation
+    minutes: 20
+    explanation: |
+      Building a new list from another sequence with a loop is so common that Python has a one-line shortcut for it. A list comprehension describes the new list in a single expression.
+    technical: |
+      These two pieces of code do the same thing:
+
+      ```python
+      squares = []
+      for n in range(5):
+          squares.append(n * n)
+
+      squares = [n * n for n in range(5)]
+      ```
+
+      The pattern is `[expression for item in sequence if condition]`. The `if` part is optional and keeps only matching items.
+
+      ```python
+      evens = [n for n in range(10) if n % 2 == 0]
+      upper = [name.upper() for name in ["ana", "bo"]]
+      ```
+
+      **Common mistakes:** putting the filter `if` before the `for`, and packing so much logic into one line that it becomes hard to read. Use a normal loop when the work takes several steps.
+    real_world: |
+      List comprehensions are everywhere in everyday Python. Developers use them to pull the email out of each user record, convert a column of text into numbers, or keep only the active customers from a report.
+    example_code: |
+      prices = [10, 25, 40]
+      print([p * 2 for p in prices])
+
+      names = ["aina", "ben", "chong"]
+      print([name.title() for name in names])
+      print([name for name in names if len(name) > 3])
+
+      print([int(x) for x in "4,8,15".split(",")])
+    expected_output: |
+      [20, 50, 80]
+      ['Aina', 'Ben', 'Chong']
+      ['aina', 'chong']
+      [4, 8, 15]
+    exercise:
+      instructions: |
+        Read a line of whole-number prices separated by commas. Use a list comprehension to build `discounted`: keep only prices of **50 or more** and take **10** off each. Print the list. For `20,50,80`:
+
+        ```text
+        [40, 70]
+        ```
+      requires: [comprehension]
+      starter_code: |
+        prices = [int(p) for p in input("Prices: ").split(",")]
+        # Build discounted and print it
+
+      sample_stdin: "20,50,80"
+      solution: |
+        prices = [int(p) for p in input("Prices: ").split(",")]
+        discounted = [p - 10 for p in prices if p >= 50]
+        print(discounted)
+      check: |
+        assert isinstance(var("discounted"), list), "'discounted' should be a list."
+      tests:
+        - {stdin: "20,50,80", expected_output: "[40, 70]"}
+        - {stdin: "49,51", expected_output: "[41]"}
+        - {stdin: "5,10", expected_output: "[]"}
+        - {stdin: "300,100", expected_output: "[290, 90]"}
+
+  # ------------------------------------------------------------------ 21
+  - slug: sorting
+    number: 21
+    title: Sorting
+    summary: sort(), sorted()
+    minutes: 15
+    explanation: |
+      Sorting puts items in order, from smallest to largest or from A to Z. Python offers two tools: one rearranges the list you have, and the other gives you a new sorted list and leaves the original alone.
+    technical: |
+      | | `items.sort()` | `sorted(items)` |
+      |-|----------------|----------------|
+      | Changes the original | Yes | No |
+      | Returns | `None` | A new list |
+      | Works on | Lists only | Any sequence |
+
+      ```python
+      scores = [70, 95, 82]
+      print(sorted(scores))                 # [70, 82, 95]
+      scores.sort(reverse=True)             # [95, 82, 70]
+
+      words = ["banana", "fig", "apple"]
+      print(sorted(words, key=len))         # By length
+      print(sorted(words, key=str.lower))   # Ignore letter case
+      ```
+
+      `key` takes a function that tells Python what to compare. You will write your own key functions in Level 4.
+
+      **Common mistakes:** `scores = scores.sort()` stores `None`. By default uppercase letters sort before lowercase ones, and numbers held as text sort alphabetically, so `"10"` comes before `"9"`.
+    real_world: |
+      Leaderboards rank players from the highest score down. Shops sort products by price, and contact lists sort names alphabetically. `sorted()` is the safer choice when the original order is still needed elsewhere.
+    example_code: |
+      scores = [70, 95, 82, 60]
+      print(sorted(scores))
+      print(sorted(scores, reverse=True)[:2])
+      print(scores)
+
+      names = ["chong", "Aina", "ben"]
+      names.sort(key=str.lower)
+      print(names)
+      print(sorted(names, key=len))
+      print(sorted(["10", "9", "100"]))
+    expected_output: |
+      [60, 70, 82, 95]
+      [95, 82]
+      [70, 95, 82, 60]
+      ['Aina', 'ben', 'chong']
+      ['ben', 'Aina', 'chong']
+      ['10', '100', '9']
+    exercise:
+      instructions: |
+        Read a line of comma-separated scores. Print the **original** list, then a list sorted from **highest to lowest**, and keep `scores` itself unchanged. For `70,95,82`:
+
+        ```text
+        Original: [70, 95, 82]
+        Ranking: [95, 82, 70]
+        ```
+      requires: [sort]
+      starter_code: |
+        scores = [int(s) for s in input("Scores: ").split(",")]
+        # Print the original and the ranking
+
+      sample_stdin: "70,95,82"
+      solution: |
+        scores = [int(s) for s in input("Scores: ").split(",")]
+        print(f"Original: {scores}")
+        print(f"Ranking: {sorted(scores, reverse=True)}")
+      check: |
+        assert "scores" in user, "Keep the original list in 'scores'."
+        assert user["scores"] != sorted(user["scores"], reverse=True), \
+            "Leave 'scores' unchanged and use sorted() to make the ranking."
+      tests:
+        - {stdin: "70,95,82", expected_output: "Original: [70, 95, 82]\nRanking: [95, 82, 70]"}
+        - {stdin: "9,100,10", expected_output: "Original: [9, 100, 10]\nRanking: [100, 10, 9]"}
+
+  # ------------------------------------------------------------------ 22
+  - slug: data-structure-iteration
+    number: 22
+    title: Data structure iteration
+    summary: Looping through collections
+    minutes: 25
+    explanation: |
+      Iteration means visiting the items in a collection one by one. Each kind of collection works with `for`, and Python has helpers for the cases where you also need a position number, a key, or items from two collections side by side.
+    technical: |
+      ```python
+      for item in items:                        # Each value
+          print(item)
+
+      for i, item in enumerate(items, start=1): # Position and value
+          print(i, item)
+
+      for key, value in stock.items():          # Dictionary pairs
+          print(key, value)
+
+      for name, score in zip(names, scores):    # Two lists in step
+          print(name, score)
+      ```
+
+      - Looping over a dictionary directly gives you its keys. Use `.values()` for values and `.items()` for both.
+      - Loop over `sorted(my_set)` when order matters.
+      - `sum()`, `min()` and `max()` often replace a whole loop.
+
+      **Common mistakes:** adding to or removing from a list or dictionary while looping over it. Loop over a copy, or build a new collection. Also, `zip()` stops at the end of the shorter input.
+    real_world: |
+      Reports are built by looping over records and printing or totalling each one. Stock systems flag low items this way, and numbered menus in command-line tools come from `enumerate()`.
+    example_code: |
+      inventory = {"pens": 120, "staplers": 4, "paper": 35}
+
+      total = 0
+      for number, (item, qty) in enumerate(inventory.items(), start=1):
+          print(f"{number}. {item}: {qty}")
+          total += qty
+      print("Total units:", total)
+
+      days = ["Mon", "Tue", "Wed"]
+      sales = [12, 0, 7]
+      for day, sold in zip(days, sales):
+          if sold:
+              print(f"{day} sold {sold}")
+    expected_output: |
+      1. pens: 120
+      2. staplers: 4
+      3. paper: 35
+      Total units: 159
+      Mon sold 12
+      Wed sold 7
+    exercise:
+      instructions: |
+        Read a **low-stock limit**. Loop through `inventory` in its given order and print one line per item. Add ` (LOW)` when the quantity is below the limit. Finish with the total. For the limit `10`:
+
+        ```text
+        mouse: 15
+        cable: 3 (LOW)
+        webcam: 8 (LOW)
+        Total: 26
+        ```
+      requires: [for]
+      starter_code: |
+        inventory = {"mouse": 15, "cable": 3, "webcam": 8}
+        limit = int(input("Limit: "))
+        # Print the stock report
+
+      sample_stdin: "10"
+      solution: |
+        inventory = {"mouse": 15, "cable": 3, "webcam": 8}
+        limit = int(input("Limit: "))
+        for item, qty in inventory.items():
+            if qty < limit:
+                print(f"{item}: {qty} (LOW)")
+            else:
+                print(f"{item}: {qty}")
+        print(f"Total: {sum(inventory.values())}")
+      tests:
+        - {stdin: "10", expected_output: "mouse: 15\ncable: 3 (LOW)\nwebcam: 8 (LOW)\nTotal: 26"}
+        - {stdin: "8", expected_output: "mouse: 15\ncable: 3 (LOW)\nwebcam: 8\nTotal: 26"}
+        - {stdin: "0", expected_output: "mouse: 15\ncable: 3\nwebcam: 8\nTotal: 26"}

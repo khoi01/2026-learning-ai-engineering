@@ -11,7 +11,18 @@
 </button>
 {% endmacro %}
 
-{% macro editor(kind, stdin) %}
+{% macro editor(kind, stdin, files) %}
+{% if files %}
+<div class="support-files">
+  <p class="small muted">These read-only files are available to <code>main.py</code> when you run it.</p>
+  {% for name, source in files.items() %}
+  <details class="support-file" {% if source.strip() %}open{% endif %}>
+    <summary>{{ name }}</summary>
+    <pre><code>{{ source.rstrip() if source.strip() else "# (empty file)" }}</code></pre>
+  </details>
+  {% endfor %}
+</div>
+{% endif %}
 <div class="editor" data-editor="{{ kind }}">
   <div class="editor-bar">
     <span class="file">main.py</span>
@@ -94,7 +105,7 @@
     <section class="card" id="example">
       <h2>Example</h2>
       <p class="muted">Run the example, then change it and run it again. Your edits are saved automatically.</p>
-      {{ editor("example", lesson.example_stdin) }}
+      {{ editor("example", lesson.example_stdin, lesson.example_files) }}
       <h3>Compiler output</h3>
       <div class="outputs">
         <div>
@@ -114,7 +125,7 @@
         <span class="badge badge-green" data-passed {% if not lesson.exercise_passed %}hidden{% endif %}>✓ Passed</span>
       </div>
       <div class="prose">{{ lesson.exercise.instructions | markdown }}</div>
-      {{ editor("exercise", lesson.exercise.sample_stdin) }}
+      {{ editor("exercise", lesson.exercise.sample_stdin, lesson.exercise.files) }}
       <div data-output-wrap="exercise" hidden>
         <div class="out-label">Your output <span data-meta="exercise"></span></div>
         <pre class="output" data-output="exercise" aria-live="polite"></pre>

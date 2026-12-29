@@ -1,9 +1,14 @@
 """Load lesson content from YAML files into SQLite."""
 
 import json
+import re
 from pathlib import Path
 
 import yaml
+
+from .checker import CONSTRUCTS
+
+FILE_RE = re.compile(r"^(\w+/)*\w+\.py$")
 
 REQUIRED = (
     "slug", "number", "title", "summary", "explanation", "technical",
@@ -28,6 +33,12 @@ def load_content(content_dir):
             missing = [k for k in REQUIRED_EXERCISE if k not in lesson["exercise"]]
             if missing:
                 raise ValueError(f"{path.name}: exercise for {lesson['slug']} is missing {missing}")
+            unknown = set(lesson["exercise"].get("requires", [])) - CONSTRUCTS.keys()
+            if unknown:
+                raise ValueError(f"{lesson['slug']}: unknown requires {sorted(unknown)}")
+            for name in [*lesson.get("example_files", {}), *lesson["exercise"].get("files", {})]:
+                if not FILE_RE.match(name) or name == "main.py":
+                    raise ValueError(f"{lesson['slug']}: invalid supporting file {name}")
             if lesson["slug"] in slugs:
                 raise ValueError(f"Duplicate slug: {lesson['slug']}")
             slugs.add(lesson["slug"])
@@ -65,6 +76,7 @@ def seed(conn, content_dir):
                     "example_stdin": lesson.get("example_stdin", ""),
                     "expected_output": lesson["expected_output"],
                     "expected_pattern": lesson.get("expected_pattern"),
+                    "example_files": json.dumps(lesson.get("example_files", {})),
                     "exercise": json.dumps(lesson["exercise"]),
                     "active": 1,
                 }

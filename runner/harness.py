@@ -50,6 +50,9 @@ def learner_input(prompt=""):
     return value
 
 
+PROJECT_PREFIX = os.path.join(os.getcwd(), "")
+
+
 def show_error(exc):
     tb = exc.__traceback__
     while tb is not None and tb.tb_frame.f_code.co_filename != "main.py":
@@ -57,7 +60,9 @@ def show_error(exc):
     summary = traceback.TracebackException.from_exception(exc.with_traceback(tb))
     stack = [frame for frame in summary.stack if frame.filename != __file__]
     summary.stack = traceback.StackSummary.from_list(stack)
-    sys.stderr.write("".join(summary.format()))
+    text = "".join(summary.format())
+    # Show supporting files by their path inside the project.
+    sys.stderr.write(text.replace(PROJECT_PREFIX, ""))
 
 
 def main():

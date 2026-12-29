@@ -15,6 +15,16 @@ def test_errors_hide_harness(code, name):
     assert name in result["stderr"] and "harness.py" not in result["stderr"]
 
 
+def test_supporting_files():
+    files = {"pkg/__init__.py": "", "pkg/mod.py": "def boom():\n    return 1 / 0\n"}
+    assert executor.execute("import pkg.mod\nprint('ok')", files=files)["stdout"] == "ok\n"
+    err = executor.execute("from pkg.mod import boom\nboom()", files=files)["stderr"]
+    assert 'File "pkg' in err and "ZeroDivisionError" in err
+    for name in ("../x.py", "/x.py", "main.py"):
+        with pytest.raises(ValueError):
+            executor.execute("", files={name: ""})
+
+
 def test_infinite_loop_times_out():
     result = executor.execute("while True: pass", timeout=1)
     assert result["status"] == "timeout"

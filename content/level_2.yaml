@@ -1,0 +1,533 @@
+level:
+  number: 2
+  title: Control Flow
+  description: Make decisions with conditions and repeat work with loops.
+
+tutorials:
+  # ------------------------------------------------------------------ 10
+  - slug: conditional-statements
+    number: 10
+    title: Conditional statements
+    summary: if, elif, else
+    minutes: 20
+    explanation: |
+      So far your programs have run every line from top to bottom. A conditional statement lets a program choose what to do. It asks a yes-or-no question and runs only the block of code that matches the answer.
+    technical: |
+      ```python
+      if score >= 80:
+          print("Excellent")
+      elif score >= 50:
+          print("Pass")
+      else:
+          print("Try again")
+      print("Done")   # Outside the block, always runs
+      ```
+
+      - Each `if`, `elif` and `else` line ends with a colon `:`.
+      - The body is indented by 4 spaces. Indentation is how Python knows which lines belong to the block.
+      - Python checks the conditions in order and runs **only the first** block that is true.
+      - `elif` (short for "else if") and `else` are optional. You can use as many `elif` branches as you need.
+      - Combine conditions with `and`, `or` and `not`.
+
+      **Common mistakes**
+
+      - Forgetting the colon or mixing indentation, which causes a `SyntaxError` or `IndentationError`.
+      - Using `=` instead of `==` to compare.
+      - Putting a broad condition first. If `score >= 50` came before `score >= 80`, nobody would reach "Excellent".
+      - Writing several separate `if` statements when only one branch should run.
+    real_world: |
+      Online shops choose a delivery fee from the order total. Parking systems pick an hourly rate, and monitoring tools decide whether to send an alert when a server passes a limit. Any rule that can be written as "if this, do that" usually ends up as an `if` statement.
+    example_code: |
+      hours = 5
+
+      if hours <= 1:
+          fee = 2
+      elif hours <= 4:
+          fee = 6
+      else:
+          fee = 10
+
+      print(f"Parked for {hours} hours: RM {fee}")
+
+      is_member = True
+      if is_member and fee > 5:
+          print("Member discount applied")
+          fee -= 2
+
+      print(f"Amount to pay: RM {fee}")
+    expected_output: |
+      Parked for 5 hours: RM 10
+      Member discount applied
+      Amount to pay: RM 8
+    exercise:
+      instructions: |
+        Read an **order total** in whole ringgit and print the delivery fee:
+
+        - 100 or more: `Delivery: Free`
+        - 50 to 99: `Delivery: RM 5`
+        - below 50: `Delivery: RM 10`
+
+        Use `if`, `elif` and `else`. The checker tries values on each boundary.
+      requires: [if, elif]
+      starter_code: |
+        total = int(input("Order total: "))
+        # Choose the delivery fee here
+
+      sample_stdin: "75"
+      solution: |
+        total = int(input("Order total: "))
+        if total >= 100:
+            print("Delivery: Free")
+        elif total >= 50:
+            print("Delivery: RM 5")
+        else:
+            print("Delivery: RM 10")
+      feedback: "Check the order of your conditions and whether you need > or >=."
+      tests:
+        - {stdin: "75", expected_output: "Delivery: RM 5"}
+        - {stdin: "100", expected_output: "Delivery: Free"}
+        - {stdin: "99", expected_output: "Delivery: RM 5"}
+        - {stdin: "50", expected_output: "Delivery: RM 5"}
+        - {stdin: "49", expected_output: "Delivery: RM 10"}
+
+  # ------------------------------------------------------------------ 11
+  - slug: for-loops
+    number: 11
+    title: For loops
+    summary: for, range()
+    minutes: 20
+    explanation: |
+      A `for` loop repeats a block of code once for each item in a sequence. Instead of writing the same line ten times, you write it once and tell Python how many times to run it.
+    technical: |
+      `range()` produces a sequence of whole numbers. As with slicing, the stop value is excluded.
+
+      | Call | Numbers produced |
+      |------|------------------|
+      | `range(4)` | 0, 1, 2, 3 |
+      | `range(1, 5)` | 1, 2, 3, 4 |
+      | `range(0, 10, 3)` | 0, 3, 6, 9 |
+      | `range(3, 0, -1)` | 3, 2, 1 |
+
+      ```python
+      for number in range(1, 4):
+          print("Round", number)
+
+      for letter in "abc":        # Loops work on text too
+          print(letter)
+      ```
+
+      A common pattern keeps a running total. Create the variable **before** the loop and update it inside:
+
+      ```python
+      total = 0
+      for n in range(1, 5):
+          total += n
+      print(total)   # 10, printed once after the loop
+      ```
+
+      **Common mistakes:** using `range(1, 10)` when you want to include 10, resetting the total inside the loop, and indenting the final `print` so that it runs on every round.
+    real_world: |
+      Payroll software repeats the same calculation for every employee. A script that generates 500 invoice numbers or sends a reminder to each customer is a `for` loop. Banks and lenders use the same idea to print a repayment schedule.
+    example_code: |
+      for count in range(3, 0, -1):
+          print(count)
+      print("Go!")
+
+      total = 0
+      for month in range(1, 7):
+          total += 150
+      print(f"Saved in 6 months: RM {total}")
+
+      for step in range(0, 101, 25):
+          print(f"{step}%", end=" ")
+      print()
+
+      for letter in "Hey":
+          print(letter.upper(), end="-")
+      print()
+    expected_output: |
+      3
+      2
+      1
+      Go!
+      Saved in 6 months: RM 900
+      0% 25% 50% 75% 100%
+      H-E-Y-
+    exercise:
+      instructions: |
+        Read the **number of instalments** and then the **amount per instalment**, both whole numbers. Use a `for` loop to print each instalment, followed by the total. For the inputs `3` and `200`:
+
+        ```text
+        Instalment 1: RM 200
+        Instalment 2: RM 200
+        Instalment 3: RM 200
+        Total: RM 600
+        ```
+      requires: [for]
+      starter_code: |
+        count = int(input("Instalments: "))
+        amount = int(input("Amount: "))
+        # Print each instalment and then the total
+
+      sample_stdin: "3\n200"
+      solution: |
+        count = int(input("Instalments: "))
+        amount = int(input("Amount: "))
+        total = 0
+        for number in range(1, count + 1):
+            print(f"Instalment {number}: RM {amount}")
+            total += amount
+        print(f"Total: RM {total}")
+      tests:
+        - stdin: "3\n200"
+          expected_output: |
+            Instalment 1: RM 200
+            Instalment 2: RM 200
+            Instalment 3: RM 200
+            Total: RM 600
+        - stdin: "1\n50"
+          expected_output: "Instalment 1: RM 50\nTotal: RM 50"
+        - stdin: "4\n25"
+          expected_output: |
+            Instalment 1: RM 25
+            Instalment 2: RM 25
+            Instalment 3: RM 25
+            Instalment 4: RM 25
+            Total: RM 100
+
+  # ------------------------------------------------------------------ 12
+  - slug: while-loops
+    number: 12
+    title: While loops
+    summary: while
+    minutes: 20
+    explanation: |
+      A `while` loop repeats for as long as a condition stays true. Use it when you do not know in advance how many rounds you will need, such as saving until you reach a goal.
+    technical: |
+      ```python
+      balance = 0            # 1. Starting value
+      while balance < 100:   # 2. Condition
+          balance += 30      # 3. Update that moves towards the end
+      print(balance)         # 120
+      ```
+
+      Python checks the condition **before** every round. If it is false at the start, the body never runs.
+
+      | Loop | Best when |
+      |------|-----------|
+      | `for` | You know the items or the number of rounds |
+      | `while` | You repeat until something changes |
+
+      **Common mistakes**
+
+      - Forgetting to update the variable in the condition. The loop then never ends. This is an **infinite loop**, and the editor here stops it after 5 seconds. On your own computer, press `Ctrl+C`.
+      - Being off by one because you used `<=` when you meant `<`.
+      - Leaving the update outside the indented block.
+    real_world: |
+      Programs retry a failed network connection until it works or they run out of attempts. Games keep running while the player has lives left, and a download tool keeps reading chunks of a file while data remains.
+    example_code: |
+      balance = 100
+      cost_per_day = 30
+      days = 0
+
+      while balance >= cost_per_day:
+          balance -= cost_per_day
+          days += 1
+          print(f"Day {days}: RM {balance} left")
+
+      print(f"Your credit lasted {days} days.")
+    expected_output: |
+      Day 1: RM 70 left
+      Day 2: RM 40 left
+      Day 3: RM 10 left
+      Your credit lasted 3 days.
+    exercise:
+      instructions: |
+        You start with RM 0. Read a **savings goal** and then the **amount saved each month**. Use a `while` loop to find how many months it takes to reach the goal. For the inputs `1000` and `300`, print:
+
+        ```text
+        Months needed: 4
+        ```
+      requires: [while]
+      starter_code: |
+        goal = int(input("Goal: "))
+        monthly = int(input("Saved per month: "))
+        saved = 0
+        months = 0
+        # Keep saving until you reach the goal
+
+      sample_stdin: "1000\n300"
+      solution: |
+        goal = int(input("Goal: "))
+        monthly = int(input("Saved per month: "))
+        saved = 0
+        months = 0
+        while saved < goal:
+            saved += monthly
+            months += 1
+        print(f"Months needed: {months}")
+      feedback: "Stop as soon as your savings reach the goal."
+      tests:
+        - {stdin: "1000\n300", expected_output: "Months needed: 4"}
+        - {stdin: "500\n100", expected_output: "Months needed: 5"}
+        - {stdin: "0\n50", expected_output: "Months needed: 0"}
+        - {stdin: "90\n200", expected_output: "Months needed: 1"}
+
+  # ------------------------------------------------------------------ 13
+  - slug: loop-control
+    number: 13
+    title: Loop control
+    summary: break, continue, pass
+    minutes: 20
+    explanation: |
+      Sometimes a loop needs to react in the middle of a round. `break` leaves the loop early, `continue` skips the rest of the current round, and `pass` does nothing at all. It holds a place where Python expects code.
+    technical: |
+      | Keyword | Effect |
+      |---------|--------|
+      | `break` | Exit the loop immediately |
+      | `continue` | Jump to the next round |
+      | `pass` | Do nothing; fill an empty block |
+
+      ```python
+      for n in range(1, 10):
+          if n == 2:
+              continue    # Skip 2
+          if n == 5:
+              break       # Stop at 5
+          print(n)        # 1, 3, 4
+
+      if True:
+          pass            # TODO: handle this later
+      ```
+
+      `while True:` with a `break` inside is a common way to keep reading input until the user types a stop word, called a **sentinel**.
+
+      ```python
+      while True:
+          command = input("Command: ")
+          if command == "quit":
+              break
+      ```
+
+      **Common mistakes:** putting the `break` check after you have already used the stop value, and using `continue` before the update in a `while` loop, which can create an infinite loop.
+    real_world: |
+      A search stops with `break` once it finds the record it wants. A script importing data uses `continue` to skip broken rows and carry on. Developers often leave `pass` in place while they sketch out a program.
+    example_code: |
+      total = 0
+      while True:
+          entry = input("Sales (or 'done'): ")
+          if entry == "done":
+              break
+
+          amount = int(entry)
+          if amount == 0:
+              print("Skipping empty sale")
+              continue
+          total += amount
+
+      if total > 100:
+          pass  # TODO: send a bonus notice later
+
+      print(f"Total sales: RM {total}")
+    example_stdin: "40\n0\n85\ndone"
+    expected_output: |
+      Sales (or 'done'): 40
+      Sales (or 'done'): 0
+      Skipping empty sale
+      Sales (or 'done'): 85
+      Sales (or 'done'): done
+      Total sales: RM 125
+    exercise:
+      instructions: |
+        Read deposit amounts one at a time in a `while True` loop.
+
+        - `-1` ends the loop with `break`.
+        - Other negative amounts are invalid. Skip them with `continue`.
+        - Add every other amount to the total.
+
+        For the inputs `50`, `-20`, `30`, `-1`, print:
+
+        ```text
+        Total deposits: 80
+        ```
+      requires: [while, break, continue]
+      starter_code: |
+        total = 0
+        while True:
+            amount = int(input("Deposit: "))
+            # Stop, skip or add here
+            break  # Replace this line
+
+        print(f"Total deposits: {total}")
+      sample_stdin: "50\n-20\n30\n-1"
+      solution: |
+        total = 0
+        while True:
+            amount = int(input("Deposit: "))
+            if amount == -1:
+                break
+            if amount < 0:
+                continue
+            total += amount
+
+        print(f"Total deposits: {total}")
+      feedback: "Check for -1 before you skip negative amounts."
+      tests:
+        - {stdin: "50\n-20\n30\n-1", expected_output: "Total deposits: 80"}
+        - {stdin: "-1", expected_output: "Total deposits: 0"}
+        - {stdin: "-5\n10\n0\n15\n-1\n999", expected_output: "Total deposits: 25"}
+
+  # ------------------------------------------------------------------ 14
+  - slug: nested-loops
+    number: 14
+    title: Nested loops
+    summary: Loops inside loops
+    minutes: 20
+    explanation: |
+      A nested loop is a loop inside another loop. Think of a clock: for each single step of the hour hand, the minute hand goes all the way around. The inner loop finishes all of its rounds for every one round of the outer loop.
+    technical: |
+      ```python
+      for row in range(1, 3):
+          for col in range(1, 4):
+              print(row, col, sep=":", end="  ")
+          print()   # Runs once per row
+      ```
+
+      - The outer loop runs 2 times and the inner loop runs 3 times in each, so the inner body runs 6 times.
+      - Where you indent a line decides whether it runs per item, per row or once.
+      - `print(..., end=" ")` keeps items on one line, and an empty `print()` ends the row.
+      - `break` only exits the loop it is in.
+
+      **Common mistakes:** reusing the same variable name for both loops, and putting `print()` inside the inner loop. Nested loops also get slow on large data: 10,000 × 10,000 is 100 million steps.
+    real_world: |
+      Seat maps, calendars and spreadsheets are grids of rows and columns. Image tools visit every pixel with nested loops, and a timetable generator loops over each day and then over each class in that day.
+    example_code: |
+      for row in range(1, 4):
+          for col in range(1, 5):
+              print(f"{row * col:4}", end="")
+          print()
+
+      for week in range(1, 3):
+          for day in "MWF":
+              print(f"Week {week}, day {day}")
+    expected_output: |2
+         1   2   3   4
+         2   4   6   8
+         3   6   9  12
+      Week 1, day M
+      Week 1, day W
+      Week 1, day F
+      Week 2, day M
+      Week 2, day W
+      Week 2, day F
+    exercise:
+      instructions: |
+        Read the **row letters** and then the **number of seats per row**. Use nested loops to print one line per row. For the inputs `ABC` and `3`:
+
+        ```text
+        A1 A2 A3
+        B1 B2 B3
+        C1 C2 C3
+        ```
+
+        A trailing space at the end of a line is fine.
+      requires: [nested_loop]
+      starter_code: |
+        rows = input("Rows: ")
+        seats = int(input("Seats per row: "))
+        # Print the seat map here
+
+      sample_stdin: "ABC\n3"
+      solution: |
+        rows = input("Rows: ")
+        seats = int(input("Seats per row: "))
+        for row in rows:
+            for seat in range(1, seats + 1):
+                print(f"{row}{seat}", end=" ")
+            print()
+      tests:
+        - {stdin: "ABC\n3", expected_output: "A1 A2 A3\nB1 B2 B3\nC1 C2 C3"}
+        - {stdin: "XY\n2", expected_output: "X1 X2\nY1 Y2"}
+        - {stdin: "Q\n5", expected_output: "Q1 Q2 Q3 Q4 Q5"}
+
+  # ------------------------------------------------------------------ 15
+  - slug: nested-conditions
+    number: 15
+    title: Nested conditions
+    summary: Conditions inside conditions
+    minutes: 20
+    explanation: |
+      A nested condition is an `if` statement inside another `if` or `else` block. The inner question is only asked after the outer one has been settled, the way a shop checks whether you have an account before checking which discount applies to you.
+    technical: |
+      ```python
+      if logged_in:
+          if is_admin:
+              print("Admin panel")
+          else:
+              print("User dashboard")
+      else:
+          print("Please log in")
+      ```
+
+      - Each level of nesting adds another 4 spaces.
+      - An `else` belongs to the `if` with the same indentation.
+
+      When you only need both conditions to be true, `and` is shorter:
+
+      ```python
+      if logged_in and is_admin:
+          print("Admin panel")
+      ```
+
+      Nesting is useful when the outer failure needs its own message, or when the inner check only makes sense after the outer one succeeds.
+
+      **Common mistakes:** attaching `else` to the wrong `if` through incorrect indentation, and nesting so many levels that the code is hard to follow.
+    real_world: |
+      An ATM first checks the PIN and only then checks whether the balance covers the withdrawal. Loan systems, support ticket routing and access control in apps all follow decision trees like this.
+    example_code: |
+      has_account = True
+      is_student = False
+      years_as_member = 6
+
+      if has_account:
+          print("Account found")
+          if is_student:
+              print("Student discount: 20%")
+          elif years_as_member >= 5:
+              print("Loyalty discount: 15%")
+          else:
+              print("Member discount: 5%")
+      else:
+          print("Sign up to get a discount")
+    expected_output: |
+      Account found
+      Loyalty discount: 15%
+    exercise:
+      instructions: |
+        Read whether the customer **has an account** (`yes` or `no`), then whether they are a **student** (`yes` or `no`). Both values are always provided. Use a nested `if`:
+
+        - No account: `No discount`
+        - Has an account and is a student: `20% discount`
+        - Has an account and is not a student: `5% discount`
+      requires: [nested_if]
+      starter_code: |
+        has_account = input("Has account? ")
+        is_student = input("Student? ")
+        # Decide the discount here
+
+      sample_stdin: "yes\nyes"
+      solution: |
+        has_account = input("Has account? ")
+        is_student = input("Student? ")
+        if has_account == "yes":
+            if is_student == "yes":
+                print("20% discount")
+            else:
+                print("5% discount")
+        else:
+            print("No discount")
+      tests:
+        - {stdin: "yes\nyes", expected_output: "20% discount"}
+        - {stdin: "yes\nno", expected_output: "5% discount"}
+        - {stdin: "no\nyes", expected_output: "No discount"}
+        - {stdin: "no\nno", expected_output: "No discount"}

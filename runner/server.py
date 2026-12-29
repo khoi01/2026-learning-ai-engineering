@@ -44,10 +44,11 @@ class Handler(BaseHTTPRequestHandler):
             jobs = [
                 {"code": str(j["code"]), "stdin": str(j.get("stdin", "")),
                  "mode": "check" if j.get("mode") == "check" else "live",
-                 "check": str(j.get("check", ""))}
+                 "check": str(j.get("check", "")),
+                 "files": {str(k): str(v) for k, v in (j.get("files") or {}).items()}}
                 for j in jobs
             ]
-        except (ValueError, KeyError, TypeError):
+        except (ValueError, KeyError, TypeError, AttributeError):
             return self._send(400, {"error": "invalid request"})
 
         results = []

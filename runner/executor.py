@@ -2,6 +2,7 @@
 
 import math
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -13,6 +14,7 @@ from pathlib import Path
 
 HARNESS = str(Path(__file__).with_name("harness.py"))
 IS_POSIX = os.name == "posix"
+FILE_RE = re.compile(r"(\w+/)*\w+\.py")
 
 TIMEOUT = float(os.environ.get("RUNNER_TIMEOUT", "5"))
 MEMORY_MB = int(os.environ.get("RUNNER_MEMORY_MB", "128"))
@@ -140,22 +142,33 @@ def _read_fd(fd):
             return b"".join(chunks)
 
 
-def execute(code, stdin="", mode="live", check="", timeout=None):
+def execute(code, stdin="", mode="live", check="", timeout=None, files=None):
     timeout = timeout or TIMEOUT
+    files = files or {}
+    for name in files:
+        if not FILE_RE.fullmatch(name) or name == "main.py":
+            raise ValueError(f"Invalid supporting file: {name}")
     if stdin and not stdin.endswith("\n"):
         stdin += "\n"
     with _lock:
-        return _execute(code, stdin, mode, check, timeout)
+        return _execute(code, stdin, mode, check, timeout, files)
 
 
-def _execute(code, stdin, mode, check, timeout):
+def _write(path, text):
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+def _execute(code, stdin, mode, check, timeout, files):
     drop = isolated()
     base = tempfile.mkdtemp(prefix="run-", dir=WORKDIR)
     workdir = os.path.join(base, "work")
     os.mkdir(workdir)
-    source = os.path.join(workdir, "main.py")
-    with open(source, "w", encoding="utf-8", newline="\n") as f:
-        f.write(code)
+    _write(os.path.join(workdir, "main.py"), code)
+    for name, text in files.items():
+        path = os.path.join(workdir, *name.split("/"))
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        _write(path, text)
 
     env = {"HOME": workdir, "TMPDIR": workdir, "LANG": "C.UTF-8", "PATH": os.defpath}
     extra = {}
@@ -172,8 +185,10 @@ def _execute(code, stdin, mode, check, timeout):
 
     if drop:
         os.chmod(base, 0o711)
-        os.chown(source, SANDBOX_UID, SANDBOX_UID)
         os.chown(workdir, SANDBOX_UID, SANDBOX_UID)
+        for root, dirs, names in os.walk(workdir):
+            for entry in dirs + names:
+                os.chown(os.path.join(root, entry), SANDBOX_UID, SANDBOX_UID)
         extra.update(user=SANDBOX_UID, group=SANDBOX_UID, extra_groups=[])
 
     cmd = [

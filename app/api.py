@@ -85,13 +85,14 @@ def tutorial(slug):
     lesson = _lesson_or_404(slug)
     data = _brief(lesson)
     for key in ("level_title", "explanation", "technical", "real_world", "example_code",
-                "example_stdin", "expected_output", "saved_code", "saved_exercise_code", "notes"):
+                "example_stdin", "example_files", "expected_output", "saved_code", "saved_exercise_code", "notes"):
         data[key] = lesson[key]
     exercise = lesson["exercise"]
     data["exercise"] = {
         "instructions": exercise["instructions"],
         "starter_code": exercise.get("starter_code", ""),
         "sample_stdin": exercise.get("sample_stdin", ""),
+        "files": exercise.get("files", {}),
     }
     return jsonify(data)
 
@@ -128,7 +129,16 @@ def run():
     data = _body()
     code = _text(data, "code", MAX_CODE, required=True)
     stdin = _text(data, "stdin", MAX_STDIN)
-    return jsonify(runner_client.execute(code, stdin))
+    # Supporting files only ever come from the lesson content.
+    files = {}
+    slug = _text(data, "slug", 100)
+    if slug:
+        lesson = _lesson_or_404(slug)
+        if data.get("part") == "exercise":
+            files = lesson["exercise"].get("files", {})
+        else:
+            files = lesson["example_files"]
+    return jsonify(runner_client.execute(code, stdin, files))
 
 
 @bp.post("/tutorials/<slug>/exercise/check")

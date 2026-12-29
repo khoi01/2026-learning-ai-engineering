@@ -223,7 +223,9 @@
     const run = () => withBusy(runButton, "Running…", async () => {
       if (kind === "exercise") resultBox.hidden = true;
       try {
-        const data = await api("POST", "/api/run", { code: editor.get(), stdin: stdin ? stdin.value : "" });
+        const data = await api("POST", "/api/run", {
+          code: editor.get(), stdin: stdin ? stdin.value : "", slug: state.slug, part: kind,
+        });
         showOutput(kind, { ...data, meta: `· ${data.status === "ok" ? "finished" : "stopped"} in ${data.duration_ms} ms` });
       } catch (err) {
         showOutput(kind, { stderr: err.message });

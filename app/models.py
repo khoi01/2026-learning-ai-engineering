@@ -36,6 +36,7 @@ CREATE TABLE IF NOT EXISTS tutorials (
     example_stdin TEXT NOT NULL DEFAULT '',
     expected_output TEXT NOT NULL,
     expected_pattern TEXT,
+    example_files TEXT NOT NULL DEFAULT '{}',
     exercise TEXT NOT NULL,
     active INTEGER NOT NULL DEFAULT 1
 );
@@ -82,6 +83,9 @@ def connect(path):
 def init_db(conn):
     conn.execute("PRAGMA journal_mode = WAL")
     conn.executescript(SCHEMA)
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(tutorials)")}
+    if "example_files" not in columns:
+        conn.execute("ALTER TABLE tutorials ADD COLUMN example_files TEXT NOT NULL DEFAULT '{}'")
     conn.commit()
 
 
@@ -129,6 +133,7 @@ def _lesson(row):
     lesson["exercise_passed"] = bool(lesson["exercise_passed"])
     if "exercise" in lesson:
         lesson["exercise"] = json.loads(lesson["exercise"])
+        lesson["example_files"] = json.loads(lesson["example_files"])
     return lesson
 
 

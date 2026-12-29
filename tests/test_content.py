@@ -3,7 +3,7 @@ import pytest
 from conftest import ROOT
 
 from app import create_app
-from app.checker import check_exercise, normalise, output_matches
+from app.checker import check_exercise, missing_construct, normalise, output_matches
 from app.seed import load_content
 
 LESSONS = [lesson for _, lessons in load_content(ROOT / "content") for lesson in lessons]
@@ -18,9 +18,25 @@ def ctx(tmp_path_factory):
         yield
 
 
+CHAIN = "if a:\n    pass\nelif b:\n    pass\nelse:\n    pass"
+NESTED = "if a:\n    pass\nelse:\n    if b:\n        pass"
+
+
+@pytest.mark.parametrize("code, name, ok", [
+    (CHAIN, "elif", True), (CHAIN, "nested_if", False),
+    (NESTED, "elif", False), (NESTED, "nested_if", True),
+    ("# for x in y\nprint('for')", "for", False),
+    ("for a in b:\n    for c in d: pass", "nested_loop", True),
+    ("for", "for", True),  # Syntax errors are left to the runner.
+])
+def test_construct_detection(code, name, ok):
+    assert (missing_construct(code, [name]) is None) == ok
+
+
 @by_slug
 def test_example_output(lesson):
-    result = executor.execute(lesson["example_code"], lesson.get("example_stdin", ""))
+    result = executor.execute(lesson["example_code"], lesson.get("example_stdin", ""),
+                              files=lesson.get("example_files"))
     assert result["status"] == "ok", result["stderr"]
     if lesson.get("expected_pattern"):
         test = {"pattern": lesson["expected_pattern"]}

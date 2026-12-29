@@ -1,0 +1,683 @@
+level:
+  number: 4
+  title: Functions and Modules
+  description: Package code into reusable functions, then organise those functions into modules and packages.
+
+tutorials:
+  # ------------------------------------------------------------------ 23
+  - slug: functions
+    number: 23
+    title: Functions
+    summary: def
+    minutes: 15
+    explanation: |
+      A function is a named block of code that does one job. You write it once and run it whenever you need it by calling its name. You have already used built-in functions such as `print()` and `len()`, and now you will make your own.
+    technical: |
+      ```python
+      def show_menu():
+          """Print the main menu."""
+          print("1. Start")
+          print("2. Quit")
+
+      show_menu()   # Call the function
+      show_menu()   # Call it again
+      ```
+
+      - A definition starts with `def`, followed by the name, brackets and a colon.
+      - The body is indented by 4 spaces.
+      - Defining a function does not run it. The body runs only when the function is called.
+      - Define a function before the line that calls it.
+
+      **Common mistakes:** writing `show_menu` without brackets, which refers to the function but does not run it, and calling a function above its definition, which raises a `NameError`.
+    real_world: |
+      Functions keep programs from repeating themselves. If the welcome message of an app lives in one function, a change to the wording happens in one place. Large programs are mostly many small functions calling each other.
+    example_code: |
+      def show_banner():
+          print("=====================")
+          print("  Library Manager")
+          print("=====================")
+
+
+      def show_menu():
+          print("1. Borrow a book")
+          print("2. Return a book")
+
+
+      show_banner()
+      show_menu()
+      print("Please choose an option.")
+    expected_output: |
+      =====================
+        Library Manager
+      =====================
+      1. Borrow a book
+      2. Return a book
+      Please choose an option.
+    exercise:
+      instructions: |
+        Define a function called `greet` that prints `Good morning, team!` and, on the next line, `Have a productive day.`. Call it **twice**.
+      requires: [def]
+      starter_code: |
+        # Define greet, then call it twice
+
+      solution: |
+        def greet():
+            print("Good morning, team!")
+            print("Have a productive day.")
+
+
+        greet()
+        greet()
+      check: |
+        import contextlib, io
+        buffer = io.StringIO()
+        with contextlib.redirect_stdout(buffer):
+            func("greet")()
+        assert buffer.getvalue().strip() == "Good morning, team!\nHave a productive day.", \
+            "Each call to greet() should print both lines."
+      feedback: "Call greet() exactly twice."
+      tests:
+        - expected_output: |
+            Good morning, team!
+            Have a productive day.
+            Good morning, team!
+            Have a productive day.
+
+  # ------------------------------------------------------------------ 24
+  - slug: parameters
+    number: 24
+    title: Parameters
+    summary: Passing arguments
+    minutes: 20
+    explanation: |
+      Parameters are inputs to a function. They let one function work with different data. The name in the definition is the **parameter**, and the actual value you pass in a call is the **argument**.
+    technical: |
+      ```python
+      def introduce(name, city):
+          print(f"{name} lives in {city}.")
+
+      introduce("Aina", "Ipoh")                # Positional arguments
+      introduce(city="Ipoh", name="Aina")      # Keyword arguments
+      introduce("Aina", city="Ipoh")           # Mixed
+      ```
+
+      - Positional arguments are matched by their order.
+      - Keyword arguments are matched by name and can come in any order.
+      - In a call, positional arguments must come before keyword arguments.
+
+      **Common mistakes:** passing too many or too few arguments, or naming a parameter that does not exist, raises a `TypeError`. Swapping two positional arguments runs without an error but gives the wrong result.
+    real_world: |
+      A function such as `send_email(to, subject)` serves every message an app sends. Keyword arguments make calls with many options readable, which is why you often see calls like `create_user(name="Ana", role="editor")`.
+    example_code: |
+      def book_ticket(passenger, destination, seats):
+          print(f"{passenger} booked {seats} seat(s) to {destination}")
+
+
+      book_ticket("Aina", "Melaka", 2)
+      book_ticket(seats=1, passenger="Ben", destination="Ipoh")
+      book_ticket("Mei", seats=3, destination="Johor Bahru")
+    expected_output: |
+      Aina booked 2 seat(s) to Melaka
+      Ben booked 1 seat(s) to Ipoh
+      Mei booked 3 seat(s) to Johor Bahru
+    exercise:
+      instructions: |
+        Define `show_area(room, width, length)`. It should print the area of the room. For example, `show_area("Kitchen", 3, 4)` prints:
+
+        ```text
+        Kitchen: 12 m2
+        ```
+
+        You do not need to call it yourself. The checker calls it with both positional and keyword arguments.
+      requires: [def]
+      starter_code: |
+        def show_area(room, width, length):
+            pass  # Replace this line
+
+      solution: |
+        def show_area(room, width, length):
+            print(f"{room}: {width * length} m2")
+      check: |
+        import contextlib, io
+
+        def output_of(*args, **kwargs):
+            buffer = io.StringIO()
+            with contextlib.redirect_stdout(buffer):
+                func("show_area")(*args, **kwargs)
+            return buffer.getvalue().strip()
+
+        for args, kwargs, label, expected in [
+            (("Kitchen", 3, 4), {}, '"Kitchen", 3, 4', "Kitchen: 12 m2"),
+            (("Hall", 10, 6), {}, '"Hall", 10, 6', "Hall: 60 m2"),
+            ((), {"length": 5, "room": "Study", "width": 2}, 'room="Study", width=2, length=5', "Study: 10 m2"),
+        ]:
+            try:
+                got = output_of(*args, **kwargs)
+            except TypeError as exc:
+                raise AssertionError(f"Use the parameters room, width and length. ({exc})")
+            assert got == expected, f"show_area({label}) printed '{got}', expected '{expected}'."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 25
+  - slug: return-values
+    number: 25
+    title: Return values
+    summary: return
+    minutes: 20
+    explanation: |
+      `print()` shows a value to the user. `return` hands a value back to the code that called the function, so that code can store it, combine it or pass it on. This is what makes a function reusable.
+    technical: |
+      ```python
+      def double(n):
+          return n * 2
+
+      result = double(4)          # result is 8
+      print(double(3) + double(5))
+      ```
+
+      - `return` ends the function immediately. Code after it in the same path never runs.
+      - A function without `return` gives back `None`.
+      - Early returns keep conditions flat.
+
+      ```python
+      def grade(score):
+          if score >= 50:
+              return "Pass"
+          return "Fail"
+
+      def min_max(values):
+          return min(values), max(values)   # Returns a tuple
+
+      low, high = min_max([4, 9, 1])
+      ```
+
+      **Common mistakes:** printing inside the function and then trying to use the result, which is `None`, and calling a function but ignoring what it returns.
+    real_world: |
+      A pricing function returns a total. The same result can then be shown on screen, saved to a database or emailed on an invoice. Functions that return values are also much easier to test than functions that print.
+    example_code: |
+      def line_total(price, quantity):
+          return price * quantity
+
+
+      def shipping(subtotal):
+          if subtotal >= 100:
+              return 0
+          return 8
+
+
+      subtotal = line_total(30, 2) + line_total(15, 1)
+      print("Subtotal:", subtotal)
+      print("To pay:", subtotal + shipping(subtotal))
+      print("Shipping on 120:", shipping(120))
+    expected_output: |
+      Subtotal: 75
+      To pay: 83
+      Shipping on 120: 0
+    exercise:
+      instructions: |
+        Write two functions that **return** their results:
+
+        - `order_total(price, quantity)` returns price times quantity.
+        - `with_service(amount)` returns the amount plus a service charge of 5.
+
+        Then print `order_total(20, 3)` passed into `with_service`, which gives `65`.
+      requires: [def]
+      starter_code: |
+        def order_total(price, quantity):
+            print(price * quantity)
+
+
+        # Add with_service, then print the combined result
+
+      solution: |
+        def order_total(price, quantity):
+            return price * quantity
+
+
+        def with_service(amount):
+            return amount + 5
+
+
+        print(with_service(order_total(20, 3)))
+      check: |
+        expect_call("order_total", (20, 3), 60)
+        expect_call("order_total", (7, 0), 0)
+        expect_call("order_total", (12, 5), 60)
+        expect_call("order_total", (9, 4), 36)
+        expect_call("with_service", (10,), 15)
+        expect_call("with_service", (0,), 5)
+      tests:
+        - expected_output: "65"
+
+  # ------------------------------------------------------------------ 26
+  - slug: default-arguments
+    number: 26
+    title: Default arguments
+    summary: Optional parameters
+    minutes: 15
+    explanation: |
+      A default argument gives a parameter a value to use when the caller leaves it out. Most calls stay short, and callers who need something different can still supply their own value.
+    technical: |
+      ```python
+      def make_coffee(size, sugar="normal"):
+          return f"{size} coffee, sugar: {sugar}"
+
+      make_coffee("large")                 # Uses the default
+      make_coffee("small", "less")
+      make_coffee("small", sugar="none")
+      ```
+
+      Parameters with defaults must come after those without them.
+
+      Avoid a list or dictionary as a default. Python creates the default once, and every call shares it. Use `None` instead:
+
+      ```python
+      def add_item(item, basket=None):
+          if basket is None:
+              basket = []
+          basket.append(item)
+          return basket
+      ```
+
+      **Common mistakes:** `def f(a=1, b):` is a `SyntaxError`, and `def f(items=[])` leaks items from one call into the next.
+    real_world: |
+      You have used defaults already: `print()` ends with a new line unless you pass `end`, and `sorted()` goes upwards unless you pass `reverse=True`. Libraries use defaults for timeouts, page sizes and currencies so that the common case needs one argument.
+    example_code: |
+      def format_price(amount, currency="RM", decimals=2):
+          return f"{currency} {amount:.{decimals}f}"
+
+
+      print(format_price(19.5))
+      print(format_price(19.5, "USD"))
+      print(format_price(1500, currency="JPY", decimals=0))
+
+
+      def add_tag(tag, tags=None):
+          if tags is None:
+              tags = []
+          tags.append(tag)
+          return tags
+
+
+      print(add_tag("new"))
+      print(add_tag("sale"))
+    expected_output: |
+      RM 19.50
+      USD 19.50
+      JPY 1500
+      ['new']
+      ['sale']
+    exercise:
+      instructions: |
+        Write `welcome(name, title="Guest")` so that it **returns** a greeting:
+
+        - `welcome("Aina")` returns `Welcome, Guest Aina`
+        - `welcome("Lee", "Dr")` returns `Welcome, Dr Lee`
+      requires: [def]
+      starter_code: |
+        def welcome(name):
+            return f"Welcome, {name}"
+
+      solution: |
+        def welcome(name, title="Guest"):
+            return f"Welcome, {title} {name}"
+      check: |
+        expect_call("welcome", ("Aina",), "Welcome, Guest Aina")
+        expect_call("welcome", ("Lee", "Dr"), "Welcome, Dr Lee")
+        expect_call("welcome", ("Tan",), "Welcome, Ms Tan", title="Ms")
+        expect_call("welcome", ("Raj",), "Welcome, Guest Raj")
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 27
+  - slug: variable-scope
+    number: 27
+    title: Variable scope
+    summary: Local and global variables
+    minutes: 20
+    explanation: |
+      Scope is the part of a program where a variable can be seen. A variable created inside a function is **local** and exists only while that function runs. A variable created outside all functions is **global**.
+    technical: |
+      ```python
+      rate = 0.06            # Global
+
+      def tax(amount):
+          result = amount * rate   # Local; reading a global is allowed
+          return result
+      ```
+
+      - A local variable is invisible outside its function.
+      - Assigning to a name anywhere inside a function makes that name local for the whole function.
+      - The `global` keyword lets a function reassign a global variable.
+
+      ```python
+      visits = 0
+
+      def record_visit():
+          global visits
+          visits += 1
+      ```
+
+      Changing globals from many places makes bugs hard to trace. The cleaner approach passes values in and returns the new value:
+
+      ```python
+      def next_count(count):
+          return count + 1
+
+      visits = next_count(visits)
+      ```
+
+      **Common mistakes:** `count += 1` inside a function without `global count` raises an `UnboundLocalError`. Using a local variable outside its function raises a `NameError`.
+    real_world: |
+      Settings such as a maximum retry count are often global constants that many functions read. Teams avoid changing global state inside functions, because two features that update the same variable can interfere with each other in surprising ways.
+    example_code: |
+      company = "Acme"
+      counter = 0
+
+
+      def describe():
+          message = f"Welcome to {company}"
+          return message
+
+
+      def bump():
+          counter = 100   # A separate local variable
+          return counter
+
+
+      def add_order(counter, orders):
+          return counter + orders
+
+
+      print(describe())
+      print(bump(), counter)
+      counter = add_order(counter, 3)
+      print(counter)
+    expected_output: |
+      Welcome to Acme
+      100 0
+      3
+    exercise:
+      instructions: |
+        The starter code fails with an `UnboundLocalError`. Fix it in the clean way:
+
+        Change `add_points` so it takes `points` and `earned` and **returns** the new total. Do not use the `global` keyword. Store each result back in `points` and print the final total, `35`.
+      requires: [def]
+      starter_code: |
+        points = 10
+
+
+        def add_points(earned):
+            points += earned
+
+
+        add_points(5)
+        add_points(20)
+        print(points)
+      solution: |
+        points = 10
+
+
+        def add_points(points, earned):
+            return points + earned
+
+
+        points = add_points(points, 5)
+        points = add_points(points, 20)
+        print(points)
+      check: |
+        expect_call("add_points", (10, 5), 15)
+        expect_call("add_points", (100, 1), 101)
+        expect_var("points", 35)
+      tests:
+        - expected_output: "35"
+
+  # ------------------------------------------------------------------ 28
+  - slug: lambda-functions
+    number: 28
+    title: Lambda functions
+    summary: Anonymous functions
+    minutes: 15
+    explanation: |
+      A lambda is a tiny function without a name, written in one line. Lambdas are mostly used as a quick instruction handed to another function, such as telling `sorted()` which part of each item to compare.
+    technical: |
+      The form is `lambda parameters: expression`. The result of the expression is returned automatically.
+
+      ```python
+      lambda x: x * 2          # Same idea as a two-line def
+
+      people = [("Ana", 31), ("Bo", 25)]
+      sorted(people, key=lambda person: person[1])
+      max(people, key=lambda person: person[1])
+      ```
+
+      For each person, `sorted()` calls the lambda and sorts by the age it returns. Use `reverse=True` for descending order.
+
+      - A lambda holds a single expression and cannot contain statements like `for` or `return`.
+      - If you want to give a function a name, write a normal `def`.
+
+      **Common mistakes:** writing `lambda x: return x`, and assigning lambdas to variables where a `def` would be clearer.
+    real_world: |
+      Sorting a list of records by one field is the everyday use of lambdas: products by price, logs by time, employees by salary. They also appear as short callbacks for buttons and as quick transformations in data scripts.
+    example_code: |
+      products = [("Monitor", 650), ("Mouse", 45), ("Keyboard", 120)]
+
+      print(sorted(products, key=lambda item: item[1]))
+      print(max(products, key=lambda item: item[1])[0])
+
+      words = ["banana", "Apple", "cherry"]
+      print(sorted(words, key=lambda word: word[-1]))
+    expected_output: |
+      [('Mouse', 45), ('Keyboard', 120), ('Monitor', 650)]
+      Monitor
+      ['banana', 'Apple', 'cherry']
+    exercise:
+      instructions: |
+        Each employee is a `(name, salary)` tuple. Use `sorted()` with a `lambda` to create `ranked`, ordered from the **highest** salary to the lowest. Print only the names, one per line.
+      requires: [lambda, sort]
+      starter_code: |
+        employees = [("Aina", 4200), ("Ben", 5100), ("Chen", 3800), ("Dev", 6000)]
+        # Create ranked and print the names
+
+      solution: |
+        employees = [("Aina", 4200), ("Ben", 5100), ("Chen", 3800), ("Dev", 6000)]
+        ranked = sorted(employees, key=lambda emp: emp[1], reverse=True)
+        for name, salary in ranked:
+            print(name)
+      check: |
+        expect_var("ranked", [("Dev", 6000), ("Ben", 5100), ("Aina", 4200), ("Chen", 3800)])
+      tests:
+        - expected_output: "Dev\nBen\nAina\nChen"
+
+  # ------------------------------------------------------------------ 29
+  - slug: modules
+    number: 29
+    title: Modules
+    summary: import
+    minutes: 20
+    explanation: |
+      A module is a Python file that holds reusable code. Another file can `import` it and use its functions. Python comes with a large **standard library** of modules for maths, dates, random numbers and much more, and any `.py` file you write can be a module too.
+    technical: |
+      ```python
+      import math                 # Use math.sqrt(16)
+      from math import ceil       # Use ceil(2.1)
+      import statistics as stats  # Give a module a shorter name
+      ```
+
+      Your own modules work the same way. If `helpers.py` sits beside `main.py` and defines `shout`, then `main.py` can write `from helpers import shout`.
+
+      Importing a module runs its top-level code. To keep demo code from running on import, guard it:
+
+      ```python
+      if __name__ == "__main__":
+          print("Only runs when this file is started directly")
+      ```
+
+      Useful functions: `math.sqrt()`, `math.ceil()`, `math.floor()`, `math.pi`, `random.randint(1, 6)`, `random.choice(items)`. Both ends of `randint` are included.
+
+      **Common mistakes:** naming your own file `random.py` or `math.py`, which hides the real module, and writing `from module import *`, which makes it unclear where names come from.
+    real_world: |
+      Developers reach for the standard library constantly: `math.ceil` to count how many pages a list of results needs, `random` for simulations and sampling, `statistics` for averages. Splitting a project into `billing.py`, `users.py` and `main.py` lets teammates work on separate files.
+    example_files:
+      units.py: |
+        def km_to_miles(km):
+            return round(km * 0.621, 1)
+
+
+        if __name__ == "__main__":
+            print("Testing units.py")
+    example_code: |
+      import math
+      import random
+      import statistics as stats
+      from units import km_to_miles
+
+      print(math.sqrt(144))
+      print(math.ceil(7 / 2))
+      print(stats.mean([4, 8, 9]))
+      print(km_to_miles(10))
+
+      roll = random.randint(1, 6)
+      print("Valid roll:", 1 <= roll <= 6)
+    expected_output: |
+      12.0
+      4
+      7
+      6.2
+      Valid roll: True
+    exercise:
+      instructions: |
+        Import `math` and `random` at the top of the file, then:
+
+        1. Write `boxes_needed(items, per_box)`. It returns how many boxes are needed, rounding up with `math.ceil`. For example, 25 items at 10 per box need 3.
+        2. Write `roll_dice()`. It returns a whole number from 1 to 6 using the `random` module.
+      requires: [def, import]
+      starter_code: |
+        # Import math and random
+
+        def boxes_needed(items, per_box):
+            pass
+
+
+        def roll_dice():
+            pass
+      solution: |
+        import math
+        import random
+
+
+        def boxes_needed(items, per_box):
+            return math.ceil(items / per_box)
+
+
+        def roll_dice():
+            return random.randint(1, 6)
+      check: |
+        expect_import("math")
+        expect_import("random")
+        expect_call("boxes_needed", (25, 10), 3)
+        expect_call("boxes_needed", (20, 10), 2)
+        expect_call("boxes_needed", (1, 8), 1)
+        rolls = [func("roll_dice")() for _ in range(300)]
+        assert all(isinstance(r, (int, float)) and r == int(r) and 1 <= r <= 6 for r in rolls), \
+            "roll_dice() should return a whole number from 1 to 6."
+        assert {int(r) for r in rolls} == {1, 2, 3, 4, 5, 6}, \
+            "roll_dice() should be able to return every number from 1 to 6."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 30
+  - slug: packages
+    number: 30
+    title: Packages
+    summary: Organising Python code
+    minutes: 25
+    explanation: |
+      When a project grows, related modules go into a folder called a **package**. Modules are like files, and packages are the folders that group them. A dotted path such as `shop.billing` leads to the code you need.
+    technical: |
+      ```text
+      project/
+          main.py
+          shop/
+              __init__.py
+              billing.py
+              text.py
+      ```
+
+      `__init__.py` marks the folder as a regular package and runs the first time the package is imported. It is often empty, or it exposes the most useful names.
+
+      ```python
+      from shop.billing import add_fee      # Import one function
+      from shop import billing              # Use billing.add_fee()
+      import shop.text                      # Use shop.text.clean()
+      ```
+
+      Inside the package, modules can import each other with a relative path: `from .billing import add_fee`.
+
+      Group code by what it does, keep `main.py` short, and avoid two modules importing each other.
+
+      **Common mistakes:** writing the path with slashes or adding `.py` in the import, and running a module that uses relative imports directly as a script. Use `python -m shop.billing` for that.
+
+      In this editor the package files are shown above `main.py` and are read-only.
+    real_world: |
+      A web project typically has packages such as `accounts`, `orders` and `payments`, each with its own modules. The `app` folder of this tutorial site is a package. Third-party libraries you install later, like `requests` and `flask`, are packages too.
+    example_files: &shop_files
+      shop/__init__.py: |
+        """Small helpers for an online shop."""
+      shop/billing.py: |
+        def subtotal(prices):
+            return sum(prices)
+
+
+        def with_delivery(amount, fee=6):
+            return amount if amount >= 100 else amount + fee
+      shop/labels.py: |
+        def product_label(name):
+            return name.strip().title()
+
+
+        def money(amount):
+            return f"RM {amount:.2f}"
+    example_code: |
+      from shop.billing import subtotal, with_delivery
+      from shop import labels
+
+      print(labels.product_label("  wireless mouse "))
+      total = subtotal([30, 25])
+      print(labels.money(total))
+      print(labels.money(with_delivery(total)))
+    expected_output: |
+      Wireless Mouse
+      RM 55.00
+      RM 61.00
+    exercise:
+      instructions: |
+        The same `shop` package is available here. Import helpers from `shop.billing` and `shop.labels` at the top of the file and write `checkout(name, prices)`, which **returns** a string with the formatted product name and the total **including delivery**:
+
+        ```python
+        checkout("desk lamp ", [40, 20])   # "Desk Lamp - RM 66.00"
+        ```
+      requires: [def, import]
+      files: *shop_files
+      starter_code: |
+        # Import the helpers from the shop package
+
+        def checkout(name, prices):
+            pass
+      solution: |
+        from shop.billing import subtotal, with_delivery
+        from shop.labels import product_label, money
+
+
+        def checkout(name, prices):
+            total = with_delivery(subtotal(prices))
+            return f"{product_label(name)} - {money(total)}"
+      check: |
+        expect_import("shop.billing")
+        expect_import("shop.labels")
+        expect_call("checkout", ("desk lamp ", [40, 20]), "Desk Lamp - RM 66.00")
+        expect_call("checkout", (" OFFICE chair", [150]), "Office Chair - RM 150.00")
+        expect_call("checkout", ("phone cable", [12.5, 7.5]), "Phone Cable - RM 26.00")
+      tests:
+        - {}

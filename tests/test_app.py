@@ -1,6 +1,9 @@
+import sqlite3
+
 from conftest import Client
 
 from app import create_app
+from app.models import SCHEMA
 
 LESSON = "/api/tutorials/hello-world"
 
@@ -35,7 +38,7 @@ def test_login_logout_and_validation(client, app):
 
 def test_lessons_render_and_hide_solutions(client):
     lessons = client.get("/api/tutorials").get_json()["tutorials"]
-    assert [item["number"] for item in lessons] == list(range(1, 10))
+    assert [item["number"] for item in lessons] == list(range(1, 31))
     for item in lessons:
         assert client.get(f"/learn/{item['slug']}").status_code == 200
     detail = client.get(LESSON).get_json()
@@ -89,6 +92,35 @@ def test_run_and_check(client):
     assert right["passed"]
     detail = client.get(LESSON).get_json()
     assert detail["exercise_passed"] and not detail["is_completed"]
+
+
+def test_supporting_files(client):
+    code = "from shop.billing import subtotal\nprint(subtotal([1, 2]))"
+    for part in ("example", "exercise"):
+        run = client.send("POST", "/api/run", {"code": code, "slug": "packages", "part": part}).get_json()
+        assert run["stdout"] == "3\n"
+    plain = client.send("POST", "/api/run", {"code": code, "files": {"shop.py": ""}}).get_json()
+    assert "ModuleNotFoundError" in plain["stderr"]
+    assert "shop/billing.py" in client.get("/learn/packages").get_data(as_text=True)
+
+
+def test_structure_and_function_checks(client):
+    url = "/api/tutorials/while-loops/exercise/check"
+    resp = client.send("POST", url, {"code": "print('Months needed: 4')"}).get_json()
+    assert "while loop" in resp["message"]
+
+    url = "/api/tutorials/default-arguments/exercise/check"
+    code = "def welcome(name, title='Guest'):\n    return 'Welcome, Guest ' + name"
+    resp = client.send("POST", url, {"code": code}).get_json()
+    assert not resp["passed"] and "Dr Lee" in resp["message"]
+
+
+def test_old_database_is_migrated(tmp_path):
+    path = tmp_path / "old.db"
+    conn = sqlite3.connect(path)
+    conn.executescript(SCHEMA.replace("example_files TEXT NOT NULL DEFAULT '{}',", ""))
+    conn.close()
+    create_app({"DATA_DIR": str(tmp_path), "DATABASE": str(path), "SECRET_KEY": "t"})
 
 
 def test_runner_unavailable(client, app):

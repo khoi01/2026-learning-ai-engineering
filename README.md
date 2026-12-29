@@ -1,6 +1,6 @@
 # Python Roadmap
 
-A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. The nine Level 1 lessons are included.
+A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. The 30 lessons of Levels 1–4 are included.
 
 ## Run with Docker
 
@@ -37,18 +37,18 @@ This setup is meant for local use. The app is bound to `127.0.0.1` on purpose. R
 
 ## Adding lessons
 
-Lessons live in `content/level_1.yaml`. Add a file such as `content/level_2.yaml` with the same structure, then rebuild with `docker compose up --build -d`. Lessons are matched by `slug` on startup, so edits keep existing progress.
+Lessons live in `content/level_*.yaml`. Add a file such as `content/level_5.yaml` with the same structure, then rebuild with `docker compose up --build -d`. Lessons are matched by `slug` on startup, so edits keep existing progress.
 
 ```yaml
 level:
-  number: 2
-  title: Control Flow
-  description: Make decisions and repeat work.
+  number: 5
+  title: File Handling and Error Handling
+  description: Work with files and handle errors.
 tutorials:
-  - slug: conditional-statements
-    number: 10
-    title: Conditional statements
-    summary: if, elif, else
+  - slug: read-text-files
+    number: 31
+    title: Read text files
+    summary: open(), read()
     minutes: 20
     explanation: ...   # Markdown
     technical: ...
@@ -69,7 +69,13 @@ tutorials:
           expected_output: ...
 ```
 
-Test cases accept `expected_output`, `pattern` (a regex for the whole output), `contains` and `feedback`. An exercise can hold up to six. Inside `check`, use `user` (the learner's variables), `var(name)` and `expect_var(name, value)`. `min_comments` requires a number of `#` comments.
+Test cases accept `expected_output`, `pattern` (a regex for the whole output), `contains` and `feedback`. An exercise can hold up to six. Inside `check`, use `user` (the learner's variables), `var(name)` and `expect_var(name, value)`. Use `{}` for a test case that only runs `check`. `min_comments` requires a number of `#` comments.
+
+Further options:
+
+- `expect_call(name, args, expected)` calls a learner's function, and `expect_import("math")` confirms a module was imported.
+- `requires` in an exercise lists constructs the code must use, such as `[for]` or `[nested_if]`. The full list is `CONSTRUCTS` in `app/checker.py`.
+- `example_files` on a lesson and `files` in an exercise map paths like `shop/billing.py` to source code. These read-only modules are copied next to `main.py` for each run.
 
 ## API
 
@@ -81,7 +87,7 @@ All endpoints need a logged-in session. Writes need the `X-CSRF-Token` header, w
 | GET | `/api/tutorials/<slug>` | |
 | PUT | `/api/tutorials/<slug>/completion` | `{"is_completed": true}` |
 | PUT | `/api/tutorials/<slug>/draft` | `saved_code`, `saved_exercise_code` or `notes` |
-| POST | `/api/run` | `{"code": "...", "stdin": "..."}` |
+| POST | `/api/run` | `{"code": "...", "stdin": "..."}`, optionally with `slug` and `part` (`example` or `exercise`) to load supporting files |
 | POST | `/api/tutorials/<slug>/exercise/check` | `{"code": "..."}` |
 | GET | `/api/progress` | |
 

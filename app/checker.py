@@ -1,5 +1,6 @@
 """Grade exercise submissions against a lesson's test cases."""
 
+import ast
 import io
 import re
 import tokenize
@@ -11,13 +12,99 @@ def var(name):
     assert name in user, f"Create a variable called '{name}'."
     return user[name]
 
+def _same(actual, expected):
+    if isinstance(expected, float) and isinstance(actual, (int, float)) and not isinstance(actual, bool):
+        return abs(actual - expected) < 1e-6
+    return actual == expected
+
 def expect_var(name, value, kind=None):
     actual = var(name)
     kind = kind or type(value)
     assert type(actual) is kind, f"'{name}' should be of type {kind.__name__}, but it is {type(actual).__name__}."
-    same = abs(actual - value) < 1e-6 if kind is float else actual == value
-    assert same, f"'{name}' has the value {actual!r}, which is not what was expected."
+    assert _same(actual, value), f"'{name}' has the value {actual!r}, which is not what was expected."
+
+def func(name):
+    f = user.get(name)
+    assert callable(f), f"Define a function called '{name}'."
+    return f
+
+def expect_call(name, args, expected, **kwargs):
+    f = func(name)
+    args = tuple(args)
+    shown = ", ".join([repr(a) for a in args] + [f"{k}={v!r}" for k, v in kwargs.items()])
+    try:
+        actual = f(*args, **kwargs)
+    except Exception as exc:
+        raise AssertionError(f"{name}({shown}) failed with {type(exc).__name__}: {exc}")
+    assert actual is not None or expected is None, f"{name}() should return a value with 'return'."
+    assert _same(actual, expected), f"{name}({shown}) returned {actual!r}, expected {expected!r}."
+    return actual
+
+def expect_import(module_name):
+    import sys, types
+    module = sys.modules.get(module_name)
+    ok = False
+    if module is not None:
+        for value in list(user.values()):
+            if value is module or getattr(value, "__module__", None) == module_name:
+                ok = True
+            elif isinstance(value, types.ModuleType) and value.__name__.startswith(module_name + "."):
+                ok = True
+            elif any(value is v for k, v in vars(module).items() if not k.startswith("__")):
+                ok = True
+    assert ok, f"Import '{module_name}' in main.py."
 """
+
+LOOPS = (ast.For, ast.While)
+
+
+def _has(*node_types):
+    return lambda tree: any(isinstance(n, node_types) for n in ast.walk(tree))
+
+
+def _nested(outer_types, inner_types):
+    def check(tree):
+        for outer in ast.walk(tree):
+            if isinstance(outer, outer_types):
+                # Comparing indentation keeps an elif chain from counting as nesting.
+                if any(isinstance(n, inner_types) and n.lineno > outer.lineno
+                       and n.col_offset > outer.col_offset for n in ast.walk(outer)):
+                    return True
+        return False
+    return check
+
+
+def _elif(tree):
+    return any(isinstance(n, ast.If) and len(n.orelse) == 1 and isinstance(n.orelse[0], ast.If)
+               and n.orelse[0].col_offset == n.col_offset for n in ast.walk(tree))
+
+
+def _calls(*names):
+    def check(tree):
+        for n in ast.walk(tree):
+            if isinstance(n, ast.Call):
+                called = n.func.id if isinstance(n.func, ast.Name) else getattr(n.func, "attr", None)
+                if called in names:
+                    return True
+        return False
+    return check
+
+
+CONSTRUCTS = {
+    "if": (_has(ast.If, ast.IfExp), "Use an if statement in your answer."),
+    "elif": (_elif, "Use at least one elif branch."),
+    "nested_if": (_nested(ast.If, ast.If), "Put one if statement inside another if or else block."),
+    "for": (_has(ast.For), "Use a for loop in your answer."),
+    "while": (_has(ast.While), "Use a while loop in your answer."),
+    "break": (_has(ast.Break), "Use break to leave the loop."),
+    "continue": (_has(ast.Continue), "Use continue to skip a round of the loop."),
+    "nested_loop": (_nested(LOOPS, LOOPS), "Put one loop inside another loop."),
+    "comprehension": (_has(ast.ListComp), "Use a list comprehension in your answer."),
+    "sort": (_calls("sort", "sorted"), "Use sort() or sorted()."),
+    "def": (_has(ast.FunctionDef), "Define a function with def."),
+    "lambda": (_has(ast.Lambda), "Use a lambda in your answer."),
+    "import": (_has(ast.Import, ast.ImportFrom), "Use an import statement."),
+}
 
 
 def normalise(text):
@@ -41,6 +128,20 @@ def count_comments(code):
         return None  # Let the runner report the syntax error.
 
 
+def missing_construct(code, requires):
+    if not requires:
+        return None
+    try:
+        tree = ast.parse(code)
+        for name in requires:
+            present, message = CONSTRUCTS[name]
+            if not present(tree):
+                return message
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        return None  # Let the runner report the problem.
+    return None
+
+
 def _failure(message, **details):
     return {"passed": False, "message": message, "details": details}
 
@@ -55,11 +156,16 @@ def check_exercise(exercise, code):
         if found is not None and found < min_comments:
             return _failure(f"Add at least {min_comments} comments starting with #. Found {found}.")
 
+    missing = missing_construct(code, exercise.get("requires", []))
+    if missing:
+        return _failure(missing)
+
     tests = exercise["tests"]
     check = exercise.get("check", "")
+    files = exercise.get("files", {})
     jobs = [
-        {"code": code, "stdin": test.get("stdin", ""), "mode": "check",
-         "check": CHECK_HELPERS + check if check else ""}
+        {"code": code, "stdin": str(test.get("stdin", "")), "mode": "check",
+         "check": CHECK_HELPERS + check if check else "", "files": files}
         for test in tests
     ]
     results = runner_client.execute_batch(jobs)
@@ -67,7 +173,7 @@ def check_exercise(exercise, code):
     for number, (test, result) in enumerate(zip(tests, results), start=1):
         context = {"test": number, "total": len(tests)}
         if test.get("stdin"):
-            context["stdin"] = test["stdin"]
+            context["stdin"] = str(test["stdin"])
         if result["status"] != "ok":
             return _failure("Your code stopped with an error.", output=result["stdout"],
                             error=result["stderr"], **context)
