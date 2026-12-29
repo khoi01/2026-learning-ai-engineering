@@ -30,7 +30,7 @@
   </section>
 
   {% for level in progress.levels %}
-  <section class="card level">
+  <section class="card level" data-level="{{ level.number }}">
     <div class="level-head">
       <div>
         <p class="eyebrow">Level {{ level.number }}</p>
@@ -44,8 +44,14 @@
           <span style="width: {{ level.percent }}%"></span>
         </div>
       </div>
+      <button type="button" class="level-toggle" data-level-toggle aria-expanded="true"
+              aria-controls="level-{{ level.number }}-lessons"
+              aria-label="Lessons in Level {{ level.number }}: {{ level.title }}" title="Hide lessons">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+             stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
     </div>
-    <ol class="lesson-list">
+    <ol class="lesson-list" id="level-{{ level.number }}-lessons">
       {% for item in level.lessons %}
       <li>
         <a href="{{ url_for('views.lesson', slug=item.slug) }}" class="{{ 'done' if item.is_completed }}">
@@ -70,4 +76,8 @@
   {% endfor %}
   <p class="muted footnote">Aim for 60–90 minutes a day and spend most of it writing code yourself.</p>
 </main>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='dashboard.js') }}"></script>
 {% endblock %}

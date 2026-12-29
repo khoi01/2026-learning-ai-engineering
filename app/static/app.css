@@ -116,7 +116,17 @@ input, textarea:where(:not(.CodeMirror textarea)) {
 .level + .level { margin-top: 1.5rem; }
 .level-head { display: flex; justify-content: space-between; gap: 1.5rem; align-items: flex-end; margin-bottom: 1.25rem; }
 .level-head h2, .level-head p.muted { margin-bottom: .3rem; }
+.level-head { cursor: pointer; }
+.level-head > div:first-child { flex: 1; min-width: 0; }
+.level.is-collapsed .level-head { margin-bottom: 0; }
 .level-progress { flex: 0 0 200px; font-size: .9rem; font-weight: 600; display: grid; gap: .4rem; }
+.level-toggle {
+  flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0;
+  border: 1px solid #c9d1df; border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer;
+}
+.level-head:hover .level-toggle { background: #eef2f8; border-color: var(--blue); color: var(--blue); }
+.level-toggle svg { transform: rotate(180deg); }
+.level-toggle[aria-expanded="false"] svg { transform: rotate(0deg); }
 .lesson-list, .side-list { list-style: none; margin: 0; padding: 0; }
 .lesson-list li + li { border-top: 1px solid var(--line); }
 .lesson-list a {
@@ -263,7 +273,9 @@ input, textarea:where(:not(.CodeMirror textarea)) {
   .account-name { display: none; }
   .page { padding: 1rem 1rem 2rem; }
   .card, .hero { padding: 1.1rem; }
-  .level-head { flex-direction: column; align-items: stretch; gap: .75rem; }
+  .level-head { position: relative; flex-direction: column; align-items: stretch; gap: .75rem; }
+  .level-head > div:first-child { padding-right: 3rem; }
+  .level-toggle { position: absolute; top: 0; right: 0; }
   .level-progress { flex-basis: auto; }
   .lesson-list a { grid-template-columns: auto 1fr; gap: .5rem .75rem; padding: .8rem 0; }
   .lesson-meta { grid-column: 2; justify-content: flex-start; }
