@@ -1,13 +1,18 @@
-"""Route learner chat requests to a local model, or to a practice model.
+"""Route learner Ollama calls to the relay, or to a practice model.
 
-Learner code talks to http://127.0.0.1:11434, the usual Ollama address.
-Calls go through the relay when it is reachable. Otherwise a small practice
-model answers, so the lessons still run without downloading a real model.
+Learner code uses http://127.0.0.1:11434. When the relay is unreachable, a
+practice model answers so the lessons still run. import ollama provides a
+small stand-in for the Python SDK.
 """
 
 import json
 import os
+import shlex
+import sys
+import types
 from datetime import timedelta
+from io import BytesIO
+from pathlib import Path
 from urllib.parse import urlsplit
 
 import requests
@@ -16,11 +21,19 @@ from requests.adapters import HTTPAdapter
 HOSTS = {"127.0.0.1", "localhost", "0.0.0.0", "ollama", "host.docker.internal"}
 PORT = 11434
 MODEL = "qwen2.5:0.5b"
+ALLOWED = {
+    ("GET", "/api/tags"),
+    ("GET", "/api/version"),
+    ("POST", "/api/chat"),
+    ("POST", "/api/generate"),
+    ("POST", "/api/show"),
+}
 
-calls = []  # Every intercepted call, inspected by the exercise checker.
+calls = []
 _relay = os.environ.pop("OLLAMA_RELAY_URL", "")
 _original_send = HTTPAdapter.send
 _chat_count = 0
+_pulled = {MODEL}
 
 
 def _decode(raw):
@@ -35,13 +48,20 @@ def _decode(raw):
     return value if isinstance(value, dict) else {}
 
 
-def _response(prepared, status, payload):
+def _response(prepared, status, payload, content_type="application/json"):
     response = requests.Response()
     response.status_code = status
     response.reason = "OK" if status == 200 else "Error"
-    response._content = json.dumps(payload).encode()
+    if isinstance(payload, bytes):
+        raw = payload
+    elif isinstance(payload, str):
+        raw = payload.encode()
+    else:
+        raw = json.dumps(payload).encode()
+    response._content = raw
+    response.raw = BytesIO(raw)
     response.encoding = "utf-8"
-    response.headers["Content-Type"] = "application/json"
+    response.headers["Content-Type"] = content_type
     response.elapsed = timedelta(0)
     response.url = prepared.url
     response.request = prepared
@@ -57,21 +77,30 @@ def practice_reply(body):
     global _chat_count
     _chat_count += 1
     messages = body.get("messages") if isinstance(body.get("messages"), list) else []
+    if not messages and isinstance(body.get("prompt"), str):
+        messages = [{"role": "user", "content": body["prompt"]}]
+        if isinstance(body.get("system"), str):
+            messages.insert(0, {"role": "system", "content": body["system"]})
     options = body.get("options") if isinstance(body.get("options"), dict) else {}
     system = " ".join(_text_of(messages, "system"))
     users = _text_of(messages, "user")
     assistants = _text_of(messages, "assistant")
+    tools_used = _text_of(messages, "tool")
     last = users[-1] if users else ""
     low = last.lower()
     sys_low = system.lower()
 
-    if body.get("format"):
-        if "city" in low or "place" in low or "town" in low:
+    if tools_used:
+        text = f"The lookup says {tools_used[-1]}."
+    elif body.get("tools") and messages and messages[-1].get("role") == "user":
+        return None  # Signal a tool call instead of a text reply.
+    elif body.get("format"):
+        if "city" in low or "place" in low or "town" in low or "cafe" in low:
             text = '{"city": "Ipoh", "country": "Malaysia"}'
         else:
             text = '{"topic": "tokens", "summary": "Models read text as tokens."}'
     elif "only the notes" in sys_low or "only use the notes" in sys_low:
-        if "atlantis" in low or "atlantis" in sys_low and "capital" in low:
+        if "atlantis" in low:
             text = "I don't know from the notes."
         elif "george town" in sys_low and ("capital" in low or "penang" in low):
             text = "George Town"
@@ -79,13 +108,17 @@ def practice_reply(body):
             text = "The shop opens at 9."
         else:
             text = "I don't know from the notes."
+    elif assistants and ("and on sunday" in low or "what about sunday" in low):
+        text = "On Sunday we open at 10."
+    elif "cafe assistant" in sys_low or "concise" in sys_low:
+        text = "We open at 9."
     elif assistants:
         shown = " ".join(assistants).lower()
         if "positive" in shown or "negative" in shown:
             good = any(word in low for word in ("great", "love", "good", "excellent", "wonderful"))
             text = "positive" if good else "negative"
         else:
-            text = "positive" if "great" in low or "good" in low else "negative"
+            text = "I remember the earlier turn."
     elif "sentiment" in low or "review" in low:
         text = "positive" if any(word in low for word in ("great", "love", "good", "excellent")) else "negative"
     elif "one word" in sys_low or "one word" in low:
@@ -96,14 +129,14 @@ def practice_reply(body):
         text = "- Read the question\n- Answer briefly\n- Stop"
     elif "large language model" in low or "what is an llm" in low:
         text = "A large language model predicts the next token in a sequence of text."
-    elif "generative" in low:
-        text = "Generative AI creates new text instead of only labelling existing text."
     elif "capital of france" in low:
         text = "Paris"
     elif "2 + 2" in low or "2+2" in low:
         text = "4"
     elif "hello" in low or "say hi" in low:
         text = "Hello! How can I help you today?"
+    elif "order" in low and "a17" in low:
+        text = "Order A17 is ready."
     elif system:
         text = "Here is a short answer based on your instructions."
     else:
@@ -119,21 +152,96 @@ def practice_reply(body):
     return text
 
 
+def _tool_call():
+    return [{
+        "function": {
+            "name": "lookup_price",
+            "arguments": {"item": "tea"},
+        }
+    }]
+
+
+def _chat_payload(body):
+    text = practice_reply(body)
+    message = {"role": "assistant", "content": text or ""}
+    if text is None:
+        message = {"role": "assistant", "content": "", "tool_calls": _tool_call()}
+        text = ""
+    payload = {
+        "model": MODEL,
+        "message": message,
+        "done": True,
+        "done_reason": "stop",
+        "prompt_eval_count": 8,
+        "eval_count": max(1, len(text.split())),
+        "eval_duration": 500_000_000,
+        "total_duration": 600_000_000,
+    }
+    return payload, text
+
+
+def _ndjson_chat(payload, text):
+    if payload["message"].get("tool_calls"):
+        lines = [payload]
+    else:
+        words = text.split() or [text]
+        lines = []
+        for index, word in enumerate(words, start=1):
+            piece = word if index == len(words) else word + " "
+            lines.append({
+                "model": MODEL,
+                "message": {"role": "assistant", "content": piece},
+                "done": False,
+            })
+        lines.append({**payload, "message": {"role": "assistant", "content": ""}})
+    return "".join(json.dumps(line) + "\n" for line in lines)
+
+
+def _ndjson_generate(text, payload):
+    words = text.split() or [text]
+    lines = []
+    for index, word in enumerate(words, start=1):
+        piece = word if index == len(words) else word + " "
+        lines.append({"model": MODEL, "response": piece, "done": False})
+    lines.append({**payload, "response": ""})
+    return "".join(json.dumps(line) + "\n" for line in lines)
+
+
 def _practice(prepared, url):
-    if prepared.method == "GET" and url.path.rstrip("/") == "/api/tags":
-        return _response(prepared, 200, {"models": [{"name": MODEL, "model": MODEL}]})
-    if prepared.method == "POST" and url.path.rstrip("/") == "/api/chat":
-        body = _decode(prepared.body)
-        content = practice_reply(body)
+    path = url.path.rstrip("/")
+    if prepared.method == "GET" and path == "/api/tags":
+        models = [{"name": name, "model": name} for name in sorted(_pulled)]
+        return _response(prepared, 200, {"models": models})
+    if prepared.method == "GET" and path == "/api/version":
+        return _response(prepared, 200, {"version": "practice"})
+    if prepared.method == "POST" and path == "/api/show":
         return _response(prepared, 200, {
+            "modelfile": f"FROM {MODEL}\n",
+            "details": {"family": "qwen2", "parameter_size": "0.5B", "quantization_level": "Q4_K_M"},
+        })
+    if prepared.method == "POST" and path == "/api/chat":
+        body = _decode(prepared.body)
+        payload, text = _chat_payload(body)
+        if body.get("stream"):
+            return _response(prepared, 200, _ndjson_chat(payload, text), "application/x-ndjson")
+        return _response(prepared, 200, payload)
+    if prepared.method == "POST" and path == "/api/generate":
+        body = _decode(prepared.body)
+        text = practice_reply(body) or ""
+        payload = {
             "model": MODEL,
-            "message": {"role": "assistant", "content": content},
+            "response": text,
             "done": True,
             "done_reason": "stop",
             "prompt_eval_count": 8,
-            "eval_count": max(1, len(content.split())),
-        })
-    return _response(prepared, 404, {"error": "This practice server supports GET /api/tags and POST /api/chat."})
+            "eval_count": max(1, len(text.split())),
+            "eval_duration": 500_000_000,
+            "total_duration": 600_000_000,
+        }
+        if body.get("stream"):
+            return _response(prepared, 200, _ndjson_generate(text, payload), "application/x-ndjson")
+        return _response(prepared, 200, payload)
+    return _response(prepared, 404, {"error": "This practice server does not support that Ollama endpoint."})
 
 
 def _live(adapter, prepared, url, kwargs):
@@ -145,12 +253,14 @@ def _live(adapter, prepared, url, kwargs):
     timeout = kwargs.get("timeout") or 90
     try:
         response = _original_send(adapter, forwarded, timeout=timeout)
-        response.content
+        body = response.content
     except requests.ConnectTimeout:
         raise
     except requests.ConnectionError:
         _relay = ""
         return None
+    # Keep the body readable for callers that use stream=True and iter_lines().
+    response.raw = BytesIO(body)
     return response
 
 
@@ -158,15 +268,20 @@ def _send(self, prepared, **kwargs):
     url = urlsplit(prepared.url)
     if url.hostname not in HOSTS or url.port != PORT:
         return _original_send(self, prepared, **kwargs)
-    response = _live(self, prepared, url, kwargs)
-    practice = response is None
-    if practice:
-        response = _practice(prepared, url)
+    path = url.path.rstrip("/")
+    if (prepared.method, path) not in ALLOWED:
+        response = _response(prepared, 404, {"error": "This practice server does not support that Ollama endpoint."})
+        practice = True
+    else:
+        response = _live(self, prepared, url, kwargs)
+        practice = response is None
+        if practice:
+            response = _practice(prepared, url)
     response.url = prepared.url
     response.request = prepared
     calls.append({
         "method": prepared.method,
-        "path": url.path.rstrip("/"),
+        "path": path,
         "body": _decode(prepared.body),
         "timeout": kwargs.get("timeout"),
         "status": response.status_code,
@@ -176,3 +291,149 @@ def _send(self, prepared, **kwargs):
 
 
 HTTPAdapter.send = _send
+
+
+class _Box(dict):
+    def __getattr__(self, name):
+        try:
+            value = self[name]
+        except KeyError as exc:
+            raise AttributeError(name) from exc
+        return _Box(value) if isinstance(value, dict) else value
+
+
+def _post(path, payload, stream):
+    response = requests.post(f"http://127.0.0.1:{PORT}{path}", json=payload, timeout=60, stream=stream)
+    response.raise_for_status()
+    if not stream:
+        return _Box(response.json())
+
+    def lines():
+        for line in response.iter_lines():
+            if line:
+                yield _Box(json.loads(line))
+    return lines()
+
+
+def _sdk_chat(model=MODEL, messages=None, stream=False, options=None, format=None, tools=None):
+    payload = {"model": model, "messages": messages or [], "stream": stream}
+    if options:
+        payload["options"] = options
+    if format:
+        payload["format"] = format
+    if tools:
+        payload["tools"] = tools
+    return _post("/api/chat", payload, stream)
+
+
+def _sdk_generate(model=MODEL, prompt="", stream=False, options=None, system=None, format=None):
+    payload = {"model": model, "prompt": prompt, "stream": stream}
+    if options:
+        payload["options"] = options
+    if system:
+        payload["system"] = system
+    if format:
+        payload["format"] = format
+    return _post("/api/generate", payload, stream)
+
+
+def _sdk_list():
+    response = requests.get(f"http://127.0.0.1:{PORT}/api/tags", timeout=10)
+    response.raise_for_status()
+    return _Box(response.json())
+
+
+sdk = types.ModuleType("ollama")
+sdk.chat = _sdk_chat
+sdk.generate = _sdk_generate
+sdk.list = _sdk_list
+sys.modules["ollama"] = sdk
+
+
+class CliError(Exception):
+    pass
+
+
+def run_cli(text):
+    """Run a small practice version of the Ollama command line."""
+    output = []
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        output.append("$ " + line)
+        try:
+            parts = shlex.split(line)
+        except ValueError as exc:
+            raise CliError(str(exc)) from exc
+        if not parts or parts[0] != "ollama":
+            raise CliError("Start each command with ollama.")
+        args = parts[1:]
+        if args == ["--version"]:
+            output.append("ollama version practice")
+        elif args == ["list"]:
+            output.append("NAME              ID")
+            for name in sorted(_pulled):
+                output.append(f"{name}    local")
+        elif len(args) == 2 and args[0] == "pull":
+            if args[1] != MODEL:
+                raise CliError(f"This practice server only downloads {MODEL}.")
+            _pulled.add(args[1])
+            output.append(f"pulled {args[1]}")
+        elif len(args) == 2 and args[0] == "show":
+            if args[1] not in _pulled:
+                raise CliError(f"Pull {args[1]} before showing it.")
+            output.append(f"Model: {args[1]}")
+            output.append("Family: qwen2")
+            output.append("Parameters: 0.5B")
+        elif len(args) >= 3 and args[0] == "run":
+            if args[1] not in _pulled:
+                raise CliError(f"Pull {args[1]} before running it.")
+            prompt = " ".join(args[2:])
+            output.append(practice_reply({"prompt": prompt}) or "")
+        else:
+            raise CliError("Try ollama --version, list, pull, show or run.")
+    return "\n".join(output) + ("\n" if output else "")
+
+
+def preview_cli(path="commands.txt"):
+    if len(sys.argv) > 1 and sys.argv[1] == "check":
+        return
+    try:
+        sys.stdout.write(run_cli(Path(path).read_text(encoding="utf-8")))
+    except CliError as exc:
+        sys.stderr.write(f"{path}: {exc}\n")
+        raise SystemExit(1)
+
+
+def read_modelfile(path="Modelfile"):
+    found = {}
+    for number, raw in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), start=1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split(None, 1)
+        if len(parts) != 2 or parts[0] not in {"FROM", "SYSTEM", "PARAMETER"}:
+            raise SystemExit(f"{path}: line {number}: use FROM, SYSTEM or PARAMETER.")
+        key, value = parts
+        if key == "PARAMETER":
+            bits = value.split(None, 1)
+            if len(bits) != 2:
+                raise SystemExit(f"{path}: line {number}: PARAMETER needs a name and a value.")
+            found.setdefault("PARAMETER", {})[bits[0]] = bits[1]
+        else:
+            found[key] = value.strip().strip('"')
+    if "FROM" not in found:
+        raise SystemExit(f"{path}: start with FROM and a model name.")
+    return found
+
+
+def preview_modelfile(path="Modelfile"):
+    if len(sys.argv) > 1 and sys.argv[1] == "check":
+        return
+    info = read_modelfile(path)
+    print("Base model:", info["FROM"])
+    if "SYSTEM" in info:
+        print("System:", info["SYSTEM"])
+    for name, value in info.get("PARAMETER", {}).items():
+        print(f"Parameter {name}: {value}")

@@ -1,0 +1,1551 @@
+level:
+  number: 10
+  title: Local LLMs with Ollama
+  description: Install and run Ollama, pull a small model, and call it from the command line, the REST API and Python. The light stack still uses a practice model. Start the ai profile for the real local model.
+
+tutorials:
+  # ------------------------------------------------------------------ 88
+  - slug: install-ollama
+    number: 88
+    title: Install Ollama
+    summary: HANDS-ON · get a local model server running
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      Ollama runs a language model on your own computer and serves it at `http://127.0.0.1:11434`. After it is installed, other programs can send prompts without calling a cloud API.
+
+      This course can also start Ollama with Docker. The light command `docker compose up --build -d` does not start it. The AI profile does:
+
+      ```bash
+      docker compose --profile ai up --build -d
+      ```
+    technical: |
+      This course runs Ollama in Docker. The `ollama` program lives inside that container, so a normal PowerShell window does not know the command `ollama`.
+
+      With the AI profile running, ask the container:
+
+      ```bash
+      docker compose --profile ai exec ollama ollama --version
+      ```
+
+      The HTTP check still works from the host. Open `http://127.0.0.1:11434/api/version` in the browser, or run:
+
+      ```bash
+      curl http://127.0.0.1:11434/api/version
+      ```
+
+      The version endpoint returns JSON such as `{"version": "0.6.0"}`. This editor uses the same address. If the AI profile is off, the host address does not answer, and the editor uses a practice server whose version is `practice`.
+
+      Installing Ollama on the computer itself also provides the `ollama` command. Do that only when port `11434` is free. The AI profile already uses that port.
+    real_world: |
+      A team that cannot send customer text to an outside API installs Ollama on an internal machine. The first check after install is always the same: ask the local server for its version before any app depends on it.
+    example_code: |
+      import requests
+
+      version = requests.get("http://127.0.0.1:11434/api/version", timeout=10)
+      version.raise_for_status()
+      tags = requests.get("http://127.0.0.1:11434/api/tags", timeout=10)
+      tags.raise_for_status()
+      print("Server version:", version.json()["version"])
+      print("Models:", tags.json()["models"][0]["name"])
+    expected_output: |
+      Server version: practice
+      Models: qwen2.5:0.5b
+    expected_pattern: 'Server version: .+\nModels: qwen2\.5:0\.5b'
+    exercise:
+      instructions: |
+        Write `server_version()` that calls `GET http://127.0.0.1:11434/api/version` with a timeout and **returns** the version string.
+
+        Print `server_version()`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def server_version():
+            pass
+
+
+        print(server_version())
+      solution: |
+        import requests
+
+        def server_version():
+            response = requests.get("http://127.0.0.1:11434/api/version", timeout=10)
+            response.raise_for_status()
+            return response.json()["version"]
+
+
+        print(server_version())
+      check: |
+        import ollama_lab
+
+        version = func("server_version")()
+        assert isinstance(version, str) and version.strip(), "Return the version string."
+        assert any(c["path"] == "/api/version" for c in ollama_lab.calls), "Call /api/version."
+        assert all(c["timeout"] is not None for c in ollama_lab.calls), "Add a timeout."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 89
+  - slug: download-llm-models
+    number: 89
+    title: Download LLM models
+    summary: HANDS-ON · ollama pull
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      A model has to be downloaded before Ollama can run it. `ollama pull` fetches the model files and stores them on disk. The name includes a tag, such as `qwen2.5:0.5b`. The tag often describes the size.
+
+      This course uses that small model because it can run on a CPU. Larger models need more memory and download time.
+    technical: |
+      The AI profile downloads `qwen2.5:0.5b` when it starts. List the models stored in the container:
+
+      ```bash
+      docker compose --profile ai exec ollama ollama list
+      ```
+
+      Pulling the same name again checks for updates and keeps the local copy:
+
+      ```bash
+      docker compose --profile ai exec ollama ollama pull qwen2.5:0.5b
+      ```
+
+      `ollama list` shows the models already stored. Typing `ollama list` in PowerShell fails here because the command is inside the container.
+
+      **In this editor** you type commands into `commands.txt`. A practice command line carries them out. It only downloads `qwen2.5:0.5b`, and it does not use the network.
+    real_world: |
+      Deployment scripts pull the exact model name the app expects. If the server starts without that model, the first customer request fails. Listing models after the pull makes the failure obvious.
+    example_edit: &cli_edit
+      file: commands.txt
+      note: Write one Ollama command per line. This editor uses a practice command line and does not download models from the internet.
+      driver: |
+        import ollama_lab
+        ollama_lab.preview_cli()
+    example_code: |
+      ollama pull qwen2.5:0.5b
+      ollama list
+    expected_output: |
+      $ ollama pull qwen2.5:0.5b
+      pulled qwen2.5:0.5b
+      $ ollama list
+      NAME              ID
+      qwen2.5:0.5b    local
+    exercise:
+      instructions: |
+        Write commands that pull `qwen2.5:0.5b` and then list the downloaded models.
+      edit:
+        file: commands.txt
+        note: Write one Ollama command per line. This editor uses a practice command line and does not download models from the internet.
+        driver: |
+          import ollama_lab
+          ollama_lab.preview_cli()
+      starter_code: |
+        # Pull the course model, then list models
+      solution: |
+        ollama pull qwen2.5:0.5b
+        ollama list
+      check: |
+        import ollama_lab
+        text = ollama_lab.run_cli(read_file("commands.txt"))
+        assert "pulled qwen2.5:0.5b" in text, "Pull qwen2.5:0.5b."
+        assert "qwen2.5:0.5b" in text.split("pulled qwen2.5:0.5b", 1)[-1], "List the models after the pull."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 90
+  - slug: ollama-cli
+    number: 90
+    title: Ollama CLI
+    summary: CORE · version, list, show and run
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      The `ollama` command is the quickest way to try a model. You can check the installed version, list models, inspect one model, and send a prompt without writing a program.
+    technical: |
+      On this course machine, run those commands inside the Ollama container:
+
+      ```bash
+      docker compose --profile ai exec ollama ollama --version
+      docker compose --profile ai exec ollama ollama list
+      docker compose --profile ai exec ollama ollama show qwen2.5:0.5b
+      docker compose --profile ai exec ollama ollama run qwen2.5:0.5b "Say hello"
+      ```
+
+      `ollama run` starts an interactive chat if you leave the prompt out. Passing the prompt in quotes sends one question and prints the reply. The editor exercise still uses the short practice commands in `commands.txt`.
+
+      `ollama show` reports details such as the model family and size.
+    real_world: |
+      Before wiring a model into an app, developers run it once from the command line. If `ollama run` fails, the bug is the install or the model name, not the application code.
+    example_edit: *cli_edit
+    example_code: |
+      ollama --version
+      ollama show qwen2.5:0.5b
+      ollama run qwen2.5:0.5b Say hello
+    expected_output: |
+      $ ollama --version
+      ollama version practice
+      $ ollama show qwen2.5:0.5b
+      Model: qwen2.5:0.5b
+      Family: qwen2
+      Parameters: 0.5B
+      $ ollama run qwen2.5:0.5b Say hello
+      Hello! How can I help you today?
+    exercise:
+      instructions: |
+        Write commands that print the Ollama version, show `qwen2.5:0.5b`, and run that model with the prompt `Say hello`.
+      edit:
+        file: commands.txt
+        note: Write one Ollama command per line. This editor uses a practice command line and does not download models from the internet.
+        driver: |
+          import ollama_lab
+          ollama_lab.preview_cli()
+      starter_code: |
+        # Show the version, inspect the model, then run one prompt
+      solution: |
+        ollama --version
+        ollama show qwen2.5:0.5b
+        ollama run qwen2.5:0.5b Say hello
+      check: |
+        import ollama_lab
+        text = ollama_lab.run_cli(read_file("commands.txt"))
+        assert "ollama version" in text, "Run ollama --version."
+        assert "Parameters: 0.5B" in text, "Show qwen2.5:0.5b."
+        assert "Hello" in text, "Run the model with the prompt Say hello."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 91
+  - slug: model-selection
+    number: 91
+    title: Model selection
+    summary: CORE · size, task and hardware
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      Model names tell you the family and the size. `0.5b` means about half a billion parameters. A smaller model downloads faster, uses less memory and answers sooner. A larger model usually follows instructions more carefully and knows more, but it may not fit on the machine.
+
+      Choose the smallest model that is good enough for the task. Then test it on real prompts from that task.
+    technical: |
+      `POST /api/show` returns details for one model:
+
+      ```python
+      response = requests.post(
+          "http://127.0.0.1:11434/api/show",
+          json={"model": "qwen2.5:0.5b"},
+          timeout=10,
+      )
+      print(response.json()["details"]["parameter_size"])
+      ```
+
+      This practice server always serves `qwen2.5:0.5b`. On your own computer you can pull several models and compare them. Keep the prompt the same when you compare, or the difference you see may come from the wording rather than the model.
+    real_world: |
+      A help desk on an office PC often starts with a small model. If answers miss important instructions, the team tries the next size up and measures both quality and response time. The larger model is kept only if the gain is worth the slower replies.
+    example_code: |
+      import requests
+
+      response = requests.post(
+          "http://127.0.0.1:11434/api/show",
+          json={"model": "qwen2.5:0.5b"},
+          timeout=10,
+      )
+      response.raise_for_status()
+      details = response.json()["details"]
+      print("Family:", details["family"])
+      print("Parameters:", details["parameter_size"])
+      print("Quantisation:", details["quantization_level"])
+    expected_output: |
+      Family: qwen2
+      Parameters: 0.5B
+      Quantisation: Q4_K_M
+    expected_pattern: 'Family: .+\nParameters: .+\nQuantisation: .+'
+    exercise:
+      instructions: |
+        Write `model_size()` that calls `/api/show` for `qwen2.5:0.5b` and **returns** `details.parameter_size`.
+
+        Print `model_size()`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def model_size():
+            pass
+
+
+        print(model_size())
+      solution: |
+        import requests
+
+        def model_size():
+            response = requests.post(
+                "http://127.0.0.1:11434/api/show",
+                json={"model": "qwen2.5:0.5b"},
+                timeout=10,
+            )
+            response.raise_for_status()
+            return response.json()["details"]["parameter_size"]
+
+
+        print(model_size())
+      check: |
+        import ollama_lab
+
+        size = func("model_size")()
+        assert isinstance(size, str) and size.strip(), "Return the parameter size."
+        assert any(c["path"] == "/api/show" for c in ollama_lab.calls), "Call /api/show."
+        assert all(c["timeout"] is not None for c in ollama_lab.calls), "Add a timeout."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 92
+  - slug: ollama-rest-api
+    number: 92
+    title: Ollama REST API
+    summary: CORE · local HTTP endpoints
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      Ollama is also a small web server. Programs use its REST API instead of typing commands. The base address is `http://127.0.0.1:11434`.
+
+      Read endpoints use `GET`. Endpoints that generate text use `POST` with a JSON body.
+    technical: |
+      | Method | Path | Purpose |
+      |--------|------|---------|
+      | `GET` | `/api/version` | Server version |
+      | `GET` | `/api/tags` | Downloaded models |
+      | `POST` | `/api/show` | Details for one model |
+      | `POST` | `/api/generate` | Continue a prompt |
+      | `POST` | `/api/chat` | Reply to a message list |
+
+      ```python
+      import requests
+
+      response = requests.get("http://127.0.0.1:11434/api/tags", timeout=10)
+      response.raise_for_status()
+      for model in response.json()["models"]:
+          print(model["name"])
+      ```
+
+      This editor allows those five endpoints only. It does not let learner code pull or delete models.
+    real_world: |
+      An internal app rarely shells out to `ollama run`. It calls the REST API, checks the status code, and reads the JSON. The same API works from Python, JavaScript or any other HTTP client.
+    example_code: |
+      import requests
+
+      base = "http://127.0.0.1:11434"
+      version = requests.get(base + "/api/version", timeout=10).json()["version"]
+      models = requests.get(base + "/api/tags", timeout=10).json()["models"]
+      print("Version:", version)
+      print("Count:", len(models))
+      print("First:", models[0]["name"])
+    expected_output: |
+      Version: practice
+      Count: 1
+      First: qwen2.5:0.5b
+    expected_pattern: 'Version: .+\nCount: [1-9]\d*\nFirst: .+'
+    exercise:
+      instructions: |
+        Write `model_names()` that calls `/api/tags` and **returns** a list of model names.
+
+        Print the first name from `model_names()`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def model_names():
+            pass
+
+
+        print(model_names()[0])
+      solution: |
+        import requests
+
+        def model_names():
+            response = requests.get("http://127.0.0.1:11434/api/tags", timeout=10)
+            response.raise_for_status()
+            return [model["name"] for model in response.json()["models"]]
+
+
+        print(model_names()[0])
+      check: |
+        import ollama_lab
+
+        names = func("model_names")()
+        assert isinstance(names, list) and names, "Return a list of model names."
+        assert all(isinstance(name, str) for name in names), "Each name should be text."
+        assert any(c["path"] == "/api/tags" for c in ollama_lab.calls), "Call /api/tags."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 93
+  - slug: ollama-generate-endpoint
+    number: 93
+    title: The /api/generate endpoint
+    summary: HANDS-ON · continue a prompt
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      `/api/generate` takes a single prompt and returns the model's continuation. It is a good fit when there is no conversation, just one piece of text to complete, rewrite or summarise.
+
+      The reply text is in the `response` field.
+    technical: |
+      ```python
+      response = requests.post(
+          "http://127.0.0.1:11434/api/generate",
+          json={
+              "model": "qwen2.5:0.5b",
+              "prompt": "Say hello.",
+              "stream": False,
+          },
+          timeout=60,
+      )
+      print(response.json()["response"])
+      ```
+
+      Set `stream` to `False` when you want one JSON object. The streaming lesson later reads the reply in pieces.
+
+      You can also send `system` for standing instructions and `options` for temperature.
+    real_world: |
+      A script that rewrites one product description at a time can use `/api/generate`. There is no earlier turn to remember, so a single prompt is enough.
+    example_code: |
+      import requests
+
+      response = requests.post(
+          "http://127.0.0.1:11434/api/generate",
+          json={
+              "model": "qwen2.5:0.5b",
+              "prompt": "Say hello.",
+              "stream": False,
+          },
+          timeout=60,
+      )
+      response.raise_for_status()
+      data = response.json()
+      print(data["response"])
+      print("Done:", data["done"])
+    expected_output: |
+      Hello! How can I help you today?
+      Done: True
+    expected_pattern: '[\s\S]+\nDone: True'
+    exercise:
+      instructions: |
+        Write `complete(prompt)` that calls `/api/generate` with `stream` set to `False` and **returns** the `response` text.
+
+        Print `complete("Say hello.")`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def complete(prompt):
+            pass
+
+
+        print(complete("Say hello."))
+      solution: |
+        import requests
+
+        def complete(prompt):
+            response = requests.post(
+                "http://127.0.0.1:11434/api/generate",
+                json={"model": "qwen2.5:0.5b", "prompt": prompt, "stream": False},
+                timeout=60,
+            )
+            response.raise_for_status()
+            return response.json()["response"]
+
+
+        print(complete("Say hello."))
+      check: |
+        import ollama_lab
+
+        text = func("complete")("Say hello.")
+        assert isinstance(text, str) and text.strip(), "Return the generated text."
+        call = ollama_lab.calls[-1]
+        assert call["path"] == "/api/generate", "POST to /api/generate."
+        assert call["body"].get("prompt") == "Say hello.", "Send the prompt field."
+        assert call["body"].get("stream") is False, "Set stream to False."
+        assert call["timeout"] is not None, "Add a timeout."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 94
+  - slug: ollama-chat-endpoint
+    number: 94
+    title: The /api/chat endpoint
+    summary: HANDS-ON · messages and roles
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      `/api/chat` is the endpoint for conversations. You send a list of messages, and the reply text is in `message.content`. Level 9 used this endpoint already. Here the focus is the request and response shape.
+    technical: |
+      ```python
+      payload = {
+          "model": "qwen2.5:0.5b",
+          "messages": [
+              {"role": "user", "content": "Say hello."}
+          ],
+          "stream": False,
+      }
+      data = requests.post("http://127.0.0.1:11434/api/chat", json=payload, timeout=60).json()
+      print(data["message"]["role"])
+      print(data["message"]["content"])
+      ```
+
+      Use `/api/chat` when roles matter: system instructions, earlier assistant replies, or later tool results. Use `/api/generate` for one plain prompt.
+    real_world: |
+      Chat products keep the transcript as a list of roles and contents. Each new user message is appended, the list is posted to `/api/chat`, and the assistant message that comes back is stored for the next turn.
+    example_code: |
+      import requests
+
+      response = requests.post(
+          "http://127.0.0.1:11434/api/chat",
+          json={
+              "model": "qwen2.5:0.5b",
+              "messages": [{"role": "user", "content": "Say hello."}],
+              "stream": False,
+          },
+          timeout=60,
+      )
+      response.raise_for_status()
+      message = response.json()["message"]
+      print(message["role"])
+      print(message["content"])
+    expected_output: |
+      assistant
+      Hello! How can I help you today?
+    expected_pattern: 'assistant\n[\s\S]+'
+    exercise:
+      instructions: |
+        Write `chat(question)` that posts one user message to `/api/chat` with `stream` set to `False` and **returns** `message.content`.
+
+        Print `chat("Say hello.")`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def chat(question):
+            pass
+
+
+        print(chat("Say hello."))
+      solution: |
+        import requests
+
+        def chat(question):
+            response = requests.post(
+                "http://127.0.0.1:11434/api/chat",
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "messages": [{"role": "user", "content": question}],
+                    "stream": False,
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            return response.json()["message"]["content"]
+
+
+        print(chat("Say hello."))
+      check: |
+        import ollama_lab
+
+        text = func("chat")("Say hello.")
+        assert isinstance(text, str) and text.strip(), "Return message.content."
+        call = ollama_lab.calls[-1]
+        assert call["path"] == "/api/chat", "POST to /api/chat."
+        assert call["body"]["messages"][-1]["content"] == "Say hello."
+        assert call["body"].get("stream") is False, "Set stream to False."
+        assert call["timeout"] is not None, "Add a timeout."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 95
+  - slug: python-ollama-sdk
+    number: 95
+    title: Python Ollama SDK
+    summary: HANDS-ON · chat, generate and list
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      The Python package `ollama` wraps the REST API. On your own computer, install it with `python -m pip install ollama`. The function names match the jobs: `list`, `generate` and `chat`.
+
+      This editor provides a small compatible module, so `import ollama` works without installing the package.
+    technical: |
+      ```python
+      import ollama
+
+      print(ollama.list()["models"][0]["name"])
+      print(ollama.generate(model="qwen2.5:0.5b", prompt="Say hello.")["response"])
+      print(ollama.chat(
+          model="qwen2.5:0.5b",
+          messages=[{"role": "user", "content": "Say hello."}],
+      )["message"]["content"])
+      ```
+
+      The real SDK also lets you read `response.message.content`. Dictionary access works in both the real SDK and this editor.
+
+      The SDK still talks to `http://127.0.0.1:11434`. If Ollama is not running, the call fails.
+    real_world: |
+      Application code often uses the SDK so that request URLs and JSON keys stay in one library. The underlying calls are still the REST endpoints from the previous lessons.
+    example_code: |
+      import ollama
+
+      models = ollama.list()["models"]
+      print("Model:", models[0]["name"])
+      reply = ollama.chat(
+          model="qwen2.5:0.5b",
+          messages=[{"role": "user", "content": "Say hello."}],
+      )
+      print(reply["message"]["content"])
+    expected_output: |
+      Model: qwen2.5:0.5b
+      Hello! How can I help you today?
+    expected_pattern: 'Model: qwen2\.5:0\.5b\n[\s\S]+'
+    exercise:
+      instructions: |
+        Write `ask(question)` that uses `ollama.chat` and **returns** the reply text.
+
+        Print `ask("Say hello.")`.
+      requires: [def, import]
+      starter_code: |
+        import ollama
+
+        def ask(question):
+            pass
+
+
+        print(ask("Say hello."))
+      solution: |
+        import ollama
+
+        def ask(question):
+            reply = ollama.chat(
+                model="qwen2.5:0.5b",
+                messages=[{"role": "user", "content": question}],
+            )
+            return reply["message"]["content"]
+
+
+        print(ask("Say hello."))
+      check: |
+        import ollama_lab
+
+        text = func("ask")("Say hello.")
+        assert isinstance(text, str) and text.strip(), "Return the reply text."
+        assert any(c["path"] == "/api/chat" for c in ollama_lab.calls), "Use ollama.chat, which calls /api/chat."
+        assert ollama_lab.calls[-1]["body"]["messages"][-1]["content"] == "Say hello."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 96
+  - slug: streaming-responses
+    number: 96
+    title: Streaming responses
+    summary: CORE · read a reply as it arrives
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      By default Ollama streams a reply. Instead of one JSON object, it sends one JSON object per line. Each line holds the next piece of text. The last line has `"done": true`.
+
+      Streaming lets a chat screen show words as they arrive. Your program joins the pieces if it needs the full reply.
+    technical: |
+      ```python
+      import json
+      import requests
+
+      response = requests.post(
+          "http://127.0.0.1:11434/api/generate",
+          json={"model": "qwen2.5:0.5b", "prompt": "Say hello.", "stream": True},
+          timeout=60,
+          stream=True,
+      )
+      parts = []
+      for line in response.iter_lines():
+          if line:
+              parts.append(json.loads(line)["response"])
+      print("".join(parts))
+      ```
+
+      For `/api/chat`, each line uses `message.content` instead of `response`.
+
+      Set both the JSON field `stream` and, with `requests`, `stream=True` so the body can be read line by line.
+    real_world: |
+      A support chat feels slower if the screen stays blank until the whole answer is finished. Streaming shows the first words quickly, even when the full reply takes several seconds on a CPU.
+    example_code: |
+      import json
+      import requests
+
+      response = requests.post(
+          "http://127.0.0.1:11434/api/chat",
+          json={
+              "model": "qwen2.5:0.5b",
+              "messages": [{"role": "user", "content": "Say hello."}],
+              "stream": True,
+          },
+          timeout=60,
+          stream=True,
+      )
+      response.raise_for_status()
+      pieces = []
+      for line in response.iter_lines():
+          if not line:
+              continue
+          chunk = json.loads(line)
+          pieces.append(chunk.get("message", {}).get("content", ""))
+      print("".join(pieces).strip())
+    expected_output: |
+      Hello! How can I help you today?
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Write `stream_text(prompt)` that calls `/api/generate` with streaming turned on and **returns** the joined `response` pieces.
+
+        Print `stream_text("Say hello.")`.
+      requires: [def, import, for]
+      starter_code: |
+        import json
+        import requests
+
+        def stream_text(prompt):
+            pass
+
+
+        print(stream_text("Say hello."))
+      solution: |
+        import json
+        import requests
+
+        def stream_text(prompt):
+            response = requests.post(
+                "http://127.0.0.1:11434/api/generate",
+                json={"model": "qwen2.5:0.5b", "prompt": prompt, "stream": True},
+                timeout=60,
+                stream=True,
+            )
+            response.raise_for_status()
+            parts = []
+            for line in response.iter_lines():
+                if line:
+                    parts.append(json.loads(line).get("response", ""))
+            return "".join(parts)
+
+
+        print(stream_text("Say hello."))
+      check: |
+        import ollama_lab
+
+        text = func("stream_text")("Say hello.")
+        assert isinstance(text, str) and text.strip(), "Return the joined reply."
+        call = ollama_lab.calls[-1]
+        assert call["path"] == "/api/generate", "POST to /api/generate."
+        assert call["body"].get("stream") is True, "Set stream to True."
+        assert call["timeout"] is not None, "Add a timeout."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 97
+  - slug: conversation-history
+    number: 97
+    title: Conversation history
+    summary: CORE · send earlier turns again
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      Ollama does not remember the previous request. If the next answer should use an earlier turn, your program must send that turn again. Keep a list of messages, append each user question and each assistant reply, and post the whole list.
+    technical: |
+      ```python
+      history = [{"role": "system", "content": "You are a concise cafe assistant."}]
+
+      def ask(question):
+          history.append({"role": "user", "content": question})
+          reply = ollama.chat(model="qwen2.5:0.5b", messages=history)["message"]["content"]
+          history.append({"role": "assistant", "content": reply})
+          return reply
+      ```
+
+      The second question can then refer to the first answer. If you send only the newest question, the model has no record of the earlier turn.
+
+      Long histories should be trimmed, as in the context-window lesson.
+    real_world: |
+      A booking chat stores the transcript in its own database. Before each model call it loads the recent messages and sends them. The model stays stateless, and the app owns the memory.
+    example_code: |
+      import ollama
+
+      history = [{"role": "system", "content": "You are a concise cafe assistant."}]
+
+      def ask(question):
+          history.append({"role": "user", "content": question})
+          reply = ollama.chat(model="qwen2.5:0.5b", messages=history)["message"]["content"].strip()
+          history.append({"role": "assistant", "content": reply})
+          return reply
+
+      print(ask("When do you open?"))
+      print(ask("And on Sunday?"))
+      print("Turns stored:", len(history))
+    expected_output: |
+      We open at 9.
+      On Sunday we open at 10.
+      Turns stored: 5
+    expected_pattern: '[\s\S]+\n[\s\S]+\nTurns stored: 5'
+    exercise:
+      instructions: |
+        Start with `history = []`. Write `ask(question)` that appends the user message, calls `/api/chat`, appends the assistant reply, and **returns** the reply text.
+
+        Call `ask("When do you open?")` and then `ask("And on Sunday?")`. Print both replies, then print `len(history)`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        history = []
+
+
+        def ask(question):
+            pass
+
+
+        print(ask("When do you open?"))
+        print(ask("And on Sunday?"))
+        print(len(history))
+      solution: |
+        import requests
+
+        history = []
+
+
+        def ask(question):
+            history.append({"role": "user", "content": question})
+            response = requests.post(
+                "http://127.0.0.1:11434/api/chat",
+                json={"model": "qwen2.5:0.5b", "messages": history, "stream": False},
+                timeout=60,
+            )
+            response.raise_for_status()
+            reply = response.json()["message"]["content"]
+            history.append({"role": "assistant", "content": reply})
+            return reply
+
+
+        print(ask("When do you open?"))
+        print(ask("And on Sunday?"))
+        print(len(history))
+      check: |
+        import ollama_lab
+
+        assert len(user["history"]) == 4, "After two questions, history should hold 4 messages."
+        roles = [m["role"] for m in user["history"]]
+        assert roles == ["user", "assistant", "user", "assistant"], "Store user and assistant turns in order."
+        last = ollama_lab.calls[-1]["body"]["messages"]
+        assert len(last) >= 3, "The second call should include the earlier turn."
+      tests:
+        - pattern: '[\s\S]+\n[\s\S]+\n4'
+
+  # ------------------------------------------------------------------ 98
+  - slug: system-prompt-configuration
+    number: 98
+    title: System prompt configuration
+    summary: CORE · standing instructions
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      A system prompt is the standing instruction for the model. It can set the job, the tone and the limits. In a chat request it is a message with role `system`. In `/api/generate` it is the `system` field.
+    technical: |
+      ```python
+      requests.post(
+          "http://127.0.0.1:11434/api/generate",
+          json={
+              "model": "qwen2.5:0.5b",
+              "system": "You are a concise cafe assistant.",
+              "prompt": "When do you open?",
+              "stream": False,
+          },
+          timeout=60,
+      )
+      ```
+
+      Keep the system prompt short and specific. Put facts the answer must use in that prompt or in your own data. A later Modelfile lesson stores a system prompt with the model itself.
+    real_world: |
+      Every request from a customer bot can share one system prompt: answer briefly, do not invent prices, and say when the menu does not contain the item. The customer's question stays in the user message or the generate prompt.
+    example_code: |
+      import requests
+
+      response = requests.post(
+          "http://127.0.0.1:11434/api/generate",
+          json={
+              "model": "qwen2.5:0.5b",
+              "system": "You are a concise cafe assistant.",
+              "prompt": "When do you open?",
+              "stream": False,
+          },
+          timeout=60,
+      )
+      response.raise_for_status()
+      print(response.json()["response"].strip())
+    expected_output: |
+      We open at 9.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Write `cafe(prompt)` that calls `/api/generate` with system text `You are a concise cafe assistant.` and **returns** the response text.
+
+        Print `cafe("When do you open?")`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def cafe(prompt):
+            pass
+
+
+        print(cafe("When do you open?"))
+      solution: |
+        import requests
+
+        def cafe(prompt):
+            response = requests.post(
+                "http://127.0.0.1:11434/api/generate",
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "system": "You are a concise cafe assistant.",
+                    "prompt": prompt,
+                    "stream": False,
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            return response.json()["response"]
+
+
+        print(cafe("When do you open?"))
+      check: |
+        import ollama_lab
+
+        text = func("cafe")("When do you open?")
+        assert isinstance(text, str) and text.strip(), "Return the response text."
+        body = ollama_lab.calls[-1]["body"]
+        assert ollama_lab.calls[-1]["path"] == "/api/generate", "POST to /api/generate."
+        assert "concise cafe assistant" in body.get("system", "").lower(), "Send the system field."
+        assert body.get("prompt") == "When do you open?"
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 99
+  - slug: ollama-modelfile
+    number: 99
+    title: Ollama Modelfile
+    summary: HANDS-ON · save a model recipe
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      A **Modelfile** is a recipe for a custom model. It starts from an existing model and can add a system prompt and default parameters. `ollama create` builds the new model from that file.
+
+      This editor reads the Modelfile and prints what it describes. It does not create a model.
+    technical: |
+      ```modelfile
+      FROM qwen2.5:0.5b
+      SYSTEM You are a concise cafe assistant.
+      PARAMETER temperature 0.2
+      ```
+
+      | Instruction | Purpose |
+      |-------------|---------|
+      | `FROM` | Base model to start from |
+      | `SYSTEM` | Default system prompt |
+      | `PARAMETER` | Default option, such as temperature |
+
+      ```bash
+      ollama create cafe -f Modelfile
+      ollama run cafe "When do you open?"
+      ```
+
+      The new name `cafe` then appears in `ollama list`. The base model stays unchanged.
+    real_world: |
+      Teams keep a Modelfile in the repository so every environment creates the same assistant. Changing the system prompt is a code review, not a hidden setting on one laptop.
+    example_edit: &modelfile_edit
+      file: Modelfile
+      note: You're editing a Modelfile. Run reads it and prints the recipe. No model is created here.
+      driver: |
+        import ollama_lab
+        ollama_lab.preview_modelfile()
+    example_code: |
+      FROM qwen2.5:0.5b
+      SYSTEM You are a concise cafe assistant.
+      PARAMETER temperature 0.2
+    expected_output: |
+      Base model: qwen2.5:0.5b
+      System: You are a concise cafe assistant.
+      Parameter temperature: 0.2
+    exercise:
+      instructions: |
+        Write a Modelfile that:
+
+        - starts from `qwen2.5:0.5b`
+        - sets the system prompt to `Answer in one sentence.`
+        - sets temperature to `0`
+      edit:
+        file: Modelfile
+        note: You're editing a Modelfile. Run reads it and prints the recipe. No model is created here.
+        driver: |
+          import ollama_lab
+          ollama_lab.preview_modelfile()
+      starter_code: |
+        # Start from the course model
+      solution: |
+        FROM qwen2.5:0.5b
+        SYSTEM Answer in one sentence.
+        PARAMETER temperature 0
+      check: |
+        import ollama_lab
+        info = ollama_lab.read_modelfile("Modelfile")
+        assert info.get("FROM") == "qwen2.5:0.5b", "FROM should be qwen2.5:0.5b."
+        assert info.get("SYSTEM") == "Answer in one sentence.", "Set SYSTEM to Answer in one sentence."
+        assert info.get("PARAMETER", {}).get("temperature") == "0", "Set PARAMETER temperature 0."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 100
+  - slug: structured-json-output-ollama
+    number: 100
+    title: Structured JSON output
+    summary: HANDS-ON · format json
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      Programs need fields, not a paragraph. Ollama can ask the model for JSON by setting `format` to `"json"`. Your code then parses the reply and checks the keys.
+    technical: |
+      ```python
+      import json
+      import requests
+
+      response = requests.post(
+          "http://127.0.0.1:11434/api/chat",
+          json={
+              "model": "qwen2.5:0.5b",
+              "messages": [{"role": "user", "content": "Return the city and country for Ipoh as JSON."}],
+              "stream": False,
+              "format": "json",
+          },
+          timeout=60,
+      )
+      data = json.loads(response.json()["message"]["content"])
+      print(data["city"])
+      ```
+
+      Name the keys in the prompt. After parsing, treat a missing key as an error. `format` works on `/api/generate` as well.
+    real_world: |
+      An order bot can ask for `{"item": "tea", "qty": 2}` and then pass those fields to the till. The till should never receive a friendly sentence in place of a quantity.
+    example_code: |
+      import json
+      import requests
+
+      response = requests.post(
+          "http://127.0.0.1:11434/api/generate",
+          json={
+              "model": "qwen2.5:0.5b",
+              "prompt": "Return the city and country for this cafe as JSON with keys city and country.",
+              "stream": False,
+              "format": "json",
+          },
+          timeout=60,
+      )
+      response.raise_for_status()
+      data = json.loads(response.json()["response"])
+      print(data["city"])
+      print(data["country"])
+    expected_output: |
+      Ipoh
+      Malaysia
+    expected_pattern: '[\s\S]+\n[\s\S]+'
+    exercise:
+      instructions: |
+        Write `place()` that calls `/api/generate` with `format` set to `"json"`, parses the response, and **returns** the dictionary.
+
+        Print `place()["city"]`.
+      requires: [def, import]
+      starter_code: |
+        import json
+        import requests
+
+        def place():
+            pass
+
+
+        print(place()["city"])
+      solution: |
+        import json
+        import requests
+
+        def place():
+            response = requests.post(
+                "http://127.0.0.1:11434/api/generate",
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "prompt": "Return the city and country for this cafe as JSON with keys city and country.",
+                    "stream": False,
+                    "format": "json",
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            return json.loads(response.json()["response"])
+
+
+        print(place()["city"])
+      check: |
+        import ollama_lab
+
+        data = func("place")()
+        assert isinstance(data, dict) and "city" in data and "country" in data, "Return a dictionary with city and country."
+        body = ollama_lab.calls[-1]["body"]
+        assert ollama_lab.calls[-1]["path"] == "/api/generate", "POST to /api/generate."
+        assert body.get("format") == "json", 'Set format to "json".'
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 101
+  - slug: tool-calling
+    number: 101
+    title: Tool calling
+    summary: CORE · let the model ask your code for data
+    minutes: 25
+    helpers: [ollama_lab]
+    explanation: |
+      A model should not invent a price. **Tool calling** lets it ask your program to run a function, then use the result in the answer. You describe the tool in the request. If the model wants it, the reply contains `tool_calls` instead of a final sentence.
+
+      Your program runs the function, sends the result back as a `tool` message, and asks again.
+    technical: |
+      ```python
+      tools = [{
+          "type": "function",
+          "function": {
+              "name": "lookup_price",
+              "description": "Return the price of a menu item.",
+              "parameters": {
+                  "type": "object",
+                  "properties": {"item": {"type": "string"}},
+                  "required": ["item"],
+              },
+          },
+      }]
+      ```
+
+      A small model may answer directly instead of calling the tool. Handle both cases. Never run a tool name that you did not define.
+    real_world: |
+      A shop assistant model calls `lookup_price` and reads the live price from the till system. The model writes the sentence. The price comes from the database.
+    example_code: |
+      import requests
+
+      tools = [{
+          "type": "function",
+          "function": {
+              "name": "lookup_price",
+              "description": "Return the price of a menu item.",
+              "parameters": {
+                  "type": "object",
+                  "properties": {"item": {"type": "string"}},
+                  "required": ["item"],
+              },
+          },
+      }]
+
+      def lookup_price(item):
+          return "RM4" if item == "tea" else "unknown"
+
+      messages = [{"role": "user", "content": "What is the price of tea?"}]
+      response = requests.post(
+          "http://127.0.0.1:11434/api/chat",
+          json={"model": "qwen2.5:0.5b", "messages": messages, "tools": tools, "stream": False},
+          timeout=60,
+      )
+      response.raise_for_status()
+      message = response.json()["message"]
+      if message.get("tool_calls"):
+          call = message["tool_calls"][0]["function"]
+          item = call["arguments"]["item"]
+          price = lookup_price(item)
+          messages.append(message)
+          messages.append({"role": "tool", "tool_name": call["name"], "content": price})
+          follow = requests.post(
+              "http://127.0.0.1:11434/api/chat",
+              json={"model": "qwen2.5:0.5b", "messages": messages, "stream": False},
+              timeout=60,
+          )
+          follow.raise_for_status()
+          print(follow.json()["message"]["content"].strip())
+      else:
+          print(message["content"].strip())
+    expected_output: |
+      The lookup says RM4.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Write `price_answer()` that sends the user question `What is the price of tea?` with a `lookup_price` tool, and **returns** the final reply text.
+
+        If the model returns a tool call, run a local lookup that returns `RM4` for `tea`, send that result back as a tool message, and return the second reply. If the model answers directly, return that answer.
+
+        Print `price_answer()`.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def price_answer():
+            pass
+
+
+        print(price_answer())
+      solution: |
+        import requests
+
+        def lookup_price(item):
+            return "RM4" if item == "tea" else "unknown"
+
+
+        def price_answer():
+            tools = [{
+                "type": "function",
+                "function": {
+                    "name": "lookup_price",
+                    "description": "Return the price of a menu item.",
+                    "parameters": {
+                        "type": "object",
+                        "properties": {"item": {"type": "string"}},
+                        "required": ["item"],
+                    },
+                },
+            }]
+            messages = [{"role": "user", "content": "What is the price of tea?"}]
+            response = requests.post(
+                "http://127.0.0.1:11434/api/chat",
+                json={"model": "qwen2.5:0.5b", "messages": messages, "tools": tools, "stream": False},
+                timeout=60,
+            )
+            response.raise_for_status()
+            message = response.json()["message"]
+            if not message.get("tool_calls"):
+                return message["content"]
+            call = message["tool_calls"][0]["function"]
+            arguments = call.get("arguments") or {}
+            if isinstance(arguments, str):
+                import json
+                arguments = json.loads(arguments)
+            price = lookup_price(arguments.get("item", "tea"))
+            messages.append({"role": "assistant", "content": message.get("content", ""), "tool_calls": message["tool_calls"]})
+            messages.append({"role": "tool", "tool_name": call["name"], "content": price})
+            follow = requests.post(
+                "http://127.0.0.1:11434/api/chat",
+                json={"model": "qwen2.5:0.5b", "messages": messages, "stream": False},
+                timeout=60,
+            )
+            follow.raise_for_status()
+            return follow.json()["message"]["content"]
+
+
+        print(price_answer())
+      check: |
+        import ollama_lab
+
+        text = func("price_answer")()
+        assert isinstance(text, str) and text.strip(), "Return the final reply text."
+        assert any(c["body"].get("tools") for c in ollama_lab.calls), "Send the lookup_price tool in the chat request."
+        names = []
+        for call in ollama_lab.calls:
+            for tool in call["body"].get("tools") or []:
+                names.append(tool.get("function", {}).get("name"))
+        assert "lookup_price" in names, "Name the tool lookup_price."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 102
+  - slug: ollama-docker-deployment
+    number: 102
+    title: Ollama Docker deployment
+    summary: HANDS-ON · run the model server in Compose
+    minutes: 20
+    helpers: [containers]
+    explanation: |
+      Docker can run Ollama without installing it on the host. The official image is `ollama/ollama`. Publish port `11434` so other containers or your programs can reach the API.
+
+      This course already does that with the `ai` profile. This lesson is the Compose file behind that idea.
+    technical: |
+      ```yaml
+      services:
+        ollama:
+          image: ollama/ollama
+          ports:
+            - "11434:11434"
+          volumes:
+            - ollama-data:/root/.ollama
+
+      volumes:
+        ollama-data:
+      ```
+
+      ```bash
+      docker compose up -d
+      docker compose exec ollama ollama pull qwen2.5:0.5b
+      ```
+
+      Inside another container, the address is `http://ollama:11434`, not `127.0.0.1`. This editor reads the Compose file and does not start Docker.
+    real_world: |
+      A staging server can run the model beside the app with Compose. The app container calls the service name, and the published port is only for local checks.
+    example_edit: &compose_edit
+      file: compose.yaml
+      driver: |
+        import containers
+        containers.preview("compose.yaml")
+    example_code: |
+      services:
+        ollama:
+          image: ollama/ollama
+          ports:
+            - "11434:11434"
+          volumes:
+            - ollama-data:/root/.ollama
+
+      volumes:
+        ollama-data:
+    expected_output: |
+      Service ollama: image ollama/ollama
+        ports: 11434:11434
+        volumes: ollama-data:/root/.ollama
+      Named volumes: ollama-data
+    exercise:
+      instructions: |
+        Write a Compose file with one service named `ollama`:
+
+        - image `ollama/ollama`
+        - host port `11434` mapped to container port `11434`
+        - volume `ollama-data` mounted at `/root/.ollama`
+
+        Declare the named volume `ollama-data`.
+      edit:
+        file: compose.yaml
+        driver: |
+          import containers
+          containers.preview("compose.yaml")
+      starter_code: |
+        services:
+          ollama:
+            image: ollama/ollama
+      solution: |
+        services:
+          ollama:
+            image: ollama/ollama
+            ports:
+              - "11434:11434"
+            volumes:
+              - ollama-data:/root/.ollama
+
+        volumes:
+          ollama-data:
+      check: |
+        import containers
+        doc = containers.read_compose("compose.yaml")
+        service = doc["services"].get("ollama")
+        assert service, "Add a service named ollama."
+        assert service.get("image") == "ollama/ollama", "Use image ollama/ollama."
+        assert "11434:11434" in containers.ports(service), "Publish port 11434:11434."
+        assert "ollama-data:/root/.ollama" in containers.volumes(service), "Mount ollama-data at /root/.ollama."
+        assert "ollama-data" in (doc.get("volumes") or {}), "Declare the named volume ollama-data."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 103
+  - slug: model-persistence
+    number: 103
+    title: Model persistence
+    summary: CORE · keep downloaded models
+    minutes: 15
+    explanation: |
+      Downloaded models are stored on disk. If that folder is thrown away, the next start downloads them again. Ollama stores models under the user profile on a normal install, and under `/root/.ollama` in the official container.
+
+      A Docker volume keeps that folder when the container is replaced.
+    technical: |
+      ```yaml
+      volumes:
+        - ollama-data:/root/.ollama
+      ```
+
+      `docker compose down` stops the container and keeps the volume. `docker compose down -v` deletes the volume and the models.
+
+      On this project, the model volume is `ollama-data`. The light stack does not create it. The AI profile does.
+    real_world: |
+      Pulling a model on every deploy wastes time and bandwidth. Keeping the model volume means a restarted server can answer as soon as the process is up.
+    example_code: |
+      store = "/root/.ollama"
+      volume = "ollama-data"
+      print("Container path:", store)
+      print("Volume:", volume)
+      print("Survives container replace:", True)
+    expected_output: |
+      Container path: /root/.ollama
+      Volume: ollama-data
+      Survives container replace: True
+    exercise:
+      instructions: |
+        Write `model_store()` that **returns** the container path where the official Ollama image keeps models.
+
+        Print `model_store()`.
+      requires: [def]
+      starter_code: |
+        def model_store():
+            pass
+
+
+        print(model_store())
+      solution: |
+        def model_store():
+            return "/root/.ollama"
+
+
+        print(model_store())
+      check: |
+        expect_call("model_store", (), "/root/.ollama")
+      tests:
+        - expected_output: "/root/.ollama"
+
+  # ------------------------------------------------------------------ 104
+  - slug: cpu-and-gpu-resources
+    number: 104
+    title: CPU and GPU resource management
+    summary: CORE · where inference runs
+    minutes: 20
+    explanation: |
+      Ollama uses a GPU when one is available and the model fits in its memory. Otherwise it runs on the CPU. A CPU run is slower, but a small model can still be useful.
+
+      You can limit how many model layers sit on the GPU. This course machine has no NVIDIA GPU, so the local model runs on the CPU.
+    technical: |
+      ```bash
+      # Ask Ollama to keep the model on the CPU
+      set OLLAMA_NUM_GPU=0
+      ```
+
+      In a request, `options.num_gpu` can ask for a number of layers on the GPU. `0` means CPU only.
+
+      Watch memory as well as speed. A model that does not fit will fail to load or will fall back. Start with the small course model before raising the size.
+    real_world: |
+      A laptop demo can run `qwen2.5:0.5b` on the CPU. A shared server with a GPU can serve a larger model to several users. The app should not assume a GPU is present.
+    example_code: |
+      def device(has_gpu, model_fits):
+          if has_gpu and model_fits:
+              return "GPU"
+          return "CPU"
+
+      print(device(False, True))
+      print(device(True, True))
+      print(device(True, False))
+    expected_output: |
+      CPU
+      GPU
+      CPU
+    exercise:
+      instructions: |
+        Write `device(has_gpu)` that **returns** `"GPU"` when `has_gpu` is true, and `"CPU"` otherwise.
+
+        Print `device(False)`.
+      requires: [def]
+      starter_code: |
+        def device(has_gpu):
+            pass
+
+
+        print(device(False))
+      solution: |
+        def device(has_gpu):
+            return "GPU" if has_gpu else "CPU"
+
+
+        print(device(False))
+      check: |
+        expect_call("device", (False,), "CPU")
+        expect_call("device", (True,), "GPU")
+      tests:
+        - expected_output: "CPU"
+
+  # ------------------------------------------------------------------ 105
+  - slug: inference-benchmarking
+    number: 105
+    title: Inference benchmarking
+    summary: ADVANCED · tokens per second
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      A benchmark measures how quickly the model produces a reply. Ollama reports `eval_count`, the number of tokens generated, and `eval_duration`, the time spent generating them in nanoseconds.
+
+      Tokens per second is `eval_count` divided by the duration in seconds. Compare runs on the same machine, with the same model and a similar prompt length.
+    technical: |
+      ```python
+      data = response.json()
+      seconds = data["eval_duration"] / 1_000_000_000
+      rate = data["eval_count"] / seconds
+      print(f"{rate:.1f}")
+      ```
+
+      The first call is often slower because the model has to load. Measure a later call if you want the steady speed. Keep `num_predict` modest so a CPU run finishes promptly.
+    real_world: |
+      Before choosing a model for a chat screen, teams measure tokens per second on the real server. A model that writes good answers but produces two tokens a second will feel stuck to the customer.
+    example_code: |
+      import requests
+
+      response = requests.post(
+          "http://127.0.0.1:11434/api/generate",
+          json={
+              "model": "qwen2.5:0.5b",
+              "prompt": "Say hello.",
+              "stream": False,
+              "options": {"num_predict": 40},
+          },
+          timeout=60,
+      )
+      response.raise_for_status()
+      data = response.json()
+      seconds = data["eval_duration"] / 1_000_000_000
+      rate = data["eval_count"] / seconds
+      print("Tokens:", data["eval_count"])
+      print(f"Speed: {rate:.1f} tokens/s")
+    expected_output: |
+      Tokens: 7
+      Speed: 14.0 tokens/s
+    expected_pattern: 'Tokens: [1-9]\d*\nSpeed: [\d.]+ tokens/s'
+    exercise:
+      instructions: |
+        Write `tokens_per_second()` that calls `/api/generate` for the prompt `Say hello.` with `stream` set to `False`, then **returns** `eval_count / (eval_duration / 1_000_000_000)`.
+
+        Print the result with 1 decimal place.
+      requires: [def, import]
+      starter_code: |
+        import requests
+
+        def tokens_per_second():
+            pass
+
+
+        print(f"{tokens_per_second():.1f}")
+      solution: |
+        import requests
+
+        def tokens_per_second():
+            response = requests.post(
+                "http://127.0.0.1:11434/api/generate",
+                json={
+                    "model": "qwen2.5:0.5b",
+                    "prompt": "Say hello.",
+                    "stream": False,
+                },
+                timeout=60,
+            )
+            response.raise_for_status()
+            data = response.json()
+            return data["eval_count"] / (data["eval_duration"] / 1_000_000_000)
+
+
+        print(f"{tokens_per_second():.1f}")
+      check: |
+        import ollama_lab
+
+        rate = func("tokens_per_second")()
+        assert isinstance(rate, float) and rate > 0, "Return tokens per second as a positive number."
+        call = ollama_lab.calls[-1]
+        assert call["path"] == "/api/generate", "POST to /api/generate."
+        assert call["body"].get("stream") is False, "Set stream to False so the timing fields are in one reply."
+        assert call["timeout"] is not None, "Add a timeout."
+      tests:
+        - pattern: '[\d.]+'

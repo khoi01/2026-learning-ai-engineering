@@ -85,6 +85,27 @@ def test_ollama_practice_model():
     assert result["status"] == "ok" and not result["check_error"]
 
 
+def test_ollama_generate_stream_and_cli():
+    code = (
+        "import requests\n"
+        "reply = requests.post('http://127.0.0.1:11434/api/generate', json={\n"
+        "    'model': 'qwen2.5:0.5b', 'prompt': 'Say hello', 'stream': True,\n"
+        "}, timeout=5)\n"
+        "text = ''.join(__import__('json').loads(line)['response'] for line in reply.text.splitlines() if line)\n"
+        "print(text)\n"
+    )
+    result = executor.execute(code, helpers=["ollama_lab"])
+    assert result["status"] == "ok", result["stderr"]
+    assert "Hello" in result["stdout"]
+
+    cli = executor.execute(
+        "import ollama_lab\nollama_lab.preview_cli()",
+        files={"commands.txt": "ollama pull qwen2.5:0.5b\nollama list\n"},
+        helpers=["ollama_lab"],
+    )
+    assert cli["status"] == "ok" and "qwen2.5:0.5b" in cli["stdout"]
+
+
 def test_git_lab():
     script = ('git init\ngit add .\ngit commit -m "one"\ngit checkout -b side\n'
               'edit app.py more\ngit commit -am "two"\ngit switch main\nedit README.md more\n'

@@ -1,6 +1,6 @@
 # Python Roadmap
 
-A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. Levels 1–9 are included.
+A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. Levels 1–10 are included.
 
 ## Run with Docker
 
@@ -10,7 +10,7 @@ Levels 1–8 use the light stack. This command does not download or start a lang
 docker compose up --build -d
 ```
 
-Level 9 can be studied on that same stack. Chat lessons then use a small practice model, so the code still runs. To answer those lessons with a real local model, start the optional AI profile instead. The first start downloads the model and needs more memory:
+Levels 9 and 10 can be studied on that same stack. Model lessons then use a small practice model, so the code still runs. To answer those lessons with a real local model, start the optional AI profile instead. The first start downloads the model and needs more memory:
 
 ```bash
 docker compose --profile ai up --build -d
@@ -39,7 +39,7 @@ Set these in your shell or in a `.env` file next to `compose.yaml`.
 - `runner` executes learner code. It sits on an internal network with no internet access and no published port, and cannot see the database.
 - `api-relay` is the runner's only route outside. It forwards requests to `jsonplaceholder.typicode.com` and nowhere else.
 
-The `ai` profile adds `ollama`, a one-time model download, and `ollama-relay`. The model stays off the sandbox network. Learner code can only chat through the relay, and only with the configured model.
+The `ai` profile adds `ollama`, a one-time model download, and `ollama-relay`. Ollama is published at `http://127.0.0.1:11434` so you can open `/api/version` in a browser or with curl. The `ollama` command itself runs inside the container: `docker compose --profile ai exec ollama ollama list`. Learner code still reaches the model only through the relay, and only with the configured model. Pulling or deleting models from a lesson stays blocked.
 
 Each run gets a fresh temporary directory and runs as an unprivileged user. Limits are 5 seconds, 128 MB of memory, 16 processes and about 20 KB of output. Lessons that call a web API get 15 seconds. Lessons that chat with a model get 90 seconds. Any leftover processes are killed afterwards. Runs are executed one at a time. See `runner/executor.py` and `compose.yaml` to adjust them.
 
@@ -49,7 +49,7 @@ This setup is meant for local use. The app is bound to `127.0.0.1` on purpose. R
 
 ## Adding lessons
 
-Lessons live in `content/level_*.yaml`. Add a file such as `content/level_10.yaml` with the same structure, then rebuild with `docker compose up --build -d`. Lessons are matched by `slug` on startup, so edits keep existing progress.
+Lessons live in `content/level_*.yaml`. Add a file such as `content/level_11.yaml` with the same structure, then rebuild with `docker compose up --build -d`. Lessons are matched by `slug` on startup, so edits keep existing progress.
 
 ```yaml
 level:
@@ -87,13 +87,14 @@ Further options:
 
 - `expect_call(name, args, expected)` calls a learner's function, and `expect_import("math")` confirms a module was imported.
 - `requires` in an exercise lists constructs the code must use, such as `[for]` or `[nested_if]`. The full list is `CONSTRUCTS` in `app/checker.py`.
-- `example_files` on a lesson and `files` in an exercise map paths like `shop/billing.py` to source code. These supporting files (`.py`, `.txt`, `.csv`, `.json`, `.log`, `.md`, `.cfg`, `.sql`, `.env`, `.env.example`, `.gitignore`, `.html`, `.yaml`, `Dockerfile`) are copied next to `main.py` for each run. A `name.sql` file also creates a SQLite database `name.db`.
+- `example_files` on a lesson and `files` in an exercise map paths like `shop/billing.py` to source code. These supporting files (`.py`, `.txt`, `.csv`, `.json`, `.log`, `.md`, `.cfg`, `.sql`, `.env`, `.env.example`, `.gitignore`, `.html`, `.yaml`, `Dockerfile`, `Modelfile`) are copied next to `main.py` for each run. A `name.sql` file also creates a SQLite database `name.db`.
 - `helpers: [jsonplaceholder]` on a lesson loads a module from `runner/helpers` before each run. It sends `requests` calls for `https://jsonplaceholder.typicode.com` through the `api-relay` service, which forwards only to that host. When the service is unreachable, and in local tests, a bundled snapshot answers instead. These runs get up to 15 seconds. Register new helpers in `app/seed.py`.
 - `helpers: [flask_lab]` skips `app.run()` and shows route errors as short tracebacks. Inside `check`, `from flask_lab import client` gives `client(user)` with `send`, `text`, `json`, `redirect` and `session`.
 - `helpers: [containers]` provides parsers for Dockerfile and Compose files. Docker is never run.
 - `example_edit` on a lesson and `edit` in an exercise let the learner edit another kind of file. `example_edit: {file: Dockerfile, driver: "..."}` saves the editor text under that name and runs the `driver` Python code as `main.py`. An optional `note` there is shown above the editor in place of the driver.
 - `helpers: [git_lab]` provides a small practice version of Git. The real Git program is not installed.
-- `helpers: [ollama_lab]` sends chat requests for `http://127.0.0.1:11434` through `ollama-relay` when the `ai` profile is running. Otherwise a practice model answers. These runs get up to 90 seconds. Checks should inspect `ollama_lab.calls`, because a real model's wording changes.
+- `helpers: [ollama_lab]` sends Ollama requests for `http://127.0.0.1:11434` through `ollama-relay` when the `ai` profile is running. Otherwise a practice model answers. The helper also provides `import ollama`, a small stand-in for the Python SDK, plus a practice command line and a Modelfile reader. These runs get up to 90 seconds. Checks should inspect `ollama_lab.calls`, because a real model's wording changes.
+- Supporting files may also be named `Modelfile`.
 - Third-party packages available to learner code are listed in `runner/requirements.txt`.
 - `files` on a single test case replaces the exercise's files for that case, and `setup` on a test case runs before the shared `check`, typically to set expected values.
 - More helpers inside `check`: `read_file(path)`, `query(db, sql)`, `cls(name, base)`, `make(name, *args)` and `expect_equal(label, actual, expected)`.
