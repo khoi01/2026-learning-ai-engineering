@@ -176,6 +176,13 @@
       [/"[^"]*"?|'[^']*'?/y, "string"],
       [/(?<![\w.:/-])(true|false|null|\d+)\b/y, "number"],
     ],
+    shell: [
+      [/(?<!\S)#.*/y, "comment"],
+      [/(?<=^\s*(\$ )?)[\w-]+/y, "builtin"],
+      [/(?<=git\s+)[\w-]+/y, "keyword"],
+      [/"[^"]*"?|'[^']*'?/y, "string"],
+      [/(?<=\s)--?[a-zA-Z][\w-]*/y, "def"],
+    ],
     html: [
       [/(<!--.*?(-->|$)|\{#.*?(#\}|$))/y, "comment"],
       [/(\{\{.*?(\}\}|$)|\{%.*?(%\}|$))/y, "keyword"],
@@ -189,6 +196,7 @@
     if (file.endsWith("Dockerfile")) return "dockerfile";
     if (file.endsWith(".yaml")) return "yaml";
     if (file.endsWith(".html")) return "html";
+    if (file === "commands.txt") return "shell";
     return "text/plain";
   }
 

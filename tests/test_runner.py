@@ -58,6 +58,21 @@ def test_flask_helper():
     assert result["stdout"] == "" and "ZeroDivisionError" in result["check_error"]
 
 
+def test_git_lab():
+    script = ('git init\ngit add .\ngit commit -m "one"\ngit checkout -b side\n'
+              'edit app.py more\ngit commit -am "two"\ngit switch main\nedit README.md more\n'
+              'git commit -am "three"\ngit merge side\n')
+    code = "import git_lab\ngit_lab.preview()"
+    result = executor.execute(code, files={"commands.txt": script}, helpers=["git_lab"])
+    assert result["stdout"].endswith("Merged side into main\n"), result
+    result = executor.execute(code, files={"commands.txt": "git status"}, helpers=["git_lab"])
+    assert result["status"] == "error" and "git init" in result["stderr"]
+    check = "import git_lab\nassert git_lab.load().history()[0]['message'] == \"Merge branch 'side'\""
+    result = executor.execute(code, mode="check", check=check, files={"commands.txt": script},
+                              helpers=["git_lab"])
+    assert result["status"] == "ok" and not result["check_error"] and not result["stdout"]
+
+
 def test_infinite_loop_times_out():
     result = executor.execute("while True: pass", timeout=1)
     assert result["status"] == "timeout"

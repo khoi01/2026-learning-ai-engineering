@@ -1,6 +1,6 @@
 # Python Roadmap
 
-A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. The 66 lessons of Levels 1–8 are included.
+A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. The 70 lessons of Levels 1–8 are included.
 
 ## Run with Docker
 
@@ -47,7 +47,7 @@ level:
   description: Go beyond the basics.
 tutorials:
   - slug: iterators
-    number: 67
+    number: 71
     title: Iterators
     summary: Iterators and generators
     minutes: 20
@@ -76,11 +76,12 @@ Further options:
 
 - `expect_call(name, args, expected)` calls a learner's function, and `expect_import("math")` confirms a module was imported.
 - `requires` in an exercise lists constructs the code must use, such as `[for]` or `[nested_if]`. The full list is `CONSTRUCTS` in `app/checker.py`.
-- `example_files` on a lesson and `files` in an exercise map paths like `shop/billing.py` to source code. These supporting files (`.py`, `.txt`, `.csv`, `.json`, `.log`, `.md`, `.cfg`, `.sql`, `.env`, `.html`, `.yaml`, `Dockerfile`) are copied next to `main.py` for each run. A `name.sql` file also creates a SQLite database `name.db`.
+- `example_files` on a lesson and `files` in an exercise map paths like `shop/billing.py` to source code. These supporting files (`.py`, `.txt`, `.csv`, `.json`, `.log`, `.md`, `.cfg`, `.sql`, `.env`, `.env.example`, `.gitignore`, `.html`, `.yaml`, `Dockerfile`) are copied next to `main.py` for each run. A `name.sql` file also creates a SQLite database `name.db`.
 - `helpers: [jsonplaceholder]` on a lesson loads a module from `runner/helpers` before each run. It sends `requests` calls for `https://jsonplaceholder.typicode.com` through the `api-relay` service, which forwards only to that host. When the service is unreachable, and in local tests, a bundled snapshot answers instead. These runs get up to 15 seconds. Register new helpers in `app/seed.py`.
 - `helpers: [flask_lab]` skips `app.run()` and shows route errors as short tracebacks. Inside `check`, `from flask_lab import client` gives `client(user)` with `send`, `text`, `json`, `redirect` and `session`.
 - `helpers: [containers]` provides parsers for Dockerfile and Compose files. Docker is never run.
-- `example_edit` on a lesson and `edit` in an exercise let the learner edit another kind of file. `example_edit: {file: Dockerfile, driver: "..."}` saves the editor text under that name and runs the `driver` Python code as `main.py`.
+- `example_edit` on a lesson and `edit` in an exercise let the learner edit another kind of file. `example_edit: {file: Dockerfile, driver: "..."}` saves the editor text under that name and runs the `driver` Python code as `main.py`. An optional `note` there is shown above the editor in place of the driver.
+- `helpers: [git_lab]` provides a small practice version of Git. The real Git program is not installed.
 - Third-party packages available to learner code are listed in `runner/requirements.txt`.
 - `files` on a single test case replaces the exercise's files for that case, and `setup` on a test case runs before the shared `check`, typically to set expected values.
 - More helpers inside `check`: `read_file(path)`, `query(db, sql)`, `cls(name, base)`, `make(name, *args)` and `expect_equal(label, actual, expected)`.

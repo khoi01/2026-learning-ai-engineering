@@ -20,6 +20,8 @@
 {% endif %}
 {% if edit and 'containers' in lesson.get('helpers', []) %}
 <p class="small muted practice-note">You're editing <code>{{ edit.file }}</code>. Run reads the file and summarizes what it describes. Docker itself doesn't run here.</p>
+{% elif edit and edit.note %}
+<p class="small muted practice-note">{{ edit.note }}</p>
 {% elif edit %}
 <p class="small muted practice-note">You're editing <code>{{ edit.file }}</code>. Run uses it with the <code>main.py</code> below.</p>
 <div class="support-files">

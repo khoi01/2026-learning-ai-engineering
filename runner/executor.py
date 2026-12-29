@@ -14,7 +14,7 @@ from pathlib import Path
 
 HARNESS = str(Path(__file__).with_name("harness.py"))
 IS_POSIX = os.name == "posix"
-FILE_RE = re.compile(r"(\w[\w-]*/)*(\.env|Dockerfile|[\w-][\w.-]*\.(py|txt|csv|json|log|md|sql|cfg|html|yaml))")
+FILE_RE = re.compile(r"(\w[\w-]*/)*(\.env|\.env\.example|\.gitignore|Dockerfile|[\w-][\w.-]*\.(py|txt|csv|json|log|md|sql|cfg|html|yaml))")
 HELPERS_DIR = Path(HARNESS).with_name("helpers")
 
 TIMEOUT = float(os.environ.get("RUNNER_TIMEOUT", "5"))

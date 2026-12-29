@@ -1,7 +1,7 @@
 level:
   number: 7
   title: Practical Python Development
-  description: Manage packages and settings, store data in SQLite, call web APIs, and keep code healthy with logging, debugging and tests.
+  description: Manage packages and settings, track changes with Git, store and validate data, call web APIs, and keep code healthy with logging, debugging and tests.
 
 tutorials:
   # ------------------------------------------------------------------ 47
@@ -402,8 +402,342 @@ tutorials:
           setup: 'expected = {"host": "staging", "timeout": 45, "cache": False}'
 
   # ------------------------------------------------------------------ 51
-  - slug: database-connection
+  - slug: project-structure
     number: 51
+    title: Python project structure
+    summary: Organising a whole project
+    minutes: 20
+    explanation: |
+      A real project is more than `.py` files. It also has instructions, a dependency list, settings, tests and sometimes data. Putting each of these in a conventional place means a new teammate, or you in six months, can find things straight away.
+    technical: |
+      ```text
+      notes-app/
+          README.md            # What it is and how to run it
+          requirements.txt     # Dependencies
+          .env                 # Local secrets, never shared
+          .env.example         # Names of required settings, safe to share
+          .gitignore           # Files kept out of version control
+          main.py              # Entry point
+          notes/               # Source package
+              __init__.py
+              config.py        # Reads settings in one place
+              service.py       # The actual logic
+          tests/
+              test_service.py
+          data/
+              sample.csv
+      ```
+
+      - **Root folder:** files that tools and people look for first, such as `README.md` and `requirements.txt`.
+      - **Source package:** all application code, split by responsibility. Many libraries put it under `src/`, as in `src/notes/`.
+      - **`tests/`:** mirrors the source, with files named `test_*.py`.
+      - **One config module:** other modules import settings from it, so nobody scatters `os.getenv` calls everywhere.
+      - **Thin entry point:** `main.py` starts the app and leaves the work to the package.
+      - **Relative paths from the code:** build data paths from the project's location so they work from any folder.
+
+      ```python
+      from pathlib import Path
+      ROOT = Path(__file__).resolve().parent.parent    # From notes/config.py
+      DATA = ROOT / "data" / "sample.csv"
+      ```
+
+      `pyproject.toml` is the modern standard for project metadata, dependencies and tool settings. Many projects use it alongside or instead of `requirements.txt`.
+
+      This separation scales to bigger apps. A typical AI service adds `llm.py` for model calls, `prompts/` for prompt text and `routes/` for API endpoints.
+
+      **Common mistakes:** one giant `main.py`, settings hard-coded in several files, a module and folder with the same name, and absolute paths like `C:\Users\me\data.csv`.
+    real_world: |
+      This site follows the same idea: `app/` holds the code, `tests/` the tests, `content/` the lessons, and `README.md`, `requirements.txt` and `.gitignore` sit at the root. Open-source projects look familiar at a glance because most of them share this layout.
+    example_files:
+      README.md: |
+        # Notes app
+        Run with: python main.py
+      requirements.txt: |
+        python-dotenv==1.2.5
+      .env: |
+        AUTHOR=Aina
+      .env.example: |
+        AUTHOR=your-name
+      .gitignore: |
+        .env
+        .venv/
+      notes/__init__.py: |
+        """Notes application package."""
+      notes/config.py: |
+        import os
+        from pathlib import Path
+        from dotenv import load_dotenv
+
+        ROOT = Path(__file__).resolve().parent.parent
+        load_dotenv(ROOT / ".env")
+
+        AUTHOR = os.getenv("AUTHOR", "anonymous")
+        NOTES_FILE = ROOT / "data" / "notes.txt"
+      notes/service.py: |
+        from notes import config
+
+        def load_notes():
+            lines = config.NOTES_FILE.read_text(encoding="utf-8").splitlines()
+            return [f"{config.AUTHOR}: {line}" for line in lines]
+      data/notes.txt: |
+        Ship the prototype
+        Write docs
+      tests/test_service.py: |
+        from notes.service import load_notes
+
+        def test_two_notes():
+            assert len(load_notes()) == 2
+    example_code: |
+      from pathlib import Path
+      from notes.service import load_notes
+
+
+      def main():
+          print("Project root:", " ".join(sorted(p.name for p in Path(".").iterdir())))
+          for note in load_notes():
+              print(note)
+
+
+      if __name__ == "__main__":
+          main()
+    expected_output: |
+      Project root: .env .env.example .gitignore README.md data main.py notes requirements.txt tests
+      Aina: Ship the prototype
+      Aina: Write docs
+    exercise:
+      instructions: |
+        A teammate dumped every file into one folder. Write a clean layout for this shop project in `layout.txt`, one file path per line, such as `README.md` or `folder/file.py`.
+
+        - At the **root**: `README.md`, `requirements.txt`, `.env.example`, `.gitignore` and `main.py`.
+        - A package folder named `shop` at the root, marked as a package and holding `config.py`, `orders.py` and `payments.py`.
+        - A `tests` folder at the root with a test file for `orders.py` and one for `payments.py`, following the `test_*.py` convention.
+        - `prices.csv` inside a `data` folder at the root.
+      edit:
+        file: layout.txt
+        note: Write one file path per line. Run shows your list as a folder tree.
+        driver: |
+          from pathlib import Path
+
+          tree = {}
+          for line in Path("layout.txt").read_text(encoding="utf-8").splitlines():
+              parts = [p for p in line.strip().replace("\\", "/").removeprefix("./").split("/") if p]
+              node = tree
+              for part in parts:
+                  node = node.setdefault(part, {})
+
+
+          def show(node, depth=1):
+              for name in sorted(node, key=lambda n: (bool(node[n]), n.lower())):
+                  print("    " * depth + name + ("/" if node[name] else ""))
+                  show(node[name], depth + 1)
+
+
+          print("project/")
+          show(tree)
+      starter_code: |
+        README.md
+        requirements.txt
+        main.py
+        config.py
+        orders.py
+        payments.py
+        orders_check.py
+        payments_check.py
+        prices.csv
+      solution: |
+        README.md
+        requirements.txt
+        .env.example
+        .gitignore
+        main.py
+        shop/__init__.py
+        shop/config.py
+        shop/orders.py
+        shop/payments.py
+        tests/test_orders.py
+        tests/test_payments.py
+        data/prices.csv
+      check: |
+        paths = set()
+        for line in read_file("layout.txt").splitlines():
+            path = line.strip().replace("\\", "/").removeprefix("./")
+            if path:
+                paths.add(path)
+
+        top = {p.split("/")[0] for p in paths}
+        if {"project", "my-project", "shop-project"} & top:
+            raise AssertionError("Start paths inside the project, for example 'README.md'.")
+
+        def need(path, hint):
+            assert path in paths, f"Expected '{path}'. {hint}"
+
+        for name in ("README.md", "requirements.txt", ".env.example", ".gitignore", "main.py"):
+            need(name, "This file belongs at the project root.")
+        need("shop/__init__.py", "This marks 'shop' as a package.")
+        for name in ("config.py", "orders.py", "payments.py"):
+            need(f"shop/{name}", "Source modules go in the shop package.")
+            assert name not in paths, f"Remove the leftover '{name}' from the root."
+        for name in ("orders", "payments"):
+            assert any(p.startswith("tests/test_") and name in p.split("/")[-1] and p.endswith(".py") for p in paths), \
+                f"Add a test file for {name} in the tests folder, named like tests/test_{name}.py."
+            assert f"{name}_check.py" not in paths, f"Remove the leftover '{name}_check.py'."
+        need("data/prices.csv", "Data files go in the data folder.")
+        assert "prices.csv" not in paths, "Remove the leftover 'prices.csv' from the root."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 52
+  - slug: git-fundamentals
+    number: 52
+    title: Git fundamentals
+    summary: Commits, branches and merging
+    minutes: 25
+    helpers: [git_lab]
+    explanation: |
+      Git records the history of your project as a series of snapshots called **commits**. You can see what changed and why, go back to a working version, and try an idea on a separate **branch** without disturbing the main code. GitHub and similar sites host Git repositories so that teams can share them.
+    technical: |
+      A change moves through three places: **working folder**, then **staging area**, then **repository**.
+
+      ```bash
+      git init                          # Start a repository here
+      git status                        # What has changed?
+      git diff                          # Show the changed lines
+      git add app.py                    # Stage one file (git add . stages everything)
+      git restore --staged app.py       # Unstage it again
+      git commit -m "Add search"        # Save the staged snapshot
+      git log --oneline                 # List commits
+      ```
+
+      **Branches**
+
+      ```bash
+      git switch -c feature-search      # Create a branch and move to it
+      git add app.py
+      git commit -m "Add search"
+      git switch main                   # Go back to main
+      git merge feature-search          # Bring that work into main
+      git branch                        # List branches
+      ```
+
+      `git checkout -b` and `git checkout` are older forms of `git switch -c` and `git switch`. If two branches changed the same lines, the merge stops with a **conflict** that you resolve by hand.
+
+      **Working with a remote**
+
+      ```bash
+      git clone https://github.com/user/project.git   # Copy an existing repository
+      git remote add origin <url>                     # Link a new local repository
+      git push -u origin main                         # Upload commits
+      git pull                                        # Download and merge others' commits
+      ```
+
+      Teams usually push a branch and open a **pull request** so someone reviews it before merging.
+
+      List files Git should ignore in `.gitignore`, typically `.venv/`, `__pycache__/` and `.env`. Set your identity once with `git config --global user.name "Your Name"` and `git config --global user.email you@example.com`.
+
+      **In this editor** a simplified practice version of Git runs your commands. The folder starts with `README.md`, `app.py` and `.env`, and `edit FILE TEXT` adds a line to a file. For real Git, install it from [git-scm.com](https://git-scm.com).
+
+      **Common mistakes:** committing without staging, vague messages like "stuff", merging while on the wrong branch, and committing secrets. Deleting a committed secret later leaves it in the history, so replace the key.
+    real_world: |
+      Nearly every software team uses Git. Before changing a prompt or a data pipeline, engineers open a branch, commit in small steps and ask for review. If a release breaks, the history shows which commit caused it and makes it easy to undo.
+    example_edit: &git_edit
+      file: commands.txt
+      note: This is a practice version of Git. Write one command per line, and use edit FILE TEXT to change a file.
+      driver: |
+        import git_lab
+        git_lab.preview("commands.txt")
+    example_code: |
+      git init
+      git add README.md app.py
+      git commit -m "Start project"
+
+      git switch -c add-search
+      edit app.py search is added
+      git add app.py
+      git commit -m "Add search"
+
+      git switch main
+      git merge add-search
+      git log --oneline
+    expected_output: |
+      $ git init
+      Initialized empty repository on branch main
+      $ git add README.md app.py
+      $ git commit -m "Start project"
+      [main] Start project
+      $ git switch -c add-search
+      Switched to a new branch 'add-search'
+      $ edit app.py search is added
+      Edited app.py
+      $ git add app.py
+      $ git commit -m "Add search"
+      [add-search] Add search
+      $ git switch main
+      Switched to branch 'main'
+      $ git merge add-search
+      Updated main with the commits from add-search
+      $ git log --oneline
+      Add search
+      Start project
+    exercise:
+      instructions: |
+        The folder contains `README.md`, `app.py` and `.env`. Write the commands to do the following:
+
+        1. Start a repository. The first branch is `main`.
+        2. Make a first commit containing **only** `README.md` and `app.py`. Keep `.env` out of Git completely.
+        3. Create a branch named `docs` and move to it.
+        4. On that branch, change `README.md` with `edit README.md Setup instructions` and commit the change.
+        5. Go back to `main` and merge `docs` into it.
+        6. Add a remote named `origin` with the URL `https://example.com/notes.git` and push `main` to it.
+      edit: *git_edit
+      starter_code: |
+        # See what the folder looks like after you start
+        git init
+        git status
+      solution: |
+        git init
+        git add README.md app.py
+        git commit -m "Add first version"
+
+        git switch -c docs
+        edit README.md Setup instructions
+        git add README.md
+        git commit -m "Add setup instructions"
+
+        git switch main
+        git merge docs
+
+        git remote add origin https://example.com/notes.git
+        git push -u origin main
+      check: |
+        import git_lab
+        try:
+            repo = git_lab.load()
+        except git_lab.GitError as exc:
+            raise AssertionError(f"Error on {exc}")
+        start = git_lab.START_FILES
+        commits = list(repo.commits.values())
+        assert repo.ready, "Start a repository with git init."
+        assert commits, "Make a first commit."
+        assert not any(".env" in c["tree"] for c in commits) and ".env" not in repo.index, \
+            "Keep .env out of Git. Stage README.md and app.py by name."
+        first = commits[0]
+        assert first["branch"] == "main", "Make the first commit on the 'main' branch."
+        assert set(first["tree"]) == {"README.md", "app.py"}, "The first commit should contain README.md and app.py."
+        assert "docs" in repo.branches, "Create a branch named 'docs'."
+        docs = [c for c in commits if c["branch"] == "docs"]
+        assert any(c["tree"].get("README.md") != start["README.md"] for c in docs), \
+            "Edit README.md and commit that change on the 'docs' branch."
+        assert repo.branch == "main", "Switch back to 'main' before merging, and stay there."
+        assert ("docs", "main") in repo.merged, "Merge 'docs' into 'main'."
+        assert repo.remotes.get("origin") == "https://example.com/notes.git", \
+            "Add a remote named origin pointing to https://example.com/notes.git."
+        assert repo.pushed.get("main") == repo.branches["main"], "Push the latest 'main' to origin after merging."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 53
+  - slug: database-connection
+    number: 53
     title: Database connection
     summary: SQLite
     minutes: 25
@@ -521,9 +855,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 52
+  # ------------------------------------------------------------------ 54
   - slug: crud-operations
-    number: 52
+    number: 54
     title: CRUD operations
     summary: Create, Read, Update, Delete
     minutes: 30
@@ -658,9 +992,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 53
+  # ------------------------------------------------------------------ 55
   - slug: http-requests
-    number: 53
+    number: 55
     title: HTTP requests
     summary: requests
     minutes: 25
@@ -775,9 +1109,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 54
+  # ------------------------------------------------------------------ 56
   - slug: rest-api
-    number: 54
+    number: 56
     title: REST API
     summary: GET, POST, PUT, DELETE
     minutes: 25
@@ -913,9 +1247,380 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 55
+  # ------------------------------------------------------------------ 57
+  - slug: pydantic-validation
+    number: 57
+    title: Pydantic data validation
+    summary: BaseModel, Field, ValidationError
+    minutes: 25
+    explanation: |
+      Data from users, APIs and language models is often missing fields or has the wrong types. Type hints alone do not stop that. **Pydantic** reads your type hints and actually checks the data, turning it into a safe object or reporting exactly what is wrong.
+    technical: |
+      ```python
+      from typing import Literal
+      from pydantic import BaseModel, Field, ValidationError   # pip install pydantic
+
+      class Message(BaseModel):
+          role: Literal["user", "assistant"]
+          content: str = Field(min_length=1)
+
+      class ChatRequest(BaseModel):
+          model: str
+          messages: list[Message]
+          temperature: float = Field(default=0.7, ge=0, le=2)
+          user_id: str | None = None       # Optional
+      ```
+
+      Fields without a default are required. Pydantic converts sensible input, so `"0.5"` becomes `0.5`.
+
+      | Constraint | Meaning |
+      |------------|---------|
+      | `gt=0`, `ge=0` | Greater than / greater than or equal to 0 |
+      | `lt=10`, `le=10` | Less than / less than or equal to 10 |
+      | `min_length=1`, `max_length=50` | Length of a string or list |
+      | `Literal["a", "b"]` | Only these exact values |
+
+      **Using models**
+
+      ```python
+      msg = Message(role="user", content="Hi")            # From keyword arguments
+      msg = Message.model_validate({"role": "user", "content": "Hi"})
+      msg = Message.model_validate_json('{"role": "user", "content": "Hi"}')
+
+      msg.content                 # Read a field
+      msg.model_dump()            # Back to a dict
+      msg.model_dump_json()       # Back to a JSON string
+      ```
+
+      **Handling errors**
+
+      ```python
+      try:
+          Message(role="robot", content="")
+      except ValidationError as error:
+          for problem in error.errors():
+              print(problem["loc"], problem["msg"])
+      ```
+
+      For your own rules, add a `@field_validator("field_name")` method, which must sit above `@classmethod`:
+
+      ```python
+      from pydantic import field_validator
+
+      class User(BaseModel):
+          email: str
+
+          @field_validator("email")
+          @classmethod
+          def must_have_at(cls, value):
+              if "@" not in value:
+                  raise ValueError("email needs an @")
+              return value
+      ```
+
+      This lesson uses Pydantic v2. Tutorials showing `.dict()` and `.parse_obj()` are for the old v1.
+
+      **Common mistakes:** forgetting to inherit from `BaseModel`, assuming `str | None` without `= None` makes a field optional, and forgetting to return `value` from a validator.
+    real_world: |
+      AI applications often ask a language model for JSON and then validate the reply with a Pydantic model before trusting it. The same models describe the arguments of tools given to AI agents. Web frameworks use Pydantic to reject bad requests, and many SDKs return Pydantic objects.
+    example_code: |
+      from typing import Literal
+      from pydantic import BaseModel, Field, ValidationError
+
+
+      class Ticket(BaseModel):
+          category: Literal["billing", "bug", "other"]
+          priority: int = Field(ge=1, le=5)
+          summary: str = Field(min_length=3)
+          urgent: bool = False
+
+
+      reply = '{"category": "billing", "priority": "2", "summary": "Charged twice"}'
+      ticket = Ticket.model_validate_json(reply)
+      print(ticket.category, repr(ticket.priority), ticket.urgent)
+      print(ticket.model_dump())
+
+      try:
+          Ticket(category="sales", priority=9, summary="x")
+      except ValidationError as error:
+          print(error.error_count(), "problems")
+          for problem in error.errors():
+              print(" -", problem["loc"][0], problem["type"])
+    expected_output: |
+      billing 2 False
+      {'category': 'billing', 'priority': 2, 'summary': 'Charged twice', 'urgent': False}
+      3 problems
+       - category literal_error
+       - priority less_than_equal
+       - summary string_too_short
+    exercise:
+      instructions: |
+        Validate order data extracted from emails.
+
+        1. `Item` has `name` (a string with at least 1 character) and `quantity` (an integer of 1 or more).
+        2. `Order` has `customer` (a required string), `items` (a list holding at least one `Item`), `speed` (`"standard"` or `"express"`, defaulting to `"standard"`) and `note` (an optional string defaulting to `None`).
+        3. `parse_order(text)` takes a JSON string and returns an `Order`, or `None` if validation fails.
+
+        ```json
+        {"customer": "Aina", "items": [{"name": "Pen", "quantity": 2}]}
+        ```
+      requires: [class, def, import]
+      starter_code: |
+        from typing import Literal
+        from pydantic import BaseModel, Field, ValidationError
+
+
+        class Item(BaseModel):
+            pass
+
+
+        class Order(BaseModel):
+            pass
+
+
+        def parse_order(text):
+            pass
+      solution: |
+        from typing import Literal
+        from pydantic import BaseModel, Field, ValidationError
+
+
+        class Item(BaseModel):
+            name: str = Field(min_length=1)
+            quantity: int = Field(ge=1)
+
+
+        class Order(BaseModel):
+            customer: str
+            items: list[Item] = Field(min_length=1)
+            speed: Literal["standard", "express"] = "standard"
+            note: str | None = None
+
+
+        def parse_order(text):
+            try:
+                return Order.model_validate_json(text)
+            except ValidationError:
+                return None
+      check: |
+        import json
+        from pydantic import BaseModel, ValidationError
+        Item, Order = cls("Item", BaseModel), cls("Order", BaseModel)
+
+        def good(model, data):
+            try:
+                return model.model_validate(data)
+            except ValidationError as exc:
+                raise AssertionError(f"{model.__name__} rejected valid data {data}: {exc.errors()[0]['msg']}")
+
+        def bad(model, data, why):
+            try:
+                model.model_validate(data)
+            except ValidationError:
+                return
+            raise AssertionError(f"{model.__name__} should reject {why}.")
+
+        item = {"name": "Pen", "quantity": 2}
+        expect_equal("Item data", good(Item, {**item, "quantity": "2"}).model_dump(), item)
+        bad(Item, {"name": "", "quantity": 2}, "an empty name")
+        bad(Item, {"name": "Pen", "quantity": 0}, "a quantity of 0")
+        bad(Item, {"name": "Pen"}, "a missing quantity")
+
+        base = {"customer": "Aina", "items": [item]}
+        order = good(Order, base)
+        expect_equal("Order data", order.model_dump(), {**base, "speed": "standard", "note": None})
+        assert isinstance(order.items[0], Item), "Declare items as a list of Item."
+        full = {**base, "speed": "express", "note": "Leave at door"}
+        expect_equal("Order data", good(Order, full).model_dump(), full)
+        bad(Order, {"items": [item]}, "a missing customer")
+        bad(Order, {**base, "items": []}, "an empty items list")
+        bad(Order, {**base, "speed": "teleport"}, "an unknown speed")
+        bad(Order, {**base, "items": [{"name": "Pen", "quantity": -1}]}, "an invalid item")
+
+        result = expect_call("parse_order", (json.dumps(base),), order)
+        assert isinstance(result, Order), "parse_order() should return an Order object."
+        expect_call("parse_order", ('{"customer": "Aina"}',), None)
+        expect_call("parse_order", ("not json",), None)
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 58
+  - slug: async-python
+    number: 58
+    title: Asynchronous Python
+    summary: async, await, asyncio
+    minutes: 25
+    explanation: |
+      Programs spend much of their time waiting for networks, files and databases. Asynchronous code lets one program start several waits and switch between them, much as a cook chops vegetables while the water boils. Ten one-second API calls can then finish in about one second in total.
+    technical: |
+      ```python
+      import asyncio
+
+      async def fetch(name):                 # A coroutine function
+          await asyncio.sleep(1)             # Wait without blocking others
+          return f"data from {name}"
+
+      async def main():
+          first = await fetch("a")           # Wait for one result
+          results = await asyncio.gather(fetch("a"), fetch("b"), fetch("c"))
+
+      asyncio.run(main())                    # Start the event loop
+      ```
+
+      - Calling `fetch("a")` creates a coroutine object. It does nothing until it is awaited or scheduled.
+      - `await` is only allowed inside an `async def`.
+      - `asyncio.gather` runs coroutines **concurrently** and returns results in the order you passed them. Use `await asyncio.gather(*[fetch(n) for n in names])` for a list.
+      - `await asyncio.wait_for(fetch("a"), timeout=2)` raises `TimeoutError` if it takes too long.
+      - In Jupyter notebooks a loop is already running, so write `await main()` directly.
+
+      **Limiting concurrency.** Firing 1,000 requests at once will hit rate limits. A semaphore caps how many run together:
+
+      ```python
+      limit = asyncio.Semaphore(5)
+
+      async def polite_fetch(name):
+          async with limit:
+              return await fetch(name)
+      ```
+
+      Async helps with **waiting**. Heavy computation needs processes instead. Everything you await must cooperate: `time.sleep()` and `requests.get()` block the whole loop. Use `asyncio.sleep()` and an async HTTP client such as `httpx.AsyncClient`.
+
+      **Common mistakes:** forgetting `await`, awaiting calls one by one in a loop and expecting a speed-up, and calling `asyncio.run()` from inside a coroutine.
+    real_world: |
+      Language model calls can take several seconds each, so AI apps send batches concurrently and stream replies token by token with async code. Most AI providers ship an async client, and chat servers use the same approach to serve many users at once.
+    example_code: |
+      import asyncio
+
+
+      async def ask(topic, delay):
+          print("Asking about", topic)
+          await asyncio.sleep(delay)
+          print("Got answer about", topic)
+          return topic.upper()
+
+
+      async def main():
+          # One after another
+          await ask("first", 0.05)
+          await ask("second", 0.05)
+
+          print("-- together --")
+          results = await asyncio.gather(ask("slow", 0.2), ask("fast", 0.05))
+          print(results)
+
+          try:
+              await asyncio.wait_for(ask("sleepy", 5), timeout=0.1)
+          except TimeoutError:
+              print("Gave up waiting")
+
+
+      asyncio.run(main())
+    expected_output: |
+      Asking about first
+      Got answer about first
+      Asking about second
+      Got answer about second
+      -- together --
+      Asking about slow
+      Asking about fast
+      Got answer about fast
+      Got answer about slow
+      ['SLOW', 'FAST']
+      Asking about sleepy
+      Gave up waiting
+    exercise:
+      instructions: |
+        `service.py` provides `await fetch_answer(question)`, a stand-in for a slow AI call. Write two coroutines:
+
+        - `answer_all(questions)` fetches every answer **concurrently** and returns a list of answers in the same order as `questions`.
+        - `answer_within(question, seconds)` returns the answer, or `"timeout"` if it takes longer than `seconds`.
+
+        The checker watches how many calls are running at once.
+      requires: [import]
+      files:
+        service.py: |
+          import asyncio
+
+          active = 0
+          peak = 0
+
+
+          async def fetch_answer(question):
+              global active, peak
+              active += 1
+              peak = max(peak, active)
+              try:
+                  await asyncio.sleep(3 if question == "stuck" else 0.05)
+                  return f"Answer: {question}"
+              finally:
+                  active -= 1
+      starter_code: |
+        import asyncio
+        from service import fetch_answer
+
+
+        async def answer_all(questions):
+            pass
+
+
+        async def answer_within(question, seconds):
+            pass
+
+
+        print(asyncio.run(answer_all(["why", "how"])))
+      solution: |
+        import asyncio
+        from service import fetch_answer
+
+
+        async def answer_all(questions):
+            return list(await asyncio.gather(*(fetch_answer(q) for q in questions)))
+
+
+        async def answer_within(question, seconds):
+            try:
+                return await asyncio.wait_for(fetch_answer(question), timeout=seconds)
+            except TimeoutError:
+                return "timeout"
+
+
+        print(asyncio.run(answer_all(["why", "how"])))
+      check: |
+        import asyncio, inspect, time, service
+
+        def run(name, *args):
+            f = func(name)
+            shown = f"{name}({', '.join(map(repr, args))})"
+            try:
+                pending = f(*args)
+                assert inspect.isawaitable(pending), f"Define {name} with 'async def'."
+                return asyncio.run(_limit(pending))
+            except AssertionError:
+                raise
+            except Exception as exc:
+                raise AssertionError(f"{shown} failed with {type(exc).__name__}: {exc}")
+
+        async def _limit(pending):
+            try:
+                return await asyncio.wait_for(pending, 1.5)
+            except TimeoutError:
+                raise AssertionError("A call took too long. Stop waiting after the given time.")
+
+        questions = ["one", "two", "three", "four"]
+        service.peak = 0
+        expect_equal("answer_all()", run("answer_all", questions), [f"Answer: {q}" for q in questions])
+        assert service.peak == 4, f"Run all the calls concurrently. At most {service.peak} ran at the same time."
+        expect_equal("answer_all([])", run("answer_all", []), [])
+        expect_equal("answer_within('why', 1)", run("answer_within", "why", 1), "Answer: why")
+        started = time.monotonic()
+        expect_equal("answer_within('stuck', 0.1)", run("answer_within", "stuck", 0.1), "timeout")
+        assert time.monotonic() - started < 1, "Use the 'seconds' argument as the time limit."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 59
   - slug: logging
-    number: 55
+    number: 59
     title: Logging
     summary: logging
     minutes: 20
@@ -1012,9 +1717,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 56
+  # ------------------------------------------------------------------ 60
   - slug: debugging
-    number: 56
+    number: 60
     title: Debugging
     summary: VS Code debugger
     minutes: 25
@@ -1093,9 +1798,9 @@ tutorials:
       tests:
         - {}
 
-  # ------------------------------------------------------------------ 57
+  # ------------------------------------------------------------------ 61
   - slug: unit-testing
-    number: 57
+    number: 61
     title: Unit testing
     summary: unittest, pytest
     minutes: 30

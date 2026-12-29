@@ -9,9 +9,9 @@ import yaml
 from .checker import CONSTRUCTS
 
 FILE_RE = re.compile(
-    r"^(\w[\w-]*/)*(\.env|Dockerfile|[\w-][\w.-]*\.(py|txt|csv|json|log|md|sql|cfg|html|yaml))$")
+    r"^(\w[\w-]*/)*(\.env|\.env\.example|\.gitignore|Dockerfile|[\w-][\w.-]*\.(py|txt|csv|json|log|md|sql|cfg|html|yaml))$")
 # Modules in runner/helpers, loaded before main.py runs.
-HELPERS = {"jsonplaceholder", "flask_lab", "containers"}
+HELPERS = {"jsonplaceholder", "flask_lab", "containers", "git_lab"}
 
 REQUIRED = (
     "slug", "number", "title", "summary", "explanation", "technical",
