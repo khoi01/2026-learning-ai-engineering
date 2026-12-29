@@ -1,4 +1,4 @@
-# **AI Engineering Roadmap – Python, Ollama, LangChain, LangGraph & RAG**
+# **From Zero to Hero (AI Engineering) – Python, Ollama, LangChain, LangGraph & RAG**
 
 This fast-track roadmap focuses on building practical AI applications using locally hosted LLMs with Ollama, multilingual embeddings with Sentence Transformers, LangChain for LLM orchestration, and LangGraph for stateful AI workflows.
 
