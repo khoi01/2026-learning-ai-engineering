@@ -53,6 +53,31 @@ def expect_import(module_name):
             elif any(value is v for k, v in vars(module).items() if not k.startswith("__")):
                 ok = True
     assert ok, f"Import '{module_name}' in main.py."
+
+def read_file(path):
+    import os
+    assert os.path.isfile(path), f"Expected your code to create '{path}'."
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+def cls(name, base=None):
+    c = user.get(name)
+    assert isinstance(c, type), f"Define a class called '{name}'."
+    if base is not None:
+        parent = cls(base) if isinstance(base, str) else base
+        assert issubclass(c, parent), f"'{name}' should inherit from '{parent.__name__}'."
+    return c
+
+def make(name, *args):
+    c = cls(name)
+    try:
+        return c(*args)
+    except Exception as exc:
+        shown = ", ".join(repr(a) for a in args)
+        raise AssertionError(f"{name}({shown}) failed with {type(exc).__name__}: {exc}")
+
+def expect_equal(label, actual, expected):
+    assert _same(actual, expected), f"{label} gave {actual!r}, expected {expected!r}."
 """
 
 LOOPS = (ast.For, ast.While)
@@ -90,6 +115,10 @@ def _calls(*names):
     return check
 
 
+def _try_part(attr):
+    return lambda tree: any(isinstance(n, ast.Try) and getattr(n, attr) for n in ast.walk(tree))
+
+
 CONSTRUCTS = {
     "if": (_has(ast.If, ast.IfExp), "Use an if statement in your answer."),
     "elif": (_elif, "Use at least one elif branch."),
@@ -104,6 +133,9 @@ CONSTRUCTS = {
     "def": (_has(ast.FunctionDef), "Define a function with def."),
     "lambda": (_has(ast.Lambda), "Use a lambda in your answer."),
     "import": (_has(ast.Import, ast.ImportFrom), "Use an import statement."),
+    "except": (_try_part("handlers"), "Handle errors with try and except."),
+    "finally": (_try_part("finalbody"), "Add a finally block to your try statement."),
+    "class": (_has(ast.ClassDef), "Define a class with the class keyword."),
 }
 
 
@@ -163,17 +195,22 @@ def check_exercise(exercise, code):
     tests = exercise["tests"]
     check = exercise.get("check", "")
     files = exercise.get("files", {})
-    jobs = [
-        {"code": code, "stdin": str(test.get("stdin", "")), "mode": "check",
-         "check": CHECK_HELPERS + check if check else "", "files": files}
-        for test in tests
-    ]
+    jobs = []
+    for test in tests:
+        # A test case can set up values for the shared check and replace the files.
+        source = "\n".join(part for part in (test.get("setup", ""), check) if part)
+        jobs.append({"code": code, "stdin": str(test.get("stdin", "")), "mode": "check",
+                     "check": CHECK_HELPERS + source if source else "",
+                     "files": {k: v or "" for k, v in test.get("files", files).items()}})
     results = runner_client.execute_batch(jobs)
 
     for number, (test, result) in enumerate(zip(tests, results), start=1):
         context = {"test": number, "total": len(tests)}
         if test.get("stdin"):
             context["stdin"] = str(test["stdin"])
+        if test.get("files") and test["files"] != files:
+            context["files"] = "\n\n".join(
+                f"--- {name} ---\n{text.rstrip()}" for name, text in jobs[number - 1]["files"].items())
         if result["status"] != "ok":
             return _failure("Your code stopped with an error.", output=result["stdout"],
                             error=result["stderr"], **context)

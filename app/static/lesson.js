@@ -154,6 +154,7 @@
       resultBox.append(el("div", "out-label", label), el("pre", `output ${cls}`, value === "" ? "(empty)" : value));
     };
     add("Input used", d.stdin);
+    add("Files used", d.files);
     add("Expected output", d.expected, "expected");
     if (d.output || !d.error) add("Your output", d.output);
     add("Error", d.error, "stderr");

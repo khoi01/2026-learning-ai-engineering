@@ -20,7 +20,9 @@ def test_supporting_files():
     assert executor.execute("import pkg.mod\nprint('ok')", files=files)["stdout"] == "ok\n"
     err = executor.execute("from pkg.mod import boom\nboom()", files=files)["stderr"]
     assert 'File "pkg' in err and "ZeroDivisionError" in err
-    for name in ("../x.py", "/x.py", "main.py"):
+    data = {"in-box/a.1.csv": "x,y\n"}
+    assert executor.execute("print(open('in-box/a.1.csv').read())", files=data)["stdout"].startswith("x,y")
+    for name in ("../x.py", "/x.py", "main.py", "a/../../x.txt", "x.exe", ".env"):
         with pytest.raises(ValueError):
             executor.execute("", files={name: ""})
 

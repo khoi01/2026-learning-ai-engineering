@@ -14,7 +14,7 @@ from pathlib import Path
 
 HARNESS = str(Path(__file__).with_name("harness.py"))
 IS_POSIX = os.name == "posix"
-FILE_RE = re.compile(r"(\w+/)*\w+\.py")
+FILE_RE = re.compile(r"(\w[\w-]*/)*[\w-][\w.-]*\.(py|txt|csv|json|log|md)")
 
 TIMEOUT = float(os.environ.get("RUNNER_TIMEOUT", "5"))
 MEMORY_MB = int(os.environ.get("RUNNER_MEMORY_MB", "128"))

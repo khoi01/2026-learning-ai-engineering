@@ -1,0 +1,680 @@
+level:
+  number: 5
+  title: File Handling and Error Handling
+  description: Read and write text, CSV and JSON files, recover from errors, manage folders and work with dates.
+
+tutorials:
+  # ------------------------------------------------------------------ 31
+  - slug: read-text-files
+    number: 31
+    title: Read text files
+    summary: open(), read()
+    minutes: 20
+    explanation: |
+      Variables disappear when a program ends. Files keep data around, and reading them is how a program loads settings, logs and saved notes. In this editor, sample files are placed next to `main.py` each time your code runs.
+    technical: |
+      ```python
+      with open("notes.txt", "r", encoding="utf-8") as file:
+          content = file.read()
+      ```
+
+      - `"r"` means read mode and is the default.
+      - `encoding="utf-8"` reads text the same way on every operating system.
+      - The `with` block closes the file automatically, even if an error occurs.
+
+      | Way to read | Returns |
+      |-------------|---------|
+      | `file.read()` | The whole file as one string |
+      | `file.readline()` | The next line |
+      | `file.readlines()` | A list of all lines |
+      | `for line in file:` | One line at a time |
+
+      Each line keeps its trailing `\n`. Use `line.strip()` or `content.splitlines()` to drop it.
+
+      **Common mistakes:** reading a file twice in a row returns an empty string the second time, because the reading position is already at the end. A wrong path raises `FileNotFoundError`, and forgetting `strip()` leaves extra blank lines in your output.
+    real_world: |
+      Operations scripts scan server logs for the word `ERROR`. Data pipelines read daily exports from partners, and many tools load lists of banned words, addresses or configuration values from plain text files.
+    example_files:
+      server.log: |
+        INFO Server started
+        ERROR Payment service timeout
+        INFO User logged in
+        ERROR Disk almost full
+    example_code: |
+      with open("server.log", encoding="utf-8") as file:
+          first = file.readline().strip()
+          rest = file.readlines()
+
+      print("First line:", first)
+      print("Lines left:", len(rest))
+
+      with open("server.log", encoding="utf-8") as file:
+          for number, line in enumerate(file, start=1):
+              if line.startswith("ERROR"):
+                  print(f"Line {number}: {line.strip()}")
+    expected_output: |
+      First line: INFO Server started
+      Lines left: 3
+      Line 2: ERROR Payment service timeout
+      Line 4: ERROR Disk almost full
+    exercise:
+      instructions: |
+        `attendance.txt` has one entry per line, either `Present <name>` or `Absent <name>`. Print each present name on its own line, then the count. For the sample file:
+
+        ```text
+        Aina
+        Chen
+        Present today: 2
+        ```
+
+        The checker also runs your code with a different version of the file.
+      files:
+        attendance.txt: "Present Aina\nAbsent Ben\nPresent Chen\n"
+      starter_code: |
+        count = 0
+        # Read attendance.txt and print the report
+
+      solution: |
+        count = 0
+        with open("attendance.txt", encoding="utf-8") as file:
+            for line in file:
+                status, name = line.strip().split()
+                if status == "Present":
+                    print(name)
+                    count += 1
+        print(f"Present today: {count}")
+      tests:
+        - expected_output: "Aina\nChen\nPresent today: 2"
+        - files: {attendance.txt: "Absent Dev\nAbsent Eli\nPresent Fay\nPresent Gus\nPresent Hana\n"}
+          expected_output: "Fay\nGus\nHana\nPresent today: 3"
+
+  # ------------------------------------------------------------------ 32
+  - slug: write-text-files
+    number: 32
+    title: Write text files
+    summary: write()
+    minutes: 20
+    explanation: |
+      Writing to a file saves your program's results so they last after it finishes. The important choice is whether to replace what is already in the file or add to the end of it.
+    technical: |
+      ```python
+      with open("report.txt", "w", encoding="utf-8") as file:
+          file.write("Sales report\n")
+          file.write(f"Total: {250}\n")
+      ```
+
+      | Mode | Behaviour |
+      |------|-----------|
+      | `"w"` | Create the file, or **erase** it and start over |
+      | `"a"` | Append to the end, creating the file if needed |
+      | `"x"` | Create a new file and fail if it exists |
+
+      - `write()` accepts only strings and does **not** add a newline. Add `\n` yourself.
+      - `file.writelines(lines)` writes a list of strings.
+      - `print("text", file=file)` works too and adds the newline.
+
+      Files you create in this editor are deleted after each run, so read them back in the same program to see the result.
+
+      **Common mistakes:** using `"w"` when you meant `"a"` and losing data, calling `file.write(42)` with a number, and opening a file in `"w"` mode inside a loop, which keeps only the last line.
+    real_world: |
+      Applications append lines to log files all day. Scripts generate invoices, email drafts and summary reports as files that people open later or that another system picks up.
+    example_code: |
+      with open("todo.txt", "w", encoding="utf-8") as file:
+          file.write("Buy groceries\n")
+          file.write("Pay bills\n")
+
+      with open("todo.txt", "a", encoding="utf-8") as file:
+          file.writelines(["Call Ahmad\n", "Read a book\n"])
+          print("Tasks planned:", 4, file=file)
+
+      with open("todo.txt", encoding="utf-8") as file:
+          print(file.read(), end="")
+    expected_output: |
+      Buy groceries
+      Pay bills
+      Call Ahmad
+      Read a book
+      Tasks planned: 4
+    exercise:
+      instructions: |
+        Read one visitor name. **Append** it as a new line to `visitors.txt`, keeping the names already there.
+
+        Then read the file and write `summary.txt` containing one line: `Visitors: <count>`. With the sample file and the name `Chen`, `summary.txt` should contain `Visitors: 3`. You do not need to print anything.
+      files:
+        visitors.txt: "Aina\nBen\n"
+      starter_code: |
+        name = input("Name: ")
+        # Update visitors.txt and create summary.txt
+
+      sample_stdin: "Chen"
+      solution: |
+        name = input("Name: ")
+        with open("visitors.txt", "a", encoding="utf-8") as file:
+            file.write(name + "\n")
+
+        with open("visitors.txt", encoding="utf-8") as file:
+            count = len(file.read().splitlines())
+
+        with open("summary.txt", "w", encoding="utf-8") as file:
+            file.write(f"Visitors: {count}\n")
+      check: |
+        names = [line.strip() for line in read_file("visitors.txt").splitlines() if line.strip()]
+        assert names == expected, f"visitors.txt contains {names}, expected {expected}. Append with mode 'a'."
+        assert read_file("summary.txt").strip() == f"Visitors: {len(expected)}", \
+            f"summary.txt should contain 'Visitors: {len(expected)}'."
+      tests:
+        - stdin: "Chen"
+          setup: 'expected = ["Aina", "Ben", "Chen"]'
+        - stdin: "Mei"
+          files: {visitors.txt: "Dev\nEli\nFay\n"}
+          setup: 'expected = ["Dev", "Eli", "Fay", "Mei"]'
+
+  # ------------------------------------------------------------------ 33
+  - slug: csv-files
+    number: 33
+    title: CSV files
+    summary: csv module
+    minutes: 25
+    explanation: |
+      A CSV file is a table stored as text, with commas separating the columns. Almost every spreadsheet and business tool can export one. Python's `csv` module reads and writes these files correctly.
+    technical: |
+      ```python
+      import csv
+
+      with open("sales.csv", newline="", encoding="utf-8") as file:
+          for row in csv.DictReader(file):   # Each row is a dictionary
+              print(row["product"], row["qty"])
+
+      with open("out.csv", "w", newline="", encoding="utf-8") as file:
+          writer = csv.writer(file)
+          writer.writerow(["product", "qty"])
+          writer.writerow(["Pen", 10])
+      ```
+
+      - `csv.reader` gives each row as a list. `csv.DictReader` uses the header row as keys.
+      - `csv.DictWriter` writes dictionaries. Call `writeheader()` first.
+      - Every value read from a CSV is a **string**, so convert numbers yourself.
+      - `newline=""` prevents extra blank lines on Windows.
+
+      Splitting lines on commas by hand breaks when a value contains a comma, such as `"Penang, Malaysia"`.
+
+      **Common mistakes:** doing maths on values without converting them, and misspelling a column name in `DictReader`.
+    real_world: |
+      Finance teams export bank statements as CSV, online shops import product catalogues from CSV, and reporting scripts produce CSV files that colleagues open in Excel.
+    example_files:
+      orders.csv: |
+        customer,city,amount
+        Aina,"George Town, Penang",120
+        Ben,Ipoh,80
+        Chen,Kuching,45
+    example_code: |
+      import csv
+
+      total = 0
+      with open("orders.csv", newline="", encoding="utf-8") as file:
+          for row in csv.DictReader(file):
+              print(f"{row['customer']} ({row['city']}): {row['amount']}")
+              total += int(row["amount"])
+
+      with open("total.csv", "w", newline="", encoding="utf-8") as file:
+          writer = csv.writer(file)
+          writer.writerow(["total"])
+          writer.writerow([total])
+
+      with open("total.csv", encoding="utf-8") as file:
+          print(file.read(), end="")
+    expected_output: |
+      Aina (George Town, Penang): 120
+      Ben (Ipoh): 80
+      Chen (Kuching): 45
+      total
+      245
+    exercise:
+      instructions: |
+        Use the `csv` module to read `stock.csv`, which has the columns `item`, `price` and `qty`. Create `value.csv` with the header `item,value` and one row per item, where value is price times qty. Keep the same order.
+
+        For the sample file, `value.csv` is:
+
+        ```text
+        item,value
+        Pen,20
+        "Mug, large",45
+        ```
+      requires: [import]
+      files:
+        stock.csv: |
+          item,price,qty
+          Pen,2,10
+          "Mug, large",15,3
+      starter_code: |
+        import csv
+
+        # Read stock.csv and write value.csv
+
+      solution: |
+        import csv
+
+        with open("stock.csv", newline="", encoding="utf-8") as file:
+            rows = list(csv.DictReader(file))
+
+        with open("value.csv", "w", newline="", encoding="utf-8") as file:
+            writer = csv.writer(file)
+            writer.writerow(["item", "value"])
+            for row in rows:
+                writer.writerow([row["item"], int(row["price"]) * int(row["qty"])])
+      check: |
+        import csv, io
+        source = list(csv.DictReader(io.StringIO(read_file("stock.csv"))))
+        rows = [r for r in csv.reader(io.StringIO(read_file("value.csv"))) if r]
+        assert rows and rows[0] == ["item", "value"], "The first row of value.csv should be item,value."
+        expected = [(r["item"], int(r["price"]) * int(r["qty"])) for r in source]
+        try:
+            got = [(r[0], float(r[1])) for r in rows[1:]]
+        except (IndexError, ValueError):
+            raise AssertionError("Each row of value.csv needs an item and a numeric value.")
+        assert got == expected, f"value.csv has {rows[1:]}, expected {[list(e) for e in expected]}."
+      tests:
+        - {}
+        - files: {stock.csv: "item,price,qty\nLamp,60,2\nDesk,300,1\nChair,150,0\n"}
+
+  # ------------------------------------------------------------------ 34
+  - slug: json-files
+    number: 34
+    title: JSON files
+    summary: json module
+    minutes: 20
+    explanation: |
+      JSON is a text format for structured data. It looks a lot like Python dictionaries and lists, and nearly every programming language understands it. That makes it the standard way for apps to exchange data.
+    technical: |
+      ```python
+      import json
+
+      with open("user.json", encoding="utf-8") as file:
+          user = json.load(file)              # File to Python
+
+      with open("user.json", "w", encoding="utf-8") as file:
+          json.dump(user, file, indent=2)     # Python to file
+
+      text = json.dumps(user)                 # Python to string
+      again = json.loads(text)                # String to Python
+      ```
+
+      | JSON | Python |
+      |------|--------|
+      | object `{}` | `dict` |
+      | array `[]` | `list` |
+      | `true` / `false` | `True` / `False` |
+      | `null` | `None` |
+
+      Unlike CSV, JSON keeps numbers as numbers. `indent=2` makes the output readable.
+
+      **Common mistakes:** mixing up `load` (files) and `loads` (strings), writing JSON with single quotes or trailing commas, and trying to save a set, which JSON cannot represent. Convert sets to lists first.
+    real_world: |
+      Web and mobile apps talk to servers in JSON. Apps store user settings in JSON files, and configuration for many developer tools is written in it.
+    example_files:
+      profile.json: |
+        {"name": "Aina", "active": true, "manager": null, "skills": ["python", "sql"]}
+    example_code: |
+      import json
+
+      with open("profile.json", encoding="utf-8") as file:
+          profile = json.load(file)
+
+      print(profile["name"], profile["active"], profile["manager"])
+      profile["skills"].append("docker")
+
+      with open("updated.json", "w", encoding="utf-8") as file:
+          json.dump(profile, file, indent=2)
+
+      print(json.dumps({"skills": profile["skills"], "active": False}))
+      print(json.loads('{"count": 3}')["count"] + 1)
+    expected_output: |
+      Aina True None
+      {"skills": ["python", "sql", "docker"], "active": false}
+      4
+    exercise:
+      instructions: |
+        `tasks.json` holds a list of tasks, each with `"title"` and `"done"`.
+
+        1. Print the title of every unfinished task, one per line.
+        2. Write `stats.json` containing `{"total": <all tasks>, "done": <finished tasks>}`.
+      requires: [import]
+      files:
+        tasks.json: |
+          [{"title": "Email client", "done": true},
+           {"title": "Fix login", "done": false},
+           {"title": "Write docs", "done": false}]
+      starter_code: |
+        import json
+
+        # Load tasks.json, print open tasks and save stats.json
+
+      solution: |
+        import json
+
+        with open("tasks.json", encoding="utf-8") as file:
+            tasks = json.load(file)
+
+        done = 0
+        for task in tasks:
+            if task["done"]:
+                done += 1
+            else:
+                print(task["title"])
+
+        with open("stats.json", "w", encoding="utf-8") as file:
+            json.dump({"total": len(tasks), "done": done}, file)
+      check: |
+        import json
+        tasks = json.loads(read_file("tasks.json"))
+        expected = {"total": len(tasks), "done": sum(t["done"] for t in tasks)}
+        try:
+            stats = json.loads(read_file("stats.json"))
+        except ValueError:
+            raise AssertionError("stats.json is not valid JSON. Use json.dump().")
+        expect_equal("stats.json", stats, expected)
+      tests:
+        - expected_output: "Fix login\nWrite docs"
+        - files: {tasks.json: '[{"title": "Deploy", "done": false}, {"title": "Test", "done": true}]'}
+          expected_output: "Deploy"
+
+  # ------------------------------------------------------------------ 35
+  - slug: exception-handling
+    number: 35
+    title: Exception handling
+    summary: try, except, finally
+    minutes: 25
+    explanation: |
+      Things go wrong at run time. A file is missing, or a user types letters where a number belongs. Python reports this by raising an **exception**. Handling exceptions lets your program respond sensibly instead of crashing.
+    technical: |
+      ```python
+      try:
+          number = int(text)          # Code that might fail
+      except ValueError:
+          print("Not a number")       # Runs if that error happened
+      else:
+          print("Got", number)        # Runs if nothing failed
+      finally:
+          print("Finished")           # Always runs
+      ```
+
+      | Exception | Typical cause |
+      |-----------|---------------|
+      | `ValueError` | Right type, bad value: `int("abc")` |
+      | `TypeError` | Wrong type: `"a" + 1` |
+      | `KeyError` | Missing dictionary key |
+      | `ZeroDivisionError` | Dividing by zero |
+      | `FileNotFoundError` | Opening a missing file |
+
+      - `except ValueError as error:` gives you the error message.
+      - `raise ValueError("Age cannot be negative")` signals a problem yourself.
+      - `else` and `finally` are optional.
+
+      **Common mistakes:** a bare `except:` or `except Exception: pass` hides real bugs. Catch the specific errors you expect, and keep only the risky lines inside `try`.
+    real_world: |
+      A form asks again when the input is invalid. An import job skips a broken record and logs it. `finally` releases resources such as database connections whether the work succeeded or not.
+    example_code: |
+      def share(bill, people):
+          try:
+              amount = int(bill) / int(people)
+          except ValueError:
+              print(f"Invalid input: {bill!r}, {people!r}")
+          except ZeroDivisionError:
+              print("Need at least one person")
+          else:
+              print(f"Each pays {amount:.2f}")
+          finally:
+              print("--")
+
+
+      share("90", "3")
+      share("ninety", "3")
+      share("90", "0")
+
+      try:
+          open("missing.txt")
+      except FileNotFoundError:
+          print("missing.txt was not found")
+    expected_output: |
+      Each pays 30.00
+      --
+      Invalid input: 'ninety', '3'
+      --
+      Need at least one person
+      --
+      missing.txt was not found
+    exercise:
+      instructions: |
+        Read one line of comma-separated values. Add up the valid whole numbers and count the invalid ones with `try`/`except`. Use a `finally` block to count how many values were checked. For `10,abc,5`:
+
+        ```text
+        Total: 15
+        Invalid: 1
+        Checked: 3
+        ```
+      requires: [except, finally]
+      starter_code: |
+        values = input("Values: ").split(",")
+        total = invalid = checked = 0
+
+        for value in values:
+            total += int(value)
+
+        print(f"Total: {total}")
+        print(f"Invalid: {invalid}")
+        print(f"Checked: {checked}")
+      sample_stdin: "10,abc,5"
+      solution: |
+        values = input("Values: ").split(",")
+        total = invalid = checked = 0
+
+        for value in values:
+            try:
+                total += int(value)
+            except ValueError:
+                invalid += 1
+            finally:
+                checked += 1
+
+        print(f"Total: {total}")
+        print(f"Invalid: {invalid}")
+        print(f"Checked: {checked}")
+      tests:
+        - {stdin: "10,abc,5", expected_output: "Total: 15\nInvalid: 1\nChecked: 3"}
+        - {stdin: "x,y", expected_output: "Total: 0\nInvalid: 2\nChecked: 2"}
+        - {stdin: "7,8,9,10", expected_output: "Total: 34\nInvalid: 0\nChecked: 4"}
+
+  # ------------------------------------------------------------------ 36
+  - slug: file-and-directory-management
+    number: 36
+    title: File and directory management
+    summary: os, pathlib
+    minutes: 25
+    explanation: |
+      Programs often need to work with the files themselves: find every report in a folder, create a new directory, or rename and delete old files. Python has two modules for this, the older `os` and the more modern `pathlib`.
+    technical: |
+      | Task | `pathlib` | `os` |
+      |------|-----------|------|
+      | Join a path | `Path("data") / "a.txt"` | `os.path.join("data", "a.txt")` |
+      | Check existence | `path.exists()` | `os.path.exists(p)` |
+      | Create a folder | `path.mkdir(exist_ok=True)` | `os.makedirs(p, exist_ok=True)` |
+      | List contents | `path.iterdir()` | `os.listdir(p)` |
+      | Rename or move | `path.rename(new)` | `os.rename(p, new)` |
+      | Delete a file | `path.unlink()` | `os.remove(p)` |
+
+      ```python
+      from pathlib import Path
+
+      path = Path("reports") / "june.csv"
+      path.name, path.stem, path.suffix     # "june.csv", "june", ".csv"
+      Path("reports").glob("*.csv")         # Matching files
+      path.write_text("hello")              # Quick write
+      path.read_text()                      # Quick read
+      ```
+
+      `path.as_posix()` shows a path with forward slashes on every system. `shutil` complements these tools with `shutil.copy()` and `shutil.rmtree()`. The order from `iterdir()` and `glob()` is not guaranteed, so sort it when order matters.
+
+      **Common mistakes:** gluing paths together with `+`, which makes mistakes with slashes likely, and calling `mkdir()` on an existing folder without `exist_ok=True`. Deleted files do not go to the recycle bin, so print the list before you delete anything.
+    real_world: |
+      Automation scripts sort downloads into folders by file type, rename hundreds of photos at once, create dated backup folders and clear out old temporary files.
+    example_files:
+      inbox/invoice.csv: "id,total\n1,50\n"
+      inbox/readme.txt: "Quarterly files\n"
+      inbox/sales.csv: "id,total\n2,90\n"
+    example_code: |
+      import os
+      from pathlib import Path
+
+      inbox = Path("inbox")
+      print(sorted(os.listdir(inbox)))
+
+      archive = Path("archive")
+      archive.mkdir(exist_ok=True)
+
+      for report in sorted(inbox.glob("*.csv")):
+          target = archive / f"2026_{report.name}"
+          report.rename(target)
+          print("Moved to", target.as_posix())
+
+      (inbox / "readme.txt").unlink()
+      print((inbox / "readme.txt").exists())
+    expected_output: |
+      ['invoice.csv', 'readme.txt', 'sales.csv']
+      Moved to archive/2026_invoice.csv
+      Moved to archive/2026_sales.csv
+      False
+    exercise:
+      instructions: |
+        Tidy the `downloads` folder:
+
+        1. Print the names of the `.csv` files in alphabetical order, one per line.
+        2. Create a folder called `data` next to `downloads`.
+        3. Move those `.csv` files into `data`, keeping their names.
+        4. Delete every `.log` file and leave all other files where they are.
+      requires: [import]
+      files:
+        downloads/sales.csv: "id\n1\n"
+        downloads/costs.csv: "id\n2\n"
+        downloads/debug.log: "trace\n"
+        downloads/notes.txt: "keep me\n"
+      starter_code: |
+        from pathlib import Path
+
+        downloads = Path("downloads")
+        # Tidy the folder
+
+      solution: |
+        from pathlib import Path
+
+        downloads = Path("downloads")
+        data = Path("data")
+        data.mkdir(exist_ok=True)
+
+        for path in sorted(downloads.glob("*.csv")):
+            print(path.name)
+            path.rename(data / path.name)
+
+        for path in downloads.glob("*.log"):
+            path.unlink()
+      check: |
+        from pathlib import Path
+        left = sorted(p.name for p in Path("downloads").iterdir())
+        assert Path("data").is_dir(), "Create a folder called 'data' next to 'downloads'."
+        moved = sorted(p.name for p in Path("data").iterdir())
+        assert not any(n.endswith(".log") for n in left), "Delete the .log files in downloads."
+        expect_equal("The contents of data/", moved, expected_csv)
+        expect_equal("The contents of downloads/", left, [keep])
+      tests:
+        - setup: 'expected_csv, keep = ["costs.csv", "sales.csv"], "notes.txt"'
+          expected_output: "costs.csv\nsales.csv"
+        - files:
+            downloads/c.csv: "3\n"
+            downloads/a.csv: "1\n"
+            downloads/b.csv: "2\n"
+            downloads/todo.md: "keep\n"
+            downloads/error.log: "boom\n"
+          setup: 'expected_csv, keep = ["a.csv", "b.csv", "c.csv"], "todo.md"'
+          expected_output: "a.csv\nb.csv\nc.csv"
+
+  # ------------------------------------------------------------------ 37
+  - slug: date-and-time
+    number: 37
+    title: Date and time
+    summary: datetime
+    minutes: 25
+    explanation: |
+      Dates are awkward to handle as plain text or numbers. Months have different lengths and leap years get in the way. The `datetime` module understands the calendar, so you can compare dates, add days and format them for people to read.
+    technical: |
+      ```python
+      from datetime import date, datetime, timedelta
+
+      today = date.today()
+      now = datetime.now()
+      launch = date(2026, 3, 15)          # year, month, day
+
+      deadline = launch + timedelta(days=30)
+      gap = (deadline - launch).days      # 30
+      ```
+
+      - `strptime(text, format)` **parses** text into a datetime. Add `.date()` to drop the time.
+      - `strftime(format)` **formats** a date as text.
+      - `date.fromisoformat("2026-03-15")` reads the standard ISO form.
+
+      | Code | Meaning | Example |
+      |------|---------|---------|
+      | `%Y` | Four-digit year | `2026` |
+      | `%m` | Month number | `03` |
+      | `%d` | Day | `15` |
+      | `%B` / `%A` | Month / weekday name | `March` / `Sunday` |
+      | `%H:%M` | Hours and minutes | `14:05` |
+
+      **Common mistakes:** confusing `%m` (month) with `%M` (minute), using the wrong case such as `%D`, and a format that does not match the text, which raises `ValueError`.
+    real_world: |
+      Libraries calculate due dates and late fees, subscription services work out renewal dates, and logs record exactly when each event happened. Reports group sales by day, week or month.
+    example_code: |
+      from datetime import datetime, timedelta
+
+      borrowed = datetime.strptime("20/01/2026", "%d/%m/%Y").date()
+      returned = datetime.strptime("2026-02-07", "%Y-%m-%d").date()
+
+      due = borrowed + timedelta(days=14)
+      print("Due:", due.strftime("%A, %d %B %Y"))
+
+      late = (returned - due).days
+      print(f"Returned {late} days late")
+
+      meeting = datetime(2026, 1, 20, 14, 30) + timedelta(hours=2)
+      print("Meeting ends at", meeting.strftime("%H:%M"))
+    expected_output: |
+      Due: Tuesday, 03 February 2026
+      Returned 4 days late
+      Meeting ends at 16:30
+    exercise:
+      instructions: |
+        Read a project **start date** in `YYYY-MM-DD` form, then the **number of days** it takes. Print the end date as `DD/MM/YYYY` and the name of that weekday. For `2026-01-30` and `5`:
+
+        ```text
+        Ends: 04/02/2026
+        Day: Wednesday
+        ```
+      requires: [import]
+      starter_code: |
+        from datetime import date, timedelta
+
+        start_text = input("Start: ")
+        days = int(input("Days: "))
+        # Work out and print the end date
+
+      sample_stdin: "2026-01-30\n5"
+      solution: |
+        from datetime import date, timedelta
+
+        start = date.fromisoformat(input("Start: "))
+        end = start + timedelta(days=int(input("Days: ")))
+        print("Ends:", end.strftime("%d/%m/%Y"))
+        print("Day:", end.strftime("%A"))
+      tests:
+        - {stdin: "2026-01-30\n5", expected_output: "Ends: 04/02/2026\nDay: Wednesday"}
+        - {stdin: "2028-02-27\n2", expected_output: "Ends: 29/02/2028\nDay: Tuesday"}
+        - {stdin: "2026-12-25\n10", expected_output: "Ends: 04/01/2027\nDay: Monday"}
+   

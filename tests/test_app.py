@@ -38,7 +38,7 @@ def test_login_logout_and_validation(client, app):
 
 def test_lessons_render_and_hide_solutions(client):
     lessons = client.get("/api/tutorials").get_json()["tutorials"]
-    assert [item["number"] for item in lessons] == list(range(1, 31))
+    assert [item["number"] for item in lessons] == list(range(1, 46))
     for item in lessons:
         assert client.get(f"/learn/{item['slug']}").status_code == 200
     detail = client.get(LESSON).get_json()
@@ -113,6 +113,12 @@ def test_structure_and_function_checks(client):
     code = "def welcome(name, title='Guest'):\n    return 'Welcome, Guest ' + name"
     resp = client.send("POST", url, {"code": code}).get_json()
     assert not resp["passed"] and "Dr Lee" in resp["message"]
+
+
+def test_per_test_files(client):
+    code = "print('Aina\\nChen\\nPresent today: 2')"
+    resp = client.send("POST", "/api/tutorials/read-text-files/exercise/check", {"code": code}).get_json()
+    assert not resp["passed"] and "Present Fay" in resp["details"]["files"]
 
 
 def test_old_database_is_migrated(tmp_path):

@@ -1,0 +1,810 @@
+level:
+  number: 6
+  title: Object-Oriented Programming (OOP)
+  description: Model real things with classes and objects, and share behaviour through inheritance, polymorphism and abstraction.
+
+tutorials:
+  # ------------------------------------------------------------------ 38
+  - slug: classes-and-objects
+    number: 38
+    title: Classes and objects
+    summary: class
+    minutes: 15
+    explanation: |
+      Object-oriented programming groups related data and actions into one unit called an **object**. A **class** is the blueprint for that kind of object. One `Book` blueprint can produce as many book objects as you need, each with its own details.
+    technical: |
+      ```python
+      class Book:
+          pass
+
+      first = Book()            # Create an object, also called an instance
+      first.title = "Dune"      # Attach data with a dot
+      print(first.title)
+      ```
+
+      - Class names use `PascalCase`, such as `BankAccount`.
+      - Calling the class with brackets creates a new object.
+      - Each object is separate, even when two objects come from the same class.
+      - `type(first)` shows the class, and `isinstance(first, Book)` checks it.
+
+      You have been using objects all along: `"text".upper()` works because every string is an object of class `str`.
+
+      **Common mistakes:** `first = Book` without brackets refers to the class itself, and reading an attribute that was never set raises an `AttributeError`. Setting attributes one by one after creation is clumsy. The next lesson fixes that.
+    real_world: |
+      An online shop models `Customer`, `Product` and `Order`. A game models `Player` and `Enemy`. Web frameworks represent each database table as a class and each row as an object.
+    example_code: |
+      class Book:
+          """A book in the library."""
+
+
+      first = Book()
+      first.title = "Dune"
+      first.pages = 412
+
+      second = Book()
+      second.title = "Emma"
+      second.pages = 474
+
+      print(first.title, first.pages)
+      print(second.title, second.pages)
+      print(type(first).__name__, isinstance(second, Book))
+    expected_output: |
+      Dune 412
+      Emma 474
+      Book True
+    exercise:
+      instructions: |
+        Define a class called `Student`. Create one object named `student` and give it a `name` attribute set to `"Aina"` and a `year` attribute set to `2`. Then print `Aina, year 2`.
+      requires: [class]
+      starter_code: |
+        # Define Student and create an object
+
+      solution: |
+        class Student:
+            pass
+
+
+        student = Student()
+        student.name = "Aina"
+        student.year = 2
+        print(f"{student.name}, year {student.year}")
+      check: |
+        Student = cls("Student")
+        s = var("student")
+        assert isinstance(s, Student), "'student' should be a Student object. Did you write Student()?"
+        expect_equal("student.name", getattr(s, "name", None), "Aina")
+        expect_equal("student.year", getattr(s, "year", None), 2)
+      tests:
+        - expected_output: "Aina, year 2"
+
+  # ------------------------------------------------------------------ 39
+  - slug: constructors
+    number: 39
+    title: Constructors
+    summary: __init__()
+    minutes: 20
+    explanation: |
+      A constructor is the setup step that runs automatically whenever an object is created. In Python it is the `__init__()` method. It makes sure every object starts with the data it needs.
+    technical: |
+      ```python
+      class Book:
+          def __init__(self, title, pages=100):
+              self.title = title
+              self.pages = pages
+
+      book = Book("Dune", 412)
+      print(book.title)
+      ```
+
+      - `__init__` has two underscores on each side.
+      - `self` is the object being created. Python passes it for you.
+      - `self.title = title` stores the parameter on the object.
+      - Defaults and keyword arguments work as in any function.
+      - `__init__` should not return a value.
+
+      **Common mistakes:** misspelling `__init__` as `_init_` or `__int__`, leaving out `self`, and writing `title = title`, which only creates a local variable.
+    real_world: |
+      Creating an `Order(customer, total)` object guarantees that no order exists without a customer and a total. In a database library, `Connection(host, port)` sets everything up before the connection is used.
+    example_code: |
+      class Order:
+          def __init__(self, customer, total, status="pending"):
+              self.customer = customer
+              self.total = total
+              self.status = status
+              print(f"Created order for {self.customer}")
+
+
+      a = Order("Aina", 120)
+      b = Order("Ben", 45, status="paid")
+      print(a.customer, a.status)
+      print(b.customer, b.status)
+    expected_output: |
+      Created order for Aina
+      Created order for Ben
+      Aina pending
+      Ben paid
+    exercise:
+      instructions: |
+        Write a class `Employee`. Its constructor takes `name`, `role` and an optional `salary` that defaults to `3000`, and stores each under the same name. The checker creates its own employees.
+      requires: [class]
+      starter_code: |
+        class Employee:
+            pass
+
+      solution: |
+        class Employee:
+            def __init__(self, name, role, salary=3000):
+                self.name = name
+                self.role = role
+                self.salary = salary
+      check: |
+        e = make("Employee", "Aina", "Analyst")
+        expect_equal("employee.name", getattr(e, "name", None), "Aina")
+        expect_equal("employee.role", getattr(e, "role", None), "Analyst")
+        expect_equal("The default salary", getattr(e, "salary", None), 3000)
+        other = make("Employee", "Ben", "Lead", 7000)
+        expect_equal("employee.salary", other.salary, 7000)
+        expect_equal("The first employee's name", e.name, "Aina")
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 40
+  - slug: attributes
+    number: 40
+    title: Attributes
+    summary: Object properties
+    minutes: 20
+    explanation: |
+      Attributes are the pieces of data an object carries. Most belong to one object only, like a car's colour. Some are shared by every object of the class, like the number of wheels all cars of that model have.
+    technical: |
+      ```python
+      class Car:
+          wheels = 4                    # Class attribute, shared
+
+          def __init__(self, colour):
+              self.colour = colour      # Instance attribute, per object
+
+      car = Car("red")
+      car.colour = "blue"               # Change it
+      print(Car.wheels, car.wheels)     # 4 4
+      ```
+
+      - Instance attributes are assigned on `self`. Class attributes are defined directly in the class body.
+      - Reading `car.wheels` checks the object first and then the class.
+      - Assigning `car.wheels = 3` creates a new instance attribute that hides the class one for that object only.
+
+      Useful helpers: `getattr(obj, "name", default)`, `hasattr(obj, "name")` and `obj.__dict__`.
+
+      **Common mistakes:** putting a list or dictionary at class level when each object should have its own. All objects would then share that one list.
+    real_world: |
+      A `BankAccount` holds its owner and balance as instance attributes. The bank's name or interest rate can be a class attribute, shared by every account and changed in one place.
+    example_code: |
+      class Account:
+          bank = "Metro Bank"
+          opened = 0
+
+          def __init__(self, owner, balance=0):
+              self.owner = owner
+              self.balance = balance
+              Account.opened += 1
+
+
+      a = Account("Aina", 500)
+      b = Account("Ben")
+      b.balance += 75
+
+      print(a.owner, a.balance, a.bank)
+      print(b.owner, b.balance, b.bank)
+      print("Accounts opened:", Account.opened)
+      print(a.__dict__)
+    expected_output: |
+      Aina 500 Metro Bank
+      Ben 75 Metro Bank
+      Accounts opened: 2
+      {'owner': 'Aina', 'balance': 500}
+    exercise:
+      instructions: |
+        Complete the `Ticket` class:
+
+        - Add a **class attribute** `venue` set to `"City Hall"`.
+        - The constructor takes `seat` and stores it.
+        - Each ticket gets its **own** empty list called `extras`.
+      requires: [class]
+      starter_code: |
+        class Ticket:
+            extras = []
+
+            def __init__(self, seat):
+                self.seat = seat
+
+      solution: |
+        class Ticket:
+            venue = "City Hall"
+
+            def __init__(self, seat):
+                self.seat = seat
+                self.extras = []
+      check: |
+        Ticket = cls("Ticket")
+        assert vars(Ticket).get("venue") == "City Hall", "Define venue = 'City Hall' directly inside the class."
+        t1, t2 = make("Ticket", "A1"), make("Ticket", "B7")
+        expect_equal("ticket.seat", getattr(t1, "seat", None), "A1")
+        expect_equal("ticket.extras", getattr(t1, "extras", None), [])
+        t1.extras.append("drink")
+        assert t2.extras == [], "Each ticket needs its own extras list. Create it in __init__."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 41
+  - slug: methods
+    number: 41
+    title: Methods
+    summary: Object behaviour
+    minutes: 20
+    explanation: |
+      Methods are functions that belong to a class. They describe what an object can do, and they can read and change that object's own attributes.
+    technical: |
+      ```python
+      class Counter:
+          def __init__(self):
+              self.value = 0
+
+          def add(self, amount=1):
+              self.value += amount
+
+          def reset_and_report(self):
+              old = self.value
+              self.value = 0
+              return old
+
+          def __str__(self):               # Used by print() and str()
+              return f"Counter({self.value})"
+
+      c = Counter()
+      c.add(5)                             # Same as Counter.add(c, 5)
+      ```
+
+      - The first parameter of an instance method is `self`.
+      - One method can call another with `self.other()`.
+      - `__str__` gives an object a readable text form.
+
+      **Common mistakes:** forgetting `self` in the definition causes `takes 0 positional arguments but 1 was given`. Forgetting `self.` inside the body refers to an unrelated local name.
+    real_world: |
+      A `ShoppingCart` object offers `add_item()` and `total()`. A `User` object might offer `check_password()`. Keeping behaviour beside the data it uses makes the rest of the program simpler to read.
+    example_code: |
+      class Wallet:
+          def __init__(self, owner, balance):
+              self.owner = owner
+              self.balance = balance
+
+          def deposit(self, amount):
+              self.balance += amount
+
+          def pay(self, amount):
+              if amount > self.balance:
+                  return False
+              self.balance -= amount
+              return True
+
+          def __str__(self):
+              return f"{self.owner}'s wallet: RM {self.balance}"
+
+
+      wallet = Wallet("Aina", 50)
+      wallet.deposit(20)
+      print(wallet.pay(30))
+      print(wallet.pay(100))
+      print(wallet)
+    expected_output: |
+      True
+      False
+      Aina's wallet: RM 40
+    exercise:
+      instructions: |
+        Add these methods to `Cart`, whose `items` list holds prices:
+
+        - `add(price)` appends a price.
+        - `total()` returns the sum of the prices.
+        - `clear()` empties the cart.
+        - `__str__()` returns text like `Cart with 2 items`.
+      requires: [class]
+      starter_code: |
+        class Cart:
+            def __init__(self):
+                self.items = []
+
+            # Add the methods here
+
+      solution: |
+        class Cart:
+            def __init__(self):
+                self.items = []
+
+            def add(self, price):
+                self.items.append(price)
+
+            def total(self):
+                return sum(self.items)
+
+            def clear(self):
+                self.items = []
+
+            def __str__(self):
+                return f"Cart with {len(self.items)} items"
+      check: |
+        cart, other = make("Cart"), make("Cart")
+        cart.add(15)
+        cart.add(25)
+        expect_equal("cart.items", cart.items, [15, 25])
+        expect_equal("cart.total()", cart.total(), 40)
+        expect_equal("str(cart)", str(cart), "Cart with 2 items")
+        expect_equal("A second cart's total()", other.total(), 0)
+        cart.clear()
+        expect_equal("cart.items after clear()", list(cart.items), [])
+        expect_equal("str(cart)", str(cart), "Cart with 0 items")
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 42
+  - slug: inheritance
+    number: 42
+    title: Inheritance
+    summary: Parent and child classes
+    minutes: 25
+    explanation: |
+      Inheritance lets a new class build on an existing one. The **child** class receives the attributes and methods of its **parent**, and can add new ones or replace old ones. It describes an "is a" relationship, such as a manager being an employee.
+    technical: |
+      ```python
+      class Employee:
+          def __init__(self, name):
+              self.name = name
+
+          def describe(self):
+              return f"{self.name} works here"
+
+      class Manager(Employee):
+          def __init__(self, name, team_size):
+              super().__init__(name)          # Reuse the parent's setup
+              self.team_size = team_size
+
+          def describe(self):                 # Override
+              return super().describe() + f" and leads {self.team_size}"
+      ```
+
+      - Put the parent class in brackets after the child's name.
+      - `super()` reaches the parent's version of a method.
+      - If the child has no `__init__`, it inherits the parent's.
+      - A `Manager` is also an instance of `Employee`.
+
+      **Common mistakes:** forgetting `super().__init__()` in the child's constructor, and using inheritance just to save typing. If "is a" sounds wrong, holding an object in an attribute is usually better.
+    real_world: |
+      User interfaces build every button and text box on a shared `Widget` class. Django models inherit from `models.Model`, and custom errors inherit from `Exception`.
+    example_code: |
+      class Vehicle:
+          def __init__(self, brand):
+              self.brand = brand
+
+          def info(self):
+              return f"Vehicle made by {self.brand}"
+
+          def start(self):
+              return f"{self.brand} is ready"
+
+
+      class ElectricCar(Vehicle):
+          def __init__(self, brand, battery):
+              super().__init__(brand)
+              self.battery = battery
+
+          def info(self):
+              return super().info() + f" with {self.battery} kWh"
+
+
+      car = ElectricCar("Volta", 75)
+      print(car.start())
+      print(car.info())
+      print(isinstance(car, Vehicle))
+    expected_output: |
+      Volta is ready
+      Vehicle made by Volta with 75 kWh
+      True
+    exercise:
+      instructions: |
+        Create `SavingsAccount`, a child of `Account`.
+
+        - Its constructor takes `owner`, `balance` and `rate`, and reuses the parent's setup. A `rate` of `5` means 5%.
+        - `add_interest()` increases `balance` by `rate` percent.
+      requires: [class]
+      starter_code: |
+        class Account:
+            def __init__(self, owner, balance):
+                self.owner = owner
+                self.balance = balance
+
+            def deposit(self, amount):
+                self.balance += amount
+
+
+        # Define SavingsAccount here
+
+      solution: |
+        class Account:
+            def __init__(self, owner, balance):
+                self.owner = owner
+                self.balance = balance
+
+            def deposit(self, amount):
+                self.balance += amount
+
+
+        class SavingsAccount(Account):
+            def __init__(self, owner, balance, rate):
+                super().__init__(owner, balance)
+                self.rate = rate
+
+            def add_interest(self):
+                self.balance += self.balance * self.rate / 100
+      check: |
+        cls("SavingsAccount", "Account")
+        acc = make("SavingsAccount", "Aina", 200, 5)
+        expect_equal("account.owner", getattr(acc, "owner", None), "Aina")
+        acc.deposit(100)
+        acc.add_interest()
+        expect_equal("The balance after interest", acc.balance, 315.0)
+        other = make("SavingsAccount", "Ben", 1000, 10)
+        other.add_interest()
+        expect_equal("The balance after 10% interest", other.balance, 1100.0)
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 43
+  - slug: encapsulation
+    number: 43
+    title: Encapsulation
+    summary: Controlling access to attributes
+    minutes: 25
+    explanation: |
+      Encapsulation keeps an object's internal data behind a controlled interface. Other code goes through methods or properties that can check each change, so an account balance cannot quietly be set to a negative number.
+    technical: |
+      | Name | Meaning |
+      |------|---------|
+      | `balance` | Public |
+      | `_balance` | Internal by convention; others should leave it alone |
+      | `__balance` | Renamed by Python to `_ClassName__balance` to avoid clashes |
+
+      The `@property` decorator exposes a method as if it were an attribute:
+
+      ```python
+      class Account:
+          def __init__(self, balance):
+              self._balance = balance
+
+          @property
+          def balance(self):
+              return self._balance
+
+          @balance.setter
+          def balance(self, value):
+              if value < 0:
+                  raise ValueError("Balance cannot be negative")
+              self._balance = value
+      ```
+
+      A property without a setter is read-only. Python relies mostly on convention, so these are signals to other developers rather than strict locks.
+
+      **Common mistakes:** using `self.balance` inside the `balance` property or setter, which calls itself forever, and writing `get_x()` and `set_x()` when a plain attribute would do.
+    real_world: |
+      In a banking or inventory system, stock levels and balances change only through checked operations such as `withdraw()`. Libraries also hide internals so their authors can change the implementation without breaking users' code.
+    example_code: |
+      class Thermostat:
+          def __init__(self, temperature):
+              self.temperature = temperature   # Goes through the setter
+
+          @property
+          def temperature(self):
+              return self._temperature
+
+          @temperature.setter
+          def temperature(self, value):
+              if not 16 <= value <= 30:
+                  raise ValueError("Temperature must be 16-30")
+              self._temperature = value
+
+
+      room = Thermostat(24)
+      room.temperature = 22
+      try:
+          room.temperature = 50
+      except ValueError as error:
+          print(error)
+      print(room.temperature)
+    expected_output: |
+      Temperature must be 16-30
+      22
+    exercise:
+      instructions: |
+        Complete `Product(price)`:
+
+        - Expose `price` as a property backed by an internal attribute such as `_price`.
+        - Setting a `price` below `0` raises `ValueError` and keeps the old price.
+        - The check must also apply to the price given to the constructor.
+      requires: [class]
+      starter_code: |
+        class Product:
+            def __init__(self, price):
+                self.price = price
+
+      solution: |
+        class Product:
+            def __init__(self, price):
+                self.price = price
+
+            @property
+            def price(self):
+                return self._price
+
+            @price.setter
+            def price(self, value):
+                if value < 0:
+                    raise ValueError("Price cannot be negative")
+                self._price = value
+      check: |
+        assert isinstance(vars(cls("Product")).get("price"), property), "Make price a @property."
+        p = make("Product", 20)
+        p.price = 35
+        expect_equal("product.price", p.price, 35)
+        p.price = 0
+        p.price = 35
+        try:
+            p.price = -5
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Setting a negative price should raise ValueError.")
+        expect_equal("The price after a rejected change", p.price, 35)
+        try:
+            cls("Product")(-1)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("Product(-1) should raise ValueError too.")
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 44
+  - slug: polymorphism
+    number: 44
+    title: Polymorphism
+    summary: Different implementations
+    minutes: 20
+    explanation: |
+      Polymorphism means "many forms". Different kinds of objects respond to the same method call, each in its own way. The calling code says `pay()` and does not need to know whether it is talking to a card or an e-wallet.
+    technical: |
+      ```python
+      class Email:
+          def send(self, msg):
+              return f"Email: {msg}"
+
+      class SMS:
+          def send(self, msg):
+              return f"SMS: {msg}"
+
+      for channel in [Email(), SMS()]:
+          print(channel.send("Your order shipped"))
+      ```
+
+      - With inheritance, each child **overrides** a method of the parent.
+      - Python also uses **duck typing**: if an object has the method you need, you can use it, whatever its class. "If it quacks like a duck..."
+      - Built-ins are polymorphic. `len()` works on strings, lists and dictionaries.
+
+      Adding a new type then needs no change to the loop that uses it. A long `if isinstance(...)` chain is often a sign that polymorphism would fit.
+
+      **Common mistakes:** giving the shared method different names or parameters in different classes.
+    real_world: |
+      Checkout systems support cards, bank transfers and e-wallets through one `charge()` call. Export tools offer the same `export()` for PDF, CSV and Excel, and notification services treat email and SMS alike.
+    example_code: |
+      class Payment:
+          def __init__(self, amount):
+              self.amount = amount
+
+          def fee(self):
+              return 0
+
+          def summary(self):
+              return f"{type(self).__name__}: pay RM {self.amount + self.fee():.2f}"
+
+
+      class Card(Payment):
+          def fee(self):
+              return self.amount * 0.02
+
+
+      class BankTransfer(Payment):
+          def fee(self):
+              return 1
+
+
+      for payment in [Payment(200), Card(200), BankTransfer(200)]:
+          print(payment.summary())
+    expected_output: |
+      Payment: pay RM 200.00
+      Card: pay RM 204.00
+      BankTransfer: pay RM 201.00
+    exercise:
+      instructions: |
+        Finish this small payroll:
+
+        - `FullTime(monthly)`: `pay()` returns `monthly`.
+        - `PartTime(hours, rate)`: `pay()` returns `hours * rate`.
+        - `payroll(staff)` returns the total pay of a list of staff.
+      requires: [class, def]
+      starter_code: |
+        class FullTime:
+            pass
+
+
+        class PartTime:
+            pass
+
+
+        def payroll(staff):
+            pass
+      solution: |
+        class FullTime:
+            def __init__(self, monthly):
+                self.monthly = monthly
+
+            def pay(self):
+                return self.monthly
+
+
+        class PartTime:
+            def __init__(self, hours, rate):
+                self.hours = hours
+                self.rate = rate
+
+            def pay(self):
+                return self.hours * self.rate
+
+
+        def payroll(staff):
+            return sum(person.pay() for person in staff)
+      check: |
+        a = make("FullTime", 4000)
+        b = make("PartTime", 20, 25)
+        expect_equal("FullTime(4000).pay()", a.pay(), 4000)
+        expect_equal("PartTime(20, 25).pay()", b.pay(), 500)
+        expect_equal("payroll()", func("payroll")([a, b]), 4500)
+        expect_equal("payroll([])", func("payroll")([]), 0)
+
+        class Intern:
+            def pay(self):
+                return 800
+        try:
+            got = func("payroll")([Intern(), b])
+        except Exception:
+            got = None
+        assert got == 1300, "payroll() should call pay() on each object, whatever its type."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 45
+  - slug: abstraction
+    number: 45
+    title: Abstraction
+    summary: Abstract classes
+    minutes: 25
+    explanation: |
+      Abstraction shows what an object does and hides how it does it, just as you drive a car without knowing how the engine works. An **abstract class** defines the methods that every child must provide, and it cannot be created on its own.
+    technical: |
+      ```python
+      from abc import ABC, abstractmethod
+
+      class Shape(ABC):
+          @abstractmethod
+          def area(self):
+              pass
+
+          def describe(self):           # Shared concrete method
+              return f"Area: {self.area():.1f}"
+
+      class Square(Shape):
+          def __init__(self, side):
+              self.side = side
+
+          def area(self):
+              return self.side ** 2
+      ```
+
+      - Inherit from `ABC` and mark required methods with `@abstractmethod`.
+      - Calling `Shape()` raises a `TypeError`.
+      - A child that does not implement every abstract method cannot be created either.
+      - Abstract classes can mix required methods with ready-made shared ones.
+
+      Encapsulation hides internal **data**. Abstraction hides internal **complexity** behind a simpler contract.
+
+      **Common mistakes:** using `@abstractmethod` without inheriting from `ABC`, which silently enforces nothing, and putting abstract classes when there will only ever be one implementation.
+    real_world: |
+      A storage interface with `save()` and `load()` lets an app switch between local disk and cloud storage. Payment gateways, database drivers and plugin systems all define contracts like this, so a missing method is caught immediately.
+    example_code: |
+      from abc import ABC, abstractmethod
+
+
+      class Exporter(ABC):
+          @abstractmethod
+          def render(self, rows):
+              pass
+
+          def export(self, rows):
+              print(f"[{type(self).__name__}] {len(rows)} row(s)")
+              print(self.render(rows))
+
+
+      class CsvExporter(Exporter):
+          def render(self, rows):
+              return "\n".join(",".join(row) for row in rows)
+
+
+      class TextExporter(Exporter):
+          def render(self, rows):
+              return "\n".join(f"- {name} ({city})" for name, city in rows)
+
+
+      data = [("Aina", "Ipoh"), ("Ben", "Melaka")]
+      CsvExporter().export(data)
+      TextExporter().export(data)
+
+      try:
+          Exporter()
+      except TypeError:
+          print("Exporter is abstract")
+    expected_output: |
+      [CsvExporter] 2 row(s)
+      Aina,Ipoh
+      Ben,Melaka
+      [TextExporter] 2 row(s)
+      - Aina (Ipoh)
+      - Ben (Melaka)
+      Exporter is abstract
+    exercise:
+      instructions: |
+        1. Make `Device` an abstract class with an abstract method `turn_on()`.
+        2. `Light`, a child of `Device`, returns `"Light on"` from `turn_on()`.
+        3. `Fan`, also a child of `Device`, returns `"Fan spinning"`.
+      requires: [class]
+      starter_code: |
+        from abc import ABC, abstractmethod
+
+
+        class Device:
+            def turn_on(self):
+                pass
+      solution: |
+        from abc import ABC, abstractmethod
+
+
+        class Device(ABC):
+            @abstractmethod
+            def turn_on(self):
+                pass
+
+
+        class Light(Device):
+            def turn_on(self):
+                return "Light on"
+
+
+        class Fan(Device):
+            def turn_on(self):
+                return "Fan spinning"
+      check: |
+        import inspect
+        Device = cls("Device")
+        assert "turn_on" in getattr(Device, "__abstractmethods__", ()) and inspect.isabstract(Device), \
+            "Inherit Device from ABC and mark turn_on with @abstractmethod."
+        cls("Light", "Device")
+        cls("Fan", "Device")
+        expect_equal("Light().turn_on()", make("Light").turn_on(), "Light on")
+        expect_equal("Fan().turn_on()", make("Fan").turn_on(), "Fan spinning")
+      tests:
+        - {}

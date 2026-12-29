@@ -8,7 +8,7 @@ import yaml
 
 from .checker import CONSTRUCTS
 
-FILE_RE = re.compile(r"^(\w+/)*\w+\.py$")
+FILE_RE = re.compile(r"^(\w[\w-]*/)*[\w-][\w.-]*\.(py|txt|csv|json|log|md)$")
 
 REQUIRED = (
     "slug", "number", "title", "summary", "explanation", "technical",
@@ -36,7 +36,8 @@ def load_content(content_dir):
             unknown = set(lesson["exercise"].get("requires", [])) - CONSTRUCTS.keys()
             if unknown:
                 raise ValueError(f"{lesson['slug']}: unknown requires {sorted(unknown)}")
-            for name in [*lesson.get("example_files", {}), *lesson["exercise"].get("files", {})]:
+            test_files = [n for t in lesson["exercise"]["tests"] for n in t.get("files", {})]
+            for name in [*lesson.get("example_files", {}), *lesson["exercise"].get("files", {}), *test_files]:
                 if not FILE_RE.match(name) or name == "main.py":
                     raise ValueError(f"{lesson['slug']}: invalid supporting file {name}")
             if lesson["slug"] in slugs:

@@ -14,7 +14,7 @@
 {% macro editor(kind, stdin, files) %}
 {% if files %}
 <div class="support-files">
-  <p class="small muted">These read-only files are available to <code>main.py</code> when you run it.</p>
+  <p class="small muted">A fresh copy of these files is placed next to <code>main.py</code> for each run.</p>
   {% for name, source in files.items() %}
   <details class="support-file" {% if source.strip() %}open{% endif %}>
     <summary>{{ name }}</summary>

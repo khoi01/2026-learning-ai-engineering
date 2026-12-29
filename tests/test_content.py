@@ -23,6 +23,8 @@ NESTED = "if a:\n    pass\nelse:\n    if b:\n        pass"
 
 
 @pytest.mark.parametrize("code, name, ok", [
+    ("try:\n    pass\nexcept E:\n    pass", "except", True),
+    ("try:\n    pass\nexcept E:\n    pass", "finally", False),
     (CHAIN, "elif", True), (CHAIN, "nested_if", False),
     (NESTED, "elif", False), (NESTED, "nested_if", True),
     ("# for x in y\nprint('for')", "for", False),

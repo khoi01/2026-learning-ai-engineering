@@ -1,6 +1,6 @@
 # Python Roadmap
 
-A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. The 30 lessons of Levels 1–4 are included.
+A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. The 45 lessons of Levels 1–6 are included.
 
 ## Run with Docker
 
@@ -37,18 +37,18 @@ This setup is meant for local use. The app is bound to `127.0.0.1` on purpose. R
 
 ## Adding lessons
 
-Lessons live in `content/level_*.yaml`. Add a file such as `content/level_5.yaml` with the same structure, then rebuild with `docker compose up --build -d`. Lessons are matched by `slug` on startup, so edits keep existing progress.
+Lessons live in `content/level_*.yaml`. Add a file such as `content/level_7.yaml` with the same structure, then rebuild with `docker compose up --build -d`. Lessons are matched by `slug` on startup, so edits keep existing progress.
 
 ```yaml
 level:
-  number: 5
-  title: File Handling and Error Handling
-  description: Work with files and handle errors.
+  number: 7
+  title: Practical Python Development
+  description: Tools used in real projects.
 tutorials:
-  - slug: read-text-files
-    number: 31
-    title: Read text files
-    summary: open(), read()
+  - slug: package-management
+    number: 46
+    title: Package management
+    summary: pip
     minutes: 20
     explanation: ...   # Markdown
     technical: ...
@@ -75,7 +75,9 @@ Further options:
 
 - `expect_call(name, args, expected)` calls a learner's function, and `expect_import("math")` confirms a module was imported.
 - `requires` in an exercise lists constructs the code must use, such as `[for]` or `[nested_if]`. The full list is `CONSTRUCTS` in `app/checker.py`.
-- `example_files` on a lesson and `files` in an exercise map paths like `shop/billing.py` to source code. These read-only modules are copied next to `main.py` for each run.
+- `example_files` on a lesson and `files` in an exercise map paths like `shop/billing.py` to source code. These supporting files (`.py`, `.txt`, `.csv`, `.json`, `.log`, `.md`) are copied next to `main.py` for each run.
+- `files` on a single test case replaces the exercise's files for that case, and `setup` on a test case runs before the shared `check`, typically to set expected values.
+- More helpers inside `check`: `read_file(path)`, `cls(name, base)`, `make(name, *args)` and `expect_equal(label, actual, expected)`.
 
 ## API
 
