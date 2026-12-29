@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block body %}
+<main class="page">
+  <section class="hero">
+    <div class="hero-text">
+      <p class="eyebrow">Hello, {{ g.user.username }}</p>
+      {% if progress.continue %}
+        <h1>{{ "Pick up where you left off" if progress.started else "Start your Python journey" }}</h1>
+        <p>Next up: Lesson {{ progress.continue.number }}, {{ progress.continue.title }}</p>
+        <a class="btn btn-accent" href="{{ url_for('views.lesson', slug=progress.continue.slug) }}">
+          {{ "Continue learning" if progress.started else "Start lesson" }} →
+        </a>
+      {% else %}
+        <h1>You finished every lesson!</h1>
+        <p>Revisit any lesson below to keep practising.</p>
+      {% endif %}
+    </div>
+    <div class="hero-stats">
+      <div class="stat-big"><strong>{{ progress.percent }}%</strong> complete</div>
+      <div class="bar bar-dark" role="progressbar" aria-label="Overall progress"
+           aria-valuenow="{{ progress.percent }}" aria-valuemin="0" aria-valuemax="100">
+        <span style="width: {{ progress.percent }}%"></span>
+      </div>
+      <dl class="stats">
+        <div><dt>Lessons completed</dt><dd>{{ progress.completed }} / {{ progress.total }}</dd></div>
+        <div><dt>Exercises passed</dt><dd>{{ progress.exercises_passed }} / {{ progress.total }}</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  {% for level in progress.levels %}
+  <section class="card level">
+    <div class="level-head">
+      <div>
+        <p class="eyebrow">Level {{ level.number }}</p>
+        <h2>{{ level.title }}</h2>
+        <p class="muted">{{ level.description }}</p>
+      </div>
+      <div class="level-progress">
+        <span>{{ level.completed }} of {{ level.total }} completed</span>
+        <div class="bar" role="progressbar" aria-label="Level {{ level.number }} progress"
+             aria-valuenow="{{ level.percent }}" aria-valuemin="0" aria-valuemax="100">
+          <span style="width: {{ level.percent }}%"></span>
+        </div>
+      </div>
+    </div>
+    <ol class="lesson-list">
+      {% for item in level.lessons %}
+      <li>
+        <a href="{{ url_for('views.lesson', slug=item.slug) }}" class="{{ 'done' if item.is_completed }}">
+          <span class="num">{{ "✓" if item.is_completed else item.number }}</span>
+          <span class="lesson-name"><strong>{{ item.title }}</strong><span class="muted">{{ item.summary }}</span></span>
+          <span class="lesson-meta">
+            <span class="muted minutes">{{ item.minutes }} min</span>
+            {% if item.exercise_passed %}<span class="badge badge-blue">Exercise passed</span>{% endif %}
+            {% if item.is_completed %}
+              <span class="badge badge-green">Completed</span>
+            {% elif item.last_visited_at %}
+              <span class="badge badge-amber">In progress</span>
+            {% else %}
+              <span class="badge">Not started</span>
+            {% endif %}
+          </span>
+        </a>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endfor %}
+  <p class="muted footnote">Aim for 60–90 minutes a day and spend most of it writing code yourself.</p>
+</main>
+{% endblock %}

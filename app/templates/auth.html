@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% set registering = mode == "register" %}
+{% block title %}{{ "Create account" if registering else "Log in" }}{% endblock %}
+{% block body %}
+<main class="auth">
+  <section class="auth-intro">
+    <h1>Learn Python by writing it.</h1>
+    <p>Short lessons with plain explanations, technical detail, real-world uses and code you can run in your browser.</p>
+    <pre class="auth-sample" aria-hidden="true"><span class="k">name</span> = <span class="f">input</span>(<span class="s">"Your name? "</span>)
+<span class="f">print</span>(<span class="s">f"Hello, {name}!"</span>)</pre>
+  </section>
+  <section class="card auth-card">
+    <h2>{{ "Create your account" if registering else "Welcome back" }}</h2>
+    {% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
+    <form method="post" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+      <label>Username
+        <input name="username" value="{{ username }}" autocomplete="username" required autofocus
+               {% if registering %}minlength="3" maxlength="32" pattern="[A-Za-z0-9_.\-]{3,32}"{% endif %}>
+      </label>
+      <label>Password
+        <input type="password" name="password" required maxlength="128"
+               autocomplete="{{ 'new-password' if registering else 'current-password' }}"
+               {% if registering %}minlength="8" aria-describedby="pw-hint"{% endif %}>
+        {% if registering %}<small id="pw-hint">At least 8 characters.</small>{% endif %}
+      </label>
+      {% if registering %}
+      <label>Confirm password
+        <input type="password" name="confirm" required minlength="8" maxlength="128" autocomplete="new-password">
+      </label>
+      {% endif %}
+      <button class="btn btn-primary" type="submit">{{ "Create account" if registering else "Log in" }}</button>
+    </form>
+    <p class="auth-switch">
+      {% if registering %}
+        Already have an account? <a href="{{ url_for('auth.login') }}">Log in</a>
+      {% elif config.ALLOW_REGISTRATION %}
+        New here? <a href="{{ url_for('auth.register') }}">Create an account</a>
+      {% endif %}
+    </p>
+  </section>
+</main>
+{% endblock %}

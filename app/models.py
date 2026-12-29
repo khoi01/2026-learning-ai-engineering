@@ -1,0 +1,256 @@
+"""SQLite storage for users, lessons and per-user progress."""
+
+import json
+import sqlite3
+from datetime import datetime, timezone
+
+from flask import current_app, g
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS levels (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    number INTEGER NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS tutorials (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    level_id INTEGER NOT NULL REFERENCES levels(id) ON DELETE CASCADE,
+    slug TEXT NOT NULL UNIQUE,
+    number INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    minutes INTEGER NOT NULL DEFAULT 15,
+    explanation TEXT NOT NULL,
+    technical TEXT NOT NULL,
+    real_world TEXT NOT NULL,
+    example_code TEXT NOT NULL,
+    example_stdin TEXT NOT NULL DEFAULT '',
+    expected_output TEXT NOT NULL,
+    expected_pattern TEXT,
+    exercise TEXT NOT NULL,
+    active INTEGER NOT NULL DEFAULT 1
+);
+
+CREATE TABLE IF NOT EXISTS tutorial_progress (
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    tutorial_id INTEGER NOT NULL REFERENCES tutorials(id) ON DELETE CASCADE,
+    is_completed INTEGER NOT NULL DEFAULT 0,
+    completed_at TEXT,
+    exercise_passed INTEGER NOT NULL DEFAULT 0,
+    saved_code TEXT,
+    saved_exercise_code TEXT,
+    notes TEXT NOT NULL DEFAULT '',
+    last_visited_at TEXT,
+    updated_at TEXT,
+    PRIMARY KEY (user_id, tutorial_id)
+);
+"""
+
+PROGRESS_COLUMNS = """
+    COALESCE(p.is_completed, 0) AS is_completed,
+    p.completed_at,
+    COALESCE(p.exercise_passed, 0) AS exercise_passed,
+    p.saved_code,
+    p.saved_exercise_code,
+    COALESCE(p.notes, '') AS notes,
+    p.last_visited_at
+"""
+
+DRAFT_FIELDS = ("saved_code", "saved_exercise_code", "notes")
+
+
+def now():
+    return datetime.now(timezone.utc).isoformat(timespec="microseconds")
+
+
+def connect(path):
+    conn = sqlite3.connect(path, timeout=10)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def init_db(conn):
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.executescript(SCHEMA)
+    conn.commit()
+
+
+def get_db():
+    if "db" not in g:
+        g.db = connect(current_app.config["DATABASE"])
+    return g.db
+
+
+def close_db(_exc=None):
+    db = g.pop("db", None)
+    if db is not None:
+        db.close()
+
+
+# Users
+
+def create_user(username, password_hash):
+    db = get_db()
+    try:
+        cur = db.execute(
+            "INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)",
+            (username, password_hash, now()),
+        )
+        db.commit()
+    except sqlite3.IntegrityError:
+        db.rollback()
+        return None
+    return cur.lastrowid
+
+
+def get_user(user_id):
+    return get_db().execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+
+
+def get_user_by_name(username):
+    return get_db().execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+
+
+# Lessons and progress
+
+def _lesson(row):
+    lesson = dict(row)
+    lesson["is_completed"] = bool(lesson["is_completed"])
+    lesson["exercise_passed"] = bool(lesson["exercise_passed"])
+    if "exercise" in lesson:
+        lesson["exercise"] = json.loads(lesson["exercise"])
+    return lesson
+
+
+def list_lessons(user_id):
+    rows = get_db().execute(
+        f"""
+        SELECT t.id, t.slug, t.number, t.title, t.summary, t.minutes,
+               l.number AS level_number, l.title AS level_title,
+               l.description AS level_description,
+               {PROGRESS_COLUMNS}
+        FROM tutorials t
+        JOIN levels l ON l.id = t.level_id
+        LEFT JOIN tutorial_progress p ON p.tutorial_id = t.id AND p.user_id = ?
+        WHERE t.active = 1
+        ORDER BY l.number, t.number
+        """,
+        (user_id,),
+    ).fetchall()
+    return [_lesson(r) for r in rows]
+
+
+def get_lesson(user_id, slug):
+    row = get_db().execute(
+        f"""
+        SELECT t.*, l.number AS level_number, l.title AS level_title,
+               {PROGRESS_COLUMNS}
+        FROM tutorials t
+        JOIN levels l ON l.id = t.level_id
+        LEFT JOIN tutorial_progress p ON p.tutorial_id = t.id AND p.user_id = ?
+        WHERE t.slug = ? AND t.active = 1
+        """,
+        (user_id, slug),
+    ).fetchone()
+    return _lesson(row) if row else None
+
+
+def _update_progress(user_id, tutorial_id, **fields):
+    fields["updated_at"] = now()
+    columns = ", ".join(fields)
+    marks = ", ".join("?" for _ in fields)
+    updates = ", ".join(f"{k} = excluded.{k}" for k in fields)
+    db = get_db()
+    db.execute(
+        f"INSERT INTO tutorial_progress (user_id, tutorial_id, {columns}) "
+        f"VALUES (?, ?, {marks}) "
+        f"ON CONFLICT (user_id, tutorial_id) DO UPDATE SET {updates}",
+        (user_id, tutorial_id, *fields.values()),
+    )
+    db.commit()
+
+
+def mark_visited(user_id, tutorial_id):
+    _update_progress(user_id, tutorial_id, last_visited_at=now())
+
+
+def set_completed(user_id, tutorial_id, completed):
+    _update_progress(
+        user_id,
+        tutorial_id,
+        is_completed=int(completed),
+        completed_at=now() if completed else None,
+    )
+
+
+def set_exercise_passed(user_id, tutorial_id):
+    _update_progress(user_id, tutorial_id, exercise_passed=1)
+
+
+def save_draft(user_id, tutorial_id, fields):
+    clean = {k: v for k, v in fields.items() if k in DRAFT_FIELDS}
+    if clean:
+        _update_progress(user_id, tutorial_id, **clean)
+
+
+def _percent(done, total):
+    return round(done * 100 / total) if total else 0
+
+
+def _find_continue(lessons):
+    visited = [i for i, lesson in enumerate(lessons) if lesson["last_visited_at"]]
+    if visited:
+        last = max(visited, key=lambda i: lessons[i]["last_visited_at"])
+        if not lessons[last]["is_completed"]:
+            return lessons[last]
+        # The latest lesson is done: offer the most recent unfinished visit,
+        # then the next unfinished lesson after it.
+        unfinished_visits = [i for i in visited if not lessons[i]["is_completed"]]
+        if unfinished_visits:
+            return lessons[max(unfinished_visits, key=lambda i: lessons[i]["last_visited_at"])]
+        candidates = lessons[last + 1:] + lessons[:last]
+    else:
+        candidates = lessons
+    return next((lesson for lesson in candidates if not lesson["is_completed"]), None)
+
+
+def progress_summary(user_id, lessons=None):
+    if lessons is None:
+        lessons = list_lessons(user_id)
+    levels = {}
+    for lesson in lessons:
+        level = levels.setdefault(lesson["level_number"], {
+            "number": lesson["level_number"],
+            "title": lesson["level_title"],
+            "description": lesson["level_description"],
+            "total": 0,
+            "completed": 0,
+            "lessons": [],
+        })
+        level["total"] += 1
+        level["completed"] += lesson["is_completed"]
+        level["lessons"].append(lesson)
+    for level in levels.values():
+        level["percent"] = _percent(level["completed"], level["total"])
+
+    total = len(lessons)
+    completed = sum(lesson["is_completed"] for lesson in lessons)
+    return {
+        "total": total,
+        "completed": completed,
+        "percent": _percent(completed, total),
+        "exercises_passed": sum(lesson["exercise_passed"] for lesson in lessons),
+        "started": any(lesson["last_visited_at"] for lesson in lessons) or completed > 0,
+        "levels": list(levels.values()),
+        "continue": _find_continue(lessons),
+    }

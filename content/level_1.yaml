@@ -1,0 +1,702 @@
+level:
+  number: 1
+  title: Python Fundamentals
+  description: Set up Python and learn to print, store values, read input and work with numbers and text.
+
+tutorials:
+  # ------------------------------------------------------------------ 1
+  - slug: python-installation
+    number: 1
+    title: Python installation
+    summary: Python, VS Code, running Python files
+    minutes: 20
+    explanation: |
+      Python is the program that reads your instructions and carries them out. You can practise right here in the browser, but to build your own projects you will also want Python on your computer.
+
+      A Python program is a plain text file. You write it in a code editor such as **Visual Studio Code** and then ask Python to run it.
+    technical: |
+      **1. Install Python**
+
+      - **Windows and macOS:** download the current Python 3 installer from [python.org](https://www.python.org/downloads/). On Windows, tick **Add python.exe to PATH** if the installer offers it.
+      - **Linux:** Python 3 is usually installed already. If it is missing, install it with your distribution's package manager, for example `sudo apt install python3 python3-venv`.
+
+      Open a new terminal and check that Python works:
+
+      ```bash
+      python --version
+      ```
+
+      On some systems the command is `python3` (macOS and Linux) or `py` (Windows).
+
+      **2. Set up VS Code**
+
+      Install [Visual Studio Code](https://code.visualstudio.com/). Open the Extensions view and install the **Python** extension by Microsoft.
+
+      **3. Run a Python file**
+
+      Create a folder, open it in VS Code, and add a file named `hello.py`:
+
+      ```python
+      print("Python is working!")
+      ```
+
+      Run it with the **Run Python File** button, or from the terminal:
+
+      ```bash
+      python hello.py
+      ```
+
+      **About this example:** `import sys` loads a module that ships with Python. `sys.version_info` holds the version numbers of the Python that is running.
+
+      **Common mistakes**
+
+      - Leaving PATH unticked on Windows, so the terminal cannot find `python`.
+      - Saving the file as `hello.py.txt`. Python files must end in `.py`.
+      - Running the command from a different folder than the one holding the file.
+    real_world: |
+      Teams record which Python version a project needs. Before running a colleague's code, developers check their own version, because a feature added in a newer release can fail on an older one. Deployment tools pin an exact version so that servers behave the same as a developer's laptop.
+    example_code: |
+      import sys
+
+      version = sys.version_info
+      print("Python is installed and running!")
+      print(f"This code is running on Python {version.major}.{version.minor}")
+      print("Is this Python 3?", version.major == 3)
+    expected_output: |
+      Python is installed and running!
+      This code is running on Python 3.12
+      Is this Python 3? True
+    expected_pattern: 'Python is installed and running!\nThis code is running on Python 3\.\d+\nIs this Python 3\? True'
+    exercise:
+      instructions: |
+        Import the `sys` module and print the major version of Python in this format:
+
+        ```text
+        Major version: 3
+        ```
+
+        Read the number from `sys.version_info.major` instead of typing `3` yourself.
+      starter_code: |
+        # Import the sys module, then print the major version
+
+
+      solution: |
+        import sys
+
+        print(f"Major version: {sys.version_info.major}")
+      check: |
+        import types
+        assert any(isinstance(v, types.ModuleType) and v.__name__ == "sys" for v in user.values()) \
+            or "version_info" in user, "Import the sys module with 'import sys'."
+      tests:
+        - expected_output: "Major version: 3"
+
+  # ------------------------------------------------------------------ 2
+  - slug: hello-world
+    number: 2
+    title: Hello World
+    summary: print()
+    minutes: 10
+    explanation: |
+      `print()` tells Python to show something on the screen. It is how your program talks to the person using it. Printing "Hello, World!" is the traditional first program in almost every language.
+    technical: |
+      Put the value you want to show inside brackets. Text goes inside quotes, and numbers do not need them.
+
+      ```python
+      print("Hello")              # One line of text
+      print(2026)                 # A number
+      print('Single quotes work')
+      print("Total:", 5)          # Several values, separated by a space
+      print("a", "b", sep="-")    # Change the separator: a-b
+      print("Same", end=" ")      # Stay on the same line
+      print("line")
+      print()                     # An empty line
+      ```
+
+      Python runs instructions from top to bottom, one line at a time.
+
+      **Common mistakes**
+
+      - `Print("Hi")`: Python is case-sensitive, so use lowercase `print`.
+      - `print(Hello)`: without quotes, Python looks for a variable named `Hello`.
+      - Forgetting the closing quote or bracket causes a `SyntaxError`.
+    real_world: |
+      Developers use `print()` to show status messages in scripts, such as "Backup complete", and to inspect values while hunting for bugs. Even experienced engineers write a quick "Hello, World!" to confirm a new setup works.
+    example_code: |
+      print("Hello, World!")
+      print("I am learning", "Python")
+      print(7 + 5)
+      print("2026", "12", "29", sep="/")
+      print("Loading", end="...")
+      print("done")
+    expected_output: |
+      Hello, World!
+      I am learning Python
+      12
+      2026/12/29
+      Loading...done
+    exercise:
+      instructions: |
+        Print a greeting card with exactly these three lines:
+
+        ```text
+        Welcome to Python!
+        Let us write some code.
+        Steps: 1-2-3
+        ```
+      starter_code: |
+        # Print the three lines here
+
+
+      solution: |
+        print("Welcome to Python!")
+        print("Let us write some code.")
+        print("Steps: 1-2-3")
+      tests:
+        - expected_output: |
+            Welcome to Python!
+            Let us write some code.
+            Steps: 1-2-3
+
+  # ------------------------------------------------------------------ 3
+  - slug: variables
+    number: 3
+    title: Variables
+    summary: Storing values
+    minutes: 15
+    explanation: |
+      A variable is a name attached to a value, like a label on a box. Once a value has a name, you can reuse it anywhere in your program and change it later.
+    technical: |
+      Use a single `=` to assign a value. The name goes on the left and the value on the right.
+
+      ```python
+      city = "Kuala Lumpur"
+      score = 10
+      score = 15          # Reassigning replaces the old value
+      score += 5          # Same as score = score + 5
+
+      x, y = 1, 2         # Assign several at once
+      x, y = y, x         # Swap values
+      ```
+
+      **Naming rules**
+
+      - Names can contain letters, digits and underscores, and cannot start with a digit.
+      - Names are case-sensitive: `age` and `Age` are different variables.
+      - Keywords such as `if`, `for` and `class` cannot be used.
+      - Python style uses `snake_case`, for example `total_price`.
+
+      **Common mistakes:** typing `10 = score`, using a value before assigning it (`NameError`), and giving variables vague names like `a` or `data2`.
+    real_world: |
+      An online shop keeps the customer's name, the item price and the quantity in variables while it builds an order. A game stores the player's score and lives the same way and updates them as the game goes on.
+    example_code: |
+      player_name = "Aina"
+      score = 0
+      print(player_name, "starts with", score)
+
+      score = score + 50
+      score += 25
+      print("New score:", score)
+
+      left, right = "tea", "coffee"
+      left, right = right, left
+      print(left, right)
+    expected_output: |
+      Aina starts with 0
+      New score: 75
+      coffee tea
+    exercise:
+      instructions: |
+        1. Create a variable `product` with the value `"Notebook"`.
+        2. Create a variable `stock` with the value `20`.
+        3. Sell 5 notebooks by subtracting 5 from `stock`.
+        4. Print the result in this format: `Notebook left: 15`
+      starter_code: |
+        # Create product and stock here
+
+
+      solution: |
+        product = "Notebook"
+        stock = 20
+        stock = stock - 5
+        print(f"{product} left: {stock}")
+      check: |
+        expect_var("product", "Notebook")
+        expect_var("stock", 15)
+      tests:
+        - expected_output: "Notebook left: 15"
+
+  # ------------------------------------------------------------------ 4
+  - slug: data-types
+    number: 4
+    title: Data types
+    summary: str, int, float, bool
+    minutes: 15
+    explanation: |
+      Every value in Python has a type. The type decides what you can do with the value. You can multiply two prices together, but multiplying two names makes no sense. Four types cover most everyday data: text, whole numbers, decimal numbers and true/false values.
+    technical: |
+      | Type | Holds | Example |
+      |------|-------|---------|
+      | `str` | Text | `"Aina"` |
+      | `int` | Whole numbers | `28` |
+      | `float` | Decimal numbers | `1.65` |
+      | `bool` | True or false | `True` |
+
+      `type(value)` tells you the type, and `isinstance(value, int)` checks it.
+
+      The type changes what an operator does:
+
+      ```python
+      print(2 + 3)        # 5
+      print("2" + "3")    # 23
+      ```
+
+      **Common mistakes**
+
+      - Writing `true` instead of `True`.
+      - Putting quotes around a number: `"25"` is a `str`.
+      - Adding a number to text: `"Age: " + 25` raises a `TypeError`.
+      - Floats are approximate, so `0.1 + 0.2` gives `0.30000000000000004`.
+    real_world: |
+      A user profile mixes all four types. The email is a `str`, the number of orders is an `int`, the account balance is a `float`, and whether the email is verified is a `bool`. Databases ask for the same kinds of types when you design a table.
+    example_code: |
+      email = "aina@example.com"
+      orders = 12
+      balance = 249.90
+      is_verified = True
+
+      print(type(email))
+      print(type(orders))
+      print(type(balance))
+      print(type(is_verified))
+
+      print(2 + 3)
+      print("2" + "3")
+      print(isinstance(balance, float))
+    expected_output: |
+      <class 'str'>
+      <class 'int'>
+      <class 'float'>
+      <class 'bool'>
+      5
+      23
+      True
+    exercise:
+      instructions: |
+        Describe a book using four variables with the correct types:
+
+        - `title` = `"Python Basics"` (str)
+        - `pages` = `320` (int)
+        - `price` = `49.5` (float)
+        - `in_stock` = `True` (bool)
+
+        Then print `in_stock`.
+      starter_code: |
+        title = "Python Basics"
+        pages = "320"      # Fix this
+        # Add price and in_stock, then print in_stock
+      solution: |
+        title = "Python Basics"
+        pages = 320
+        price = 49.5
+        in_stock = True
+        print(in_stock)
+      check: |
+        expect_var("title", "Python Basics")
+        expect_var("pages", 320)
+        expect_var("price", 49.5)
+        expect_var("in_stock", True)
+      tests:
+        - expected_output: "True"
+
+  # ------------------------------------------------------------------ 5
+  - slug: user-input
+    number: 5
+    title: User input
+    summary: input()
+    minutes: 15
+    explanation: |
+      `input()` lets a program ask the user a question. The program pauses until the user types an answer and presses Enter, and then continues with that answer.
+
+      In this editor you supply the answers in advance in the **Program input** box, one answer per line.
+    technical: |
+      ```python
+      name = input("What is your name? ")
+      print("Hello,", name)
+      ```
+
+      - The text inside the brackets is the prompt shown to the user.
+      - Each call to `input()` reads one line.
+      - `input()` **always** returns a `str`, even when the user types digits.
+
+      **Common mistakes**
+
+      - Calling `input()` and not saving the result in a variable.
+      - Doing maths directly on the result. You will fix that in the next lesson.
+      - Forgetting a space at the end of the prompt, so the answer sticks to the question.
+    real_world: |
+      Command-line tools ask questions before they act: "Project name?", "Delete 12 files? (y/n)", "Enter the server address". Setup wizards and admin scripts are often built from a handful of `input()` calls.
+    example_code: |
+      name = input("What is your name? ")
+      city = input("Which city do you live in? ")
+      print(f"Welcome, {name} from {city}!")
+      print("The type of your answer is", type(name).__name__)
+    example_stdin: |
+      Aina
+      Penang
+    expected_output: |
+      What is your name? Aina
+      Which city do you live in? Penang
+      Welcome, Aina from Penang!
+      The type of your answer is str
+    exercise:
+      instructions: |
+        Ask for a **first name** and then a **favourite language**, using two `input()` calls. Print:
+
+        ```text
+        Aina loves Python
+        ```
+
+        You can use any prompt text. The checker ignores prompts and tries several names.
+      starter_code: |
+        first_name = input("First name: ")
+        # Ask for the language and print the sentence
+
+      sample_stdin: |
+        Aina
+        Python
+      solution: |
+        first_name = input("First name: ")
+        language = input("Favourite language: ")
+        print(f"{first_name} loves {language}")
+      tests:
+        - stdin: "Aina\nPython"
+          expected_output: "Aina loves Python"
+        - stdin: "Ben\nRust"
+          expected_output: "Ben loves Rust"
+        - stdin: "Mei\nGo"
+          expected_output: "Mei loves Go"
+
+  # ------------------------------------------------------------------ 6
+  - slug: type-conversion
+    number: 6
+    title: Type conversion
+    summary: int(), str(), float()
+    minutes: 15
+    explanation: |
+      Type conversion, also called casting, changes a value from one type to another. Input from users and data from files usually arrive as text, so you convert them into numbers before calculating.
+    technical: |
+      | Function | Converts to | Example | Result |
+      |----------|-------------|---------|--------|
+      | `int()` | Whole number | `int("42")` | `42` |
+      | `float()` | Decimal number | `float("3.5")` | `3.5` |
+      | `str()` | Text | `str(42)` | `"42"` |
+
+      ```python
+      age = int(input("Age: "))        # Read and convert in one step
+      print("Age: " + str(age))
+      ```
+
+      **Things to watch**
+
+      - `int(3.9)` is `3`. It drops the decimal part. Use `round()` to round.
+      - `int("3.5")` and `int("ten")` raise a `ValueError`. Convert `"3.5"` with `float()` first.
+      - Dividing with `/` always gives a `float`, so `10 / 2` is `5.0`.
+    real_world: |
+      Web forms, CSV spreadsheets and configuration files deliver values as text. A billing script converts `"19.90"` to a number to add up an invoice, and a report converts totals back into text before saving them.
+    example_code: |
+      price = float(input("Price per item: "))
+      quantity = int(input("Quantity: "))
+      total = price * quantity
+
+      print("Total: RM " + str(total))
+      print(int("42") + 8)
+      print(int(9.99))
+      print(round(9.6))
+    example_stdin: |
+      12.5
+      3
+    expected_output: |
+      Price per item: 12.5
+      Quantity: 3
+      Total: RM 37.5
+      50
+      9
+      10
+    exercise:
+      instructions: |
+        Read a person's **age in years** (a whole number). Print their age next year and their current age in months:
+
+        ```text
+        Next year: 21
+        Months: 240
+        ```
+
+        This example uses the input `20`.
+      starter_code: |
+        age = input("Your age: ")
+        # Convert age to an int and print both lines
+
+      sample_stdin: "20"
+      solution: |
+        age = int(input("Your age: "))
+        print(f"Next year: {age + 1}")
+        print(f"Months: {age * 12}")
+      tests:
+        - stdin: "20"
+          expected_output: "Next year: 21\nMonths: 240"
+        - stdin: "35"
+          expected_output: "Next year: 36\nMonths: 420"
+        - stdin: "7"
+          expected_output: "Next year: 8\nMonths: 84"
+
+  # ------------------------------------------------------------------ 7
+  - slug: operators
+    number: 7
+    title: Operators
+    summary: Arithmetic, comparison, logical
+    minutes: 20
+    explanation: |
+      Operators perform actions on values. Arithmetic operators calculate, comparison operators check how two values relate, and logical operators combine several checks into one answer.
+    technical: |
+      **Arithmetic**
+
+      | Operator | Meaning | Example | Result |
+      |----------|---------|---------|--------|
+      | `+` `-` `*` | Add, subtract, multiply | `6 * 3` | `18` |
+      | `/` | Divide | `7 / 2` | `3.5` |
+      | `//` | Floor division | `7 // 2` | `3` |
+      | `%` | Remainder | `7 % 2` | `1` |
+      | `**` | Power | `2 ** 3` | `8` |
+
+      **Comparison** operators return `True` or `False`: `==`, `!=`, `>`, `<`, `>=`, `<=`.
+
+      **Logical** operators: `and` needs both sides true, `or` needs at least one, and `not` flips the value.
+
+      Python follows normal maths order. Use brackets to make the order clear: `(2 + 3) * 4`.
+
+      **Common mistakes:** using `=` when you mean `==`, using `^` for power instead of `**`, and dividing by zero, which raises `ZeroDivisionError`.
+    real_world: |
+      A checkout uses arithmetic to apply a discount. A delivery app uses comparison and logic to decide on free shipping: the order is over 50 **and** the customer is a member. A video player turns 135 seconds into "2 min 15 s" with `//` and `%`.
+    example_code: |
+      seconds = 135
+      print(seconds // 60, "min", seconds % 60, "s")
+      print(2 ** 10)
+
+      order_total = 80
+      is_member = True
+      print(order_total > 50)
+      print(order_total == 100)
+      print(order_total > 50 and is_member)
+      print(order_total > 100 or is_member)
+      print(not is_member)
+    expected_output: |
+      2 min 15 s
+      1024
+      True
+      False
+      True
+      True
+      False
+    exercise:
+      instructions: |
+        Read a whole number of **minutes**. Convert it to hours and leftover minutes, and say whether it is at least 60 minutes and at most 180 minutes. For the input `135`:
+
+        ```text
+        Hours: 2
+        Minutes: 15
+        In range: True
+        ```
+      starter_code: |
+        total = int(input("Minutes: "))
+        # Print the hours, leftover minutes and whether total is in range
+
+      sample_stdin: "135"
+      solution: |
+        total = int(input("Minutes: "))
+        print(f"Hours: {total // 60}")
+        print(f"Minutes: {total % 60}")
+        print(f"In range: {total >= 60 and total <= 180}")
+      tests:
+        - stdin: "135"
+          expected_output: "Hours: 2\nMinutes: 15\nIn range: True"
+        - stdin: "45"
+          expected_output: "Hours: 0\nMinutes: 45\nIn range: False"
+        - stdin: "180"
+          expected_output: "Hours: 3\nMinutes: 0\nIn range: True"
+        - stdin: "200"
+          expected_output: "Hours: 3\nMinutes: 20\nIn range: False"
+
+  # ------------------------------------------------------------------ 8
+  - slug: string-manipulation
+    number: 8
+    title: String manipulation
+    summary: Formatting, slicing, string methods
+    minutes: 25
+    explanation: |
+      Much of what programs handle is text. Python lets you insert values into text, cut out a piece of it, and clean it up with built-in tools called methods.
+    technical: |
+      **Formatting with f-strings.** Put an `f` before the quote and expressions inside braces.
+
+      ```python
+      name, price = "Aina", 7.5
+      print(f"{name} paid RM {price:.2f}")   # Aina paid RM 7.50
+      ```
+
+      **Indexing and slicing.** Positions start at `0`, and negative positions count from the end. In `text[start:stop]` the `stop` position is excluded.
+
+      ```python
+      word = "Python"
+      print(len(word))   # 6
+      print(word[0])     # P
+      print(word[-1])    # n
+      print(word[0:3])   # Pyt
+      print(word[::-1])  # nohtyP
+      ```
+
+      **Useful methods**
+
+      | Method | What it does |
+      |--------|--------------|
+      | `upper()`, `lower()`, `title()` | Change letter case |
+      | `strip()` | Remove spaces at both ends |
+      | `replace(old, new)` | Swap one piece of text for another |
+      | `split(",")` | Break text into a list of parts |
+      | `startswith("a")` | Check how the text begins |
+
+      **Common mistakes:** strings cannot be changed in place. `name.upper()` returns a new string, so write `name = name.upper()`. Forgetting the `f` prints the braces literally.
+    real_world: |
+      Sign-up forms trim spaces and lowercase emails so that " Aina@Mail.com " and "aina@mail.com" match the same account. Receipts mask card numbers with `card[-4:]`, and websites build page addresses by replacing spaces with dashes.
+    example_code: |
+      raw_email = "  Aina.Lee@Example.COM  "
+      email = raw_email.strip().lower()
+      print(email)
+      print(email.split("@")[1])
+
+      card = "4111222233334444"
+      print(f"Card ending in {card[-4:]}")
+
+      title = "Learn Python Today"
+      print(title.lower().replace(" ", "-"))
+      print(f"Price: RM {12.5:.2f}")
+    expected_output: |
+      aina.lee@example.com
+      example.com
+      Card ending in 4444
+      learn-python-today
+      Price: RM 12.50
+    exercise:
+      instructions: |
+        Read a messy full name made of two words, such as `"  aINA lEE "`. Remove the outer spaces and print:
+
+        ```text
+        Name: Aina Lee
+        User: aina_lee
+        Tag: AIN
+        ```
+
+        `Tag` is the first three letters of the name in uppercase. `title()` helps with the first line.
+      starter_code: |
+        raw_name = input("Full name: ")
+        # Clean the name and print the three lines
+
+      sample_stdin: "  aINA lEE "
+      solution: |
+        name = input("Full name: ").strip()
+        print(f"Name: {name.title()}")
+        print(f"User: {name.lower().replace(' ', '_')}")
+        print(f"Tag: {name[:3].upper()}")
+      tests:
+        - stdin: "  aINA lEE "
+          expected_output: "Name: Aina Lee\nUser: aina_lee\nTag: AIN"
+        - stdin: "ben TAN   "
+          expected_output: "Name: Ben Tan\nUser: ben_tan\nTag: BEN"
+        - stdin: " mei wong"
+          expected_output: "Name: Mei Wong\nUser: mei_wong\nTag: MEI"
+
+  # ------------------------------------------------------------------ 9
+  - slug: comments
+    number: 9
+    title: Comments
+    summary: Single-line and multiline documentation
+    minutes: 10
+    explanation: |
+      Comments are notes written for people. Python ignores them when it runs the program. Good comments explain why the code does something unusual, so that you or a teammate can understand it months later.
+    technical: |
+      **Single-line comments** start with `#` and run to the end of the line.
+
+      ```python
+      # Prices in the export file are stored in cents
+      price = 1250 / 100  # An inline comment
+      ```
+
+      **Multiline comments.** Python has no dedicated multiline comment syntax. The recommended style is a `#` on each line. In VS Code, select lines and press `Ctrl+/` (`Cmd+/` on macOS).
+
+      ```python
+      # The discount only applies to orders placed
+      # during the year-end promotion.
+      ```
+
+      **Docstrings** are triple-quoted strings placed first in a module, function or class. They document what that piece of code does, and tools can read them.
+
+      ```python
+      def area(width, height):
+          """Return the area of a rectangle."""
+          return width * height
+      ```
+
+      You may see triple quotes used as a multiline comment. That works, but it creates an unused string, so prefer `#`.
+
+      **Common mistakes:** comments that only repeat the code (`count += 1  # add 1`), and comments left out of date after the code changes.
+    real_world: |
+      A payment team adds a comment explaining that a 6% rate comes from a tax rule. Without it, the next developer might "fix" the number. Docstrings appear as tooltips in VS Code and are used to generate documentation for libraries.
+    example_code: |
+      # Delivery pricing for local orders.
+      # Rates were agreed with the courier in 2026.
+
+      base_fee = 5.00
+      per_km = 1.20
+      distance_km = 8
+
+      fee = base_fee + per_km * distance_km  # Distance is one way only
+      print(f"Delivery fee: RM {fee:.2f}")
+
+
+      def delivery_fee():
+          """Base fee plus a charge per kilometre"""
+          return base_fee + per_km * distance_km
+
+
+      print(delivery_fee.__doc__)
+    expected_output: |
+      Delivery fee: RM 14.60
+      Base fee plus a charge per kilometre
+    exercise:
+      instructions: |
+        The function `greet` below is undocumented.
+
+        1. Add at least **two** comments using `#`.
+        2. Add a docstring to `greet` using triple quotes, on the first line inside the function. Its text can be anything, as long as it includes the word `greeting`.
+      min_comments: 2
+      starter_code: |
+        def greet(name):
+            return f"Hello, {name}!"
+
+
+        print(greet("Aina"))
+      solution: |
+        # Build a friendly greeting.
+        # Used on the welcome screen.
+        def greet(name):
+            """Return a greeting for the given name."""
+            return f"Hello, {name}!"
+
+
+        print(greet("Aina"))
+      check: |
+        func = user.get("greet")
+        assert callable(func), "Keep the greet function in your code."
+        assert func.__doc__, "Add a docstring on the first line inside greet."
+        assert "greeting" in func.__doc__.lower(), "Include the word 'greeting' in the docstring."
+      tests:
+        - expected_output: "Hello, Aina!"

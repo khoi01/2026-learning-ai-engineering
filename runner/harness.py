@@ -1,0 +1,110 @@
+"""Child-process harness that applies limits and runs learner code.
+
+This file runs inside the sandbox process. Arguments:
+    harness.py <mode> <memory_mb> <max_procs> <cpu_seconds> <check_fd> [check_source]
+"""
+
+import builtins
+import os
+import sys
+import traceback
+
+mode = sys.argv[1]
+memory_mb, max_procs, cpu_seconds, check_fd = (int(a) for a in sys.argv[2:6])
+check_source = sys.argv[6] if len(sys.argv) > 6 else ""
+
+try:
+    import resource
+
+    limit = memory_mb * 1024 * 1024
+    resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+    resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
+    resource.setrlimit(resource.RLIMIT_FSIZE, (4 * 1024 * 1024, 4 * 1024 * 1024))
+    resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    if max_procs:
+        resource.setrlimit(resource.RLIMIT_NPROC, (max_procs, max_procs))
+except ImportError:  # Windows, used only for local development
+    pass
+
+
+def report(message):
+    if check_fd >= 0:
+        os.write(check_fd, message.encode("utf-8", "replace")[:4000])
+        os.close(check_fd)
+    else:
+        with open(os.environ["HARNESS_REPORT"], "w", encoding="utf-8") as f:
+            f.write(message)
+
+
+def learner_input(prompt=""):
+    line = sys.__stdin__.readline()
+    if mode == "live":
+        # Echo the supplied value so output reads like an interactive session.
+        sys.stdout.write(str(prompt))
+    if not line:
+        raise EOFError("The program asked for input, but no more input was provided.")
+    value = line.rstrip("\r\n")
+    if mode == "live":
+        sys.stdout.write(value + "\n")
+    return value
+
+
+def show_error(exc):
+    tb = exc.__traceback__
+    while tb is not None and tb.tb_frame.f_code.co_filename != "main.py":
+        tb = tb.tb_next
+    summary = traceback.TracebackException.from_exception(exc.with_traceback(tb))
+    stack = [frame for frame in summary.stack if frame.filename != __file__]
+    summary.stack = traceback.StackSummary.from_list(stack)
+    sys.stderr.write("".join(summary.format()))
+
+
+def main():
+    with open("main.py", encoding="utf-8") as f:
+        source = f.read()
+    check_code = compile(check_source, "<check>", "exec") if check_source else None
+
+    builtins.input = learner_input
+    sys.argv = ["main.py"]
+    sys.path.insert(0, os.getcwd())
+
+    import types
+
+    module = types.ModuleType("__main__")
+    module.__file__ = "main.py"
+    module.__builtins__ = builtins
+    sys.modules["__main__"] = module
+    namespace = module.__dict__
+
+    try:
+        exec(compile(source, "main.py", "exec"), namespace)
+    except SystemExit as exc:
+        if exc.code not in (None, 0):
+            raise
+    except BaseException as exc:
+        sys.stdout.flush()
+        show_error(exc)
+        return 1
+
+    sys.stdout.flush()
+    if mode == "check":
+        verdict = "ok"
+        if check_code is not None:
+            # Keep checker output out of the learner's stdout.
+            real_stdout = sys.stdout
+            sys.stdout = open(os.devnull, "w")
+            try:
+                scope = {"user": namespace}
+                exec(check_code, scope)
+            except AssertionError as exc:
+                verdict = "fail:" + (str(exc) or "Your code does not meet the requirements yet.")
+            except Exception as exc:
+                verdict = f"fail:The checker could not inspect your code ({type(exc).__name__}: {exc})."
+            finally:
+                sys.stdout = real_stdout
+        report(verdict)
+    return 0
+
+
+sys.exit(main())

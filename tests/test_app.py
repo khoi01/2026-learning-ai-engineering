@@ -1,0 +1,105 @@
+from conftest import Client
+
+from app import create_app
+
+LESSON = "/api/tutorials/hello-world"
+
+
+def test_pages_and_api_require_login(app):
+    anon = Client(app)
+    assert anon.get("/").status_code == 302
+    assert anon.get("/api/tutorials").status_code == 401
+    assert anon.send("POST", "/api/run", {"code": "print(1)"}).status_code == 401
+
+
+def test_csrf_required(client):
+    resp = client.http.put(f"{LESSON}/completion", json={"is_completed": True})
+    assert resp.status_code == 403
+    assert client.http.post("/logout").status_code == 400
+
+
+def test_login_logout_and_validation(client, app):
+    client.http.post("/logout", data={"csrf_token": client.token})
+    assert client.get("/api/progress").status_code == 401
+
+    other = Client(app)
+    bad = other.http.post("/login", data={"username": "alice", "password": "wrong-pass", "csrf_token": other.token})
+    assert bad.status_code == 401
+    dup = other.http.post("/register", data={"username": "ALICE", "password": "password123",
+                                             "confirm": "password123", "csrf_token": other.token})
+    assert dup.status_code == 400
+    ok = other.http.post("/login", data={"username": "alice", "password": "password123",
+                                         "csrf_token": other.token, "next": "//evil.example"})
+    assert ok.status_code == 302 and ok.headers["Location"] == "/"
+
+
+def test_lessons_render_and_hide_solutions(client):
+    lessons = client.get("/api/tutorials").get_json()["tutorials"]
+    assert [item["number"] for item in lessons] == list(range(1, 10))
+    for item in lessons:
+        assert client.get(f"/learn/{item['slug']}").status_code == 200
+    detail = client.get(LESSON).get_json()
+    assert detail["explanation"] and detail["technical"] and detail["real_world"]
+    assert "solution" not in detail["exercise"] and "tests" not in detail["exercise"]
+    assert client.get("/learn/nope").status_code == 404
+
+
+def test_completion_and_continue(client):
+    client.get("/learn/variables")
+    assert client.get("/api/progress").get_json()["next"]["slug"] == "variables"
+
+    resp = client.send("PUT", "/api/tutorials/variables/completion", {"is_completed": True}).get_json()
+    assert resp["is_completed"] and resp["completed_at"]
+    assert resp["progress"]["completed"] == 1
+    assert client.get("/api/progress").get_json()["next"]["slug"] == "data-types"
+
+    resp = client.send("PUT", "/api/tutorials/variables/completion", {"is_completed": False}).get_json()
+    assert not resp["is_completed"] and resp["completed_at"] is None
+    assert client.send("PUT", f"{LESSON}/completion", {"is_completed": "yes"}).status_code == 400
+
+
+def test_drafts_are_partial_and_resettable(client):
+    client.send("PUT", f"{LESSON}/draft", {"saved_code": "print('mine')"})
+    client.send("PUT", f"{LESSON}/draft", {"notes": "remember quotes"})
+    detail = client.get(LESSON).get_json()
+    assert detail["saved_code"] == "print('mine')" and detail["notes"] == "remember quotes"
+    assert "remember quotes" in client.get("/learn/hello-world").get_data(as_text=True)
+    client.send("PUT", f"{LESSON}/draft", {"saved_code": None})
+    assert client.get(LESSON).get_json()["saved_code"] is None
+    assert client.send("PUT", f"{LESSON}/draft", {"is_completed": True}).status_code == 400
+
+
+def test_progress_is_per_user(client, app):
+    client.send("PUT", f"{LESSON}/completion", {"is_completed": True})
+    client.send("PUT", f"{LESSON}/draft", {"notes": "private"})
+    bob = Client(app).register("bob")
+    detail = bob.get(LESSON).get_json()
+    assert not detail["is_completed"] and detail["notes"] == ""
+
+
+def test_run_and_check(client):
+    run = client.send("POST", "/api/run", {"code": "print('Hi ' + input('> '))", "stdin": "Ann"}).get_json()
+    assert run["stdout"] == "> Ann\nHi Ann\n"
+
+    wrong = client.send("POST", f"{LESSON}/exercise/check", {"code": "print('nope')"}).get_json()
+    assert not wrong["passed"] and wrong["details"]["output"] == "nope\n"
+
+    code = "print('Welcome to Python!\\nLet us write some code.\\nSteps: 1-2-3')"
+    right = client.send("POST", f"{LESSON}/exercise/check", {"code": code}).get_json()
+    assert right["passed"]
+    detail = client.get(LESSON).get_json()
+    assert detail["exercise_passed"] and not detail["is_completed"]
+
+
+def test_runner_unavailable(client, app):
+    app.config.update(RUNNER_EXECUTOR=None, RUNNER_URL="http://127.0.0.1:9")
+    assert client.send("POST", "/api/run", {"code": "print(1)"}).status_code == 503
+
+
+def test_reseed_keeps_progress(client, app):
+    client.send("PUT", f"{LESSON}/completion", {"is_completed": True})
+    restarted = Client(create_app({"DATABASE": app.config["DATABASE"], "SECRET_KEY": "test",
+                                   "DATA_DIR": app.config["DATABASE"] + "-dir"}))
+    restarted.http.post("/login", data={"username": "alice", "password": "password123",
+                                        "csrf_token": restarted.token})
+    assert restarted.get(LESSON).get_json()["is_completed"]

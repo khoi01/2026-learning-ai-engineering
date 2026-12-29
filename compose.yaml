@@ -1,0 +1,78 @@
+name: python-tutorials
+
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    ports:
+      - "127.0.0.1:${APP_PORT:-5000}:5000"
+    environment:
+      RUNNER_URL: http://runner:8000
+      SECRET_KEY: ${SECRET_KEY:-}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
+    volumes:
+      - app-data:/data
+    networks:
+      - frontend
+      - sandbox
+    depends_on:
+      runner:
+        condition: service_healthy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "python", "/srv/healthcheck.py", "5000"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  runner:
+    build: ./runner
+    restart: unless-stopped
+    init: true
+    read_only: true
+    tmpfs:
+      - /sandbox:size=32m,mode=755,nosuid,nodev,noexec
+      - /tmp:size=1m,mode=755
+      - /dev/shm:size=64k,mode=755
+    environment:
+      RUNNER_TIMEOUT: "5"
+      RUNNER_MEMORY_MB: "128"
+      RUNNER_MAX_OUTPUT: "20000"
+    networks:
+      - sandbox
+    cap_drop:
+      - ALL
+    cap_add:
+      - SETUID
+      - SETGID
+      - KILL
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 384m
+    memswap_limit: 384m
+    cpus: 1.0
+    pids_limit: 64
+    healthcheck:
+      test: ["CMD", "python", "/opt/runner/healthcheck.py", "8000"]
+      interval: 5s
+      timeout: 4s
+      retries: 6
+
+volumes:
+  app-data:
+
+networks:
+  frontend:
+  sandbox:
+    internal: true

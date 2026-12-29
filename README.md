@@ -1,0 +1,101 @@
+# Python Roadmap
+
+A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. The nine Level 1 lessons are included.
+
+## Run with Docker
+
+```bash
+docker compose up --build -d
+```
+
+Open <http://localhost:5000> and create an account.
+
+To stop the app and keep your data, run `docker compose down`. `docker compose down -v` deletes the database volume.
+
+### Settings
+
+Set these in your shell or in a `.env` file next to `compose.yaml`.
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `APP_PORT` | `5000` | Port on `127.0.0.1` |
+| `SECRET_KEY` | generated in the data volume | Signs session cookies |
+| `ALLOW_REGISTRATION` | `true` | Set to `false` to close sign-ups |
+
+## How code execution works
+
+`compose.yaml` starts two services:
+
+- `app` runs Flask behind gunicorn and stores SQLite in the `app-data` volume.
+- `runner` executes learner code. It sits on an internal network with no internet access and no published port, and cannot see the database.
+
+Each run gets a fresh temporary directory and runs as an unprivileged user. Limits are 5 seconds, 128 MB of memory, 16 processes and about 20 KB of output. Any leftover processes are killed afterwards. Runs are executed one at a time. See `runner/executor.py` and `compose.yaml` to adjust them.
+
+The editor echoes supplied input after each `input()` prompt. Exercise checks hide prompt text, so any wording works.
+
+This setup is meant for local use. The app is bound to `127.0.0.1` on purpose. Running untrusted code from the public internet needs stronger isolation, such as gVisor or a microVM.
+
+## Adding lessons
+
+Lessons live in `content/level_1.yaml`. Add a file such as `content/level_2.yaml` with the same structure, then rebuild with `docker compose up --build -d`. Lessons are matched by `slug` on startup, so edits keep existing progress.
+
+```yaml
+level:
+  number: 2
+  title: Control Flow
+  description: Make decisions and repeat work.
+tutorials:
+  - slug: conditional-statements
+    number: 10
+    title: Conditional statements
+    summary: if, elif, else
+    minutes: 20
+    explanation: ...   # Markdown
+    technical: ...
+    real_world: ...
+    example_code: |
+      print("hi")
+    example_stdin: ""   # Optional, shows an input box
+    expected_output: hi
+    exercise:
+      instructions: ...
+      starter_code: ...
+      sample_stdin: "5"
+      solution: ...
+      check: |          # Optional Python run after the learner's code
+        assert isinstance(var("age"), int), "Convert age to an int."
+      tests:
+        - stdin: "5"
+          expected_output: ...
+```
+
+Test cases accept `expected_output`, `pattern` (a regex for the whole output), `contains` and `feedback`. An exercise can hold up to six. Inside `check`, use `user` (the learner's variables), `var(name)` and `expect_var(name, value)`. `min_comments` requires a number of `#` comments.
+
+## API
+
+All endpoints need a logged-in session. Writes need the `X-CSRF-Token` header, whose value is in each page's `<meta name="csrf-token">`.
+
+| Method | Path | Body |
+|--------|------|------|
+| GET | `/api/tutorials` | |
+| GET | `/api/tutorials/<slug>` | |
+| PUT | `/api/tutorials/<slug>/completion` | `{"is_completed": true}` |
+| PUT | `/api/tutorials/<slug>/draft` | `saved_code`, `saved_exercise_code` or `notes` |
+| POST | `/api/run` | `{"code": "...", "stdin": "..."}` |
+| POST | `/api/tutorials/<slug>/exercise/check` | `{"code": "..."}` |
+| GET | `/api/progress` | |
+
+## Tests
+
+```bash
+python -m venv .venv
+# Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest
+```
+
+The tests run the executor locally. To verify isolation in the running container:
+
+```bash
+docker compose exec runner python selfcheck.py
+```

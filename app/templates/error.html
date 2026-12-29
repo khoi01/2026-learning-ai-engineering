@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ error.name }}{% endblock %}
+{% block body %}
+<main class="page narrow">
+  <div class="card">
+    <h1>{{ error.code }} · {{ error.name }}</h1>
+    <p>{{ error.description }}</p>
+    <a class="btn btn-primary" href="{{ url_for('views.dashboard') }}">Go to dashboard</a>
+  </div>
+</main>
+{% endblock %}

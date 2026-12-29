@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Python Roadmap{% endblock %} · Python Roadmap</title>
+  <link rel="icon" href="data:,">
+  {% block head %}{% endblock %}
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('views.dashboard') }}">
+      <span class="brand-mark" aria-hidden="true">Py</span>
+      <span>Python Roadmap</span>
+    </a>
+    {% if g.user %}
+    <div class="account">
+      <span class="account-name">{{ g.user.username }}</span>
+      <form method="post" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-quiet" type="submit">Log out</button>
+      </form>
+    </div>
+    {% endif %}
+  </header>
+  {% block body %}{% endblock %}
+  {% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,156 @@
+{% extends "base.html" %}
+{% block title %}{{ lesson.title }}{% endblock %}
+{% block head %}
+<link rel="stylesheet" href="{{ url_for('static', filename='vendor/codemirror/codemirror.css') }}">
+{% endblock %}
+
+{% macro complete_button() %}
+<button type="button" class="btn complete-toggle {{ 'is-done' if lesson.is_completed }}"
+        data-complete aria-pressed="{{ 'true' if lesson.is_completed else 'false' }}">
+  {{ "✓ Completed" if lesson.is_completed else "Mark as completed" }}
+</button>
+{% endmacro %}
+
+{% macro editor(kind, stdin) %}
+<div class="editor" data-editor="{{ kind }}">
+  <div class="editor-bar">
+    <span class="file">main.py</span>
+    <span class="save-state" data-save-state aria-live="polite"></span>
+    <button type="button" class="btn btn-small btn-ghost" data-reset>Reset</button>
+    <button type="button" class="btn btn-small {{ 'btn-ghost' if kind == 'exercise' else 'btn-run' }}"
+            data-run title="Ctrl + Enter">▶ Run</button>
+    {% if kind == "exercise" %}
+    <button type="button" class="btn btn-small btn-run" data-check>Check answer</button>
+    {% endif %}
+  </div>
+  <textarea class="editor-fallback" aria-label="Python code" spellcheck="false">{{ state[kind].code }}</textarea>
+  {% if stdin %}
+  <div class="stdin">
+    <label for="stdin-{{ kind }}">Program input <em>(one line for each <code>input()</code>)</em></label>
+    <textarea id="stdin-{{ kind }}" data-stdin rows="{{ [stdin.strip().count('\n') + 1, 2] | max }}" spellcheck="false">{{ stdin.rstrip('\n') }}</textarea>
+  </div>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% block body %}
+<div class="lesson-layout">
+  <aside class="sidebar" aria-label="Lessons in this level">
+    <details class="side-panel" open>
+      <summary>Level {{ level.number }}: {{ level.title }}</summary>
+      <div class="side-progress">
+        <span><span data-level-count>{{ level.completed }}</span> of {{ level.total }} completed</span>
+        <div class="bar"><span data-level-bar style="width: {{ level.percent }}%"></span></div>
+      </div>
+      <ol class="side-list">
+        {% for item in level.lessons %}
+        <li>
+          <a href="{{ url_for('views.lesson', slug=item.slug) }}" data-side="{{ item.slug }}"
+             class="{{ 'done' if item.is_completed }}" {% if item.slug == lesson.slug %}aria-current="page"{% endif %}>
+            <span class="num" data-number="{{ item.number }}">{{ "✓" if item.is_completed else item.number }}</span>
+            {{ item.title }}
+          </a>
+        </li>
+        {% endfor %}
+      </ol>
+    </details>
+  </aside>
+
+  <main class="lesson">
+    <nav class="crumbs"><a href="{{ url_for('views.dashboard') }}">Dashboard</a> / Level {{ lesson.level_number }}</nav>
+    <header class="lesson-head">
+      <div>
+        <p class="eyebrow">Lesson {{ lesson.number }} · {{ lesson.minutes }} min</p>
+        <h1>{{ lesson.title }}</h1>
+      </div>
+      {{ complete_button() }}
+    </header>
+    <p class="alert" data-global-error role="alert" hidden></p>
+
+    <nav class="jump" aria-label="Sections">
+      <a href="#explanation">Explanation</a>
+      <a href="#technical">Technical</a>
+      <a href="#real-world">Real-world</a>
+      <a href="#example">Example</a>
+      <a href="#exercise">Exercise</a>
+      <a href="#notes">Notes</a>
+    </nav>
+
+    <section class="card" id="explanation">
+      <h2>Explanation</h2>
+      <div class="prose">{{ lesson.explanation | markdown }}</div>
+    </section>
+
+    <section class="card" id="technical">
+      <h2>Technical</h2>
+      <div class="prose">{{ lesson.technical | markdown }}</div>
+    </section>
+
+    <section class="card real-world" id="real-world">
+      <h2>Real-world</h2>
+      <div class="prose">{{ lesson.real_world | markdown }}</div>
+    </section>
+
+    <section class="card" id="example">
+      <h2>Example</h2>
+      <p class="muted">Run the example, then change it and run it again. Your edits are saved automatically.</p>
+      {{ editor("example", lesson.example_stdin) }}
+      <h3>Compiler output</h3>
+      <div class="outputs">
+        <div>
+          <div class="out-label">Expected output</div>
+          <pre class="output expected">{{ lesson.expected_output.rstrip() }}</pre>
+        </div>
+        <div>
+          <div class="out-label">Your output <span data-meta="example"></span></div>
+          <pre class="output" data-output="example" aria-live="polite"><span class="placeholder">Press Run to see the output.</span></pre>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="exercise">
+      <div class="section-head">
+        <h2>Practice exercise</h2>
+        <span class="badge badge-green" data-passed {% if not lesson.exercise_passed %}hidden{% endif %}>✓ Passed</span>
+      </div>
+      <div class="prose">{{ lesson.exercise.instructions | markdown }}</div>
+      {{ editor("exercise", lesson.exercise.sample_stdin) }}
+      <div data-output-wrap="exercise" hidden>
+        <div class="out-label">Your output <span data-meta="exercise"></span></div>
+        <pre class="output" data-output="exercise" aria-live="polite"></pre>
+      </div>
+      <div class="result" data-result role="status" hidden></div>
+    </section>
+
+    <section class="card" id="notes">
+      <div class="section-head">
+        <h2><label for="notes-input">My notes</label></h2>
+        <span class="muted small" data-notes-state aria-live="polite"></span>
+      </div>
+      <textarea id="notes-input" rows="5" maxlength="20000" data-notes
+                placeholder="Write down anything you want to remember.">{{ lesson.notes }}</textarea>
+    </section>
+
+    <footer class="lesson-foot">
+      {% if prev_lesson %}
+      <a class="btn" href="{{ url_for('views.lesson', slug=prev_lesson.slug) }}">← {{ prev_lesson.title }}</a>
+      {% else %}<span></span>{% endif %}
+      {{ complete_button() }}
+      {% if next_lesson %}
+      <a class="btn btn-primary" href="{{ url_for('views.lesson', slug=next_lesson.slug) }}">Next: {{ next_lesson.title }} →</a>
+      {% else %}
+      <a class="btn btn-primary" href="{{ url_for('views.dashboard') }}">Back to dashboard</a>
+      {% endif %}
+    </footer>
+  </main>
+</div>
+<script type="application/json" id="lesson-state">{{ state | tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/codemirror/codemirror.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/python.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/matchbrackets.js') }}"></script>
+<script src="{{ url_for('static', filename='vendor/codemirror/active-line.js') }}"></script>
+<script src="{{ url_for('static', filename='lesson.js') }}"></script>
+{% endblock %}
