@@ -189,7 +189,17 @@ Levels 1–8 use the light Docker stack. Level 9 and later can use the same stac
 
 **Duration: 3 days | Difficulty: Beginner to Intermediate**
 
-Ollama is the primary generative LLM inference platform throughout this roadmap. This course runs it with Docker. The `ollama` command lives in that container, and the API is published at `http://127.0.0.1:11434` while the `ai` profile is running.
+Install and run Ollama, pull a small model, and call it from the command line, the REST API and Python. The light stack still uses a practice model. Start the `ai` profile for the real local model.
+
+Ollama serves that model at `http://127.0.0.1:11434`. This course runs Ollama in Docker. The `ollama` program lives inside the container. With the AI profile running, the API is published on this machine, and the command line is reached through the container:
+
+```bash
+docker compose --profile ai up --build -d
+docker compose --profile ai exec ollama ollama --version
+docker compose --profile ai exec ollama ollama list
+```
+
+Open `http://127.0.0.1:11434/api/version` to confirm the server answers. The course model is `qwen2.5:0.5b`, chosen because it can run on a CPU. The AI profile downloads it into the `ollama-data` volume.
 
 | ID  | Topic                           | Priority |
 | --- | ------------------------------- | -------- |
@@ -198,8 +208,8 @@ Ollama is the primary generative LLM inference platform throughout this roadmap.
 | 90  | Ollama CLI                      | CORE     |
 | 91  | Model selection                 | CORE     |
 | 92  | Ollama REST API                 | CORE     |
-| 93  | `/api/generate` endpoint        | HANDS-ON |
-| 94  | `/api/chat` endpoint            | HANDS-ON |
+| 93  | The /api/generate endpoint      | HANDS-ON |
+| 94  | The /api/chat endpoint          | HANDS-ON |
 | 95  | Python Ollama SDK               | HANDS-ON |
 | 96  | Streaming responses             | CORE     |
 | 97  | Conversation history            | CORE     |
@@ -212,47 +222,49 @@ Ollama is the primary generative LLM inference platform throughout this roadmap.
 | 104 | CPU and GPU resource management | CORE     |
 | 105 | Inference benchmarking          | ADVANCED |
 
-### **Example LLM models**
+### **Local commands**
 
-| Model           | Suggested purpose                         |
-| --------------- | ----------------------------------------- |
-| `qwen2.5:0.5b`  | Course model for CPU practice             |
-| `qwen3:4b`      | Lightweight development                   |
-| `qwen3:8b`      | General-purpose multilingual applications |
-| `llama3.2:3b`   | Lightweight chatbot                       |
-| `gemma3:4b`     | General-purpose generation                |
-| `qwen3:14b`     | More demanding reasoning tasks            |
+```bash
+docker compose --profile ai exec ollama ollama pull qwen2.5:0.5b
+docker compose --profile ai exec ollama ollama show qwen2.5:0.5b
+docker compose --profile ai exec ollama ollama run qwen2.5:0.5b "Say hello"
+```
 
-These are example models, not a ranking of the latest available models. Select according to hardware capacity and application requirements. This course downloads `qwen2.5:0.5b` because it can run on a CPU.
+`ollama pull` stores the model. `ollama list` shows what is already stored. `ollama show` reports the family, size and quantisation. `ollama run` sends one prompt and prints the reply. In the lesson editor, the same commands go in `commands.txt` and a practice command line carries them out.
+
+### **REST API**
+
+Programs call the same server over HTTP. Lesson code may use these five endpoints. Pulling or deleting models from a lesson stays blocked.
+
+| Method | Path            | Purpose                |
+| ------ | --------------- | ---------------------- |
+| `GET`  | `/api/version`  | Server version         |
+| `GET`  | `/api/tags`     | Downloaded models      |
+| `POST` | `/api/show`     | Details for one model  |
+| `POST` | `/api/generate` | Continue a prompt      |
+| `POST` | `/api/chat`     | Reply to a message list |
+
+`/api/generate` returns the continuation in `response`. `/api/chat` returns the assistant message in `message.content`. Set `stream` to `False` for one JSON object. With streaming left on, each line is a JSON object and the last line has `"done": true`.
+
+Ollama does not keep the previous request. A conversation sends the earlier user and assistant turns again. A system message, or the `system` field on `/api/generate`, holds the standing instructions.
 
 ### **Python implementation**
 
-```bash
-docker compose --profile ai up --build -d
-docker compose --profile ai exec ollama ollama list
-```
+The lesson editor provides `import ollama`. On your own computer, install the package with `python -m pip install ollama`. Dictionary access works in both.
 
 ```python
-from ollama import chat
+import ollama
 
-response = chat(
+models = ollama.list()["models"]
+print("Model:", models[0]["name"])
+reply = ollama.chat(
     model="qwen2.5:0.5b",
-    messages=[
-        {
-            "role": "system",
-            "content": "You are a helpful assistant."
-        },
-        {
-            "role": "user",
-            "content": "Explain Python functions."
-        }
-    ]
+    messages=[{"role": "user", "content": "Say hello."}],
 )
-
-print(response.message.content)
+print(reply["message"]["content"])
 ```
 
-In the lesson editor, `import ollama` uses the course helper. On your own machine, install the SDK with `pip install ollama` and point it at the local server.
+Later lessons ask for JSON with `"format": "json"`, let the model request a tool such as `lookup_price`, and read a Modelfile that starts with `FROM qwen2.5:0.5b`. The editor reads the Modelfile and does not create a model. Docker keeps the model in `/root/.ollama`. This machine has no NVIDIA GPU, so inference runs on the CPU. A benchmark divides `eval_count` by `eval_duration` in seconds to get tokens per second.
 
 **L10-PROJECT:** Build a local conversational chatbot powered entirely by Ollama.
 
