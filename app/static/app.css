@@ -120,6 +120,17 @@ input, textarea:where(:not(.CodeMirror textarea)) {
 .level-head > div:first-child { flex: 1; min-width: 0; }
 .level.is-collapsed .level-head { margin-bottom: 0; }
 .level-progress { flex: 0 0 200px; font-size: .9rem; font-weight: 600; display: grid; gap: .4rem; }
+.level-actions { display: flex; align-items: center; gap: .4rem; flex: none; }
+.view-switch {
+  display: flex; border: 1px solid #c9d1df; border-radius: 8px; overflow: hidden; background: var(--surface);
+}
+.view-btn {
+  display: grid; place-items: center; width: 38px; height: 38px; padding: 0;
+  border: 0; background: transparent; color: var(--muted); cursor: pointer;
+}
+.view-btn + .view-btn { border-left: 1px solid #c9d1df; }
+.view-btn:hover { background: #eef2f8; color: var(--blue); }
+.view-btn[aria-pressed="true"] { background: var(--blue-soft); color: var(--blue); }
 .level-toggle {
   flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0;
   border: 1px solid #c9d1df; border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer;
@@ -137,6 +148,25 @@ input, textarea:where(:not(.CodeMirror textarea)) {
 .lesson-name { display: grid; line-height: 1.4; }
 .lesson-name .muted { font-size: .9rem; }
 .lesson-meta { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+html.lessons-grid .lesson-list,
+.lessons-grid .lesson-list {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .75rem;
+}
+html.lessons-grid .lesson-list li + li,
+.lessons-grid .lesson-list li + li { border-top: 0; }
+html.lessons-grid .lesson-list a,
+.lessons-grid .lesson-list a {
+  grid-template-columns: auto 1fr; align-items: start; height: 100%;
+  padding: 1rem; border: 1px solid var(--line); background: #f8fafc;
+}
+html.lessons-grid .lesson-list a:hover,
+.lessons-grid .lesson-list a:hover { background: #eef3fb; border-color: #c5d4ee; }
+html.lessons-grid .lesson-name .muted,
+.lessons-grid .lesson-name .muted {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+html.lessons-grid .lesson-meta,
+.lessons-grid .lesson-meta { grid-column: 1 / -1; justify-content: flex-start; }
 .minutes { font-size: .85rem; margin-right: .25rem; }
 .num {
   flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%;
@@ -274,11 +304,17 @@ input, textarea:where(:not(.CodeMirror textarea)) {
   .page { padding: 1rem 1rem 2rem; }
   .card, .hero { padding: 1.1rem; }
   .level-head { position: relative; flex-direction: column; align-items: stretch; gap: .75rem; }
-  .level-head > div:first-child { padding-right: 3rem; }
-  .level-toggle { position: absolute; top: 0; right: 0; }
+  .level-head > div:first-child { padding-right: 8.4rem; }
+  .level-actions { position: absolute; top: 0; right: 0; }
   .level-progress { flex-basis: auto; }
   .lesson-list a { grid-template-columns: auto 1fr; gap: .5rem .75rem; padding: .8rem 0; }
   .lesson-meta { grid-column: 2; justify-content: flex-start; }
+  html.lessons-grid .lesson-list,
+  .lessons-grid .lesson-list { grid-template-columns: 1fr; }
+  html.lessons-grid .lesson-list a,
+  .lessons-grid .lesson-list a { padding: .9rem; }
+  html.lessons-grid .lesson-meta,
+  .lessons-grid .lesson-meta { grid-column: 1 / -1; }
   .outputs { grid-template-columns: 1fr; }
   .prose th, .prose td { padding: .35rem .5rem; font-size: .9rem; }
   .lesson-foot .btn { flex: 1 1 100%; }
