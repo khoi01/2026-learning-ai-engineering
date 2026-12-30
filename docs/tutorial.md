@@ -2,7 +2,7 @@
 
 This fast-track roadmap focuses on building practical AI applications using locally hosted LLMs with Ollama, multilingual embeddings with Sentence Transformers, LangChain for LLM orchestration, and LangGraph for stateful AI workflows.
 
-The course is organised as **levels**. Levels 1–14 match the lessons in this project. Level 10 is **Ollama: Local LLM Engineering**. Level 11 is **LangChain Fundamentals**. Level 12 is **Embedding Engineering**. Level 13 is **Vector Database Engineering**. Level 14 is **RAG Engineering Fundamentals**. Later levels continue the same sequence.
+The course is organised as **levels**. Levels 1–15 match the lessons in this project. Level 10 is **Ollama: Local LLM Engineering**. Level 11 is **LangChain Fundamentals**. Level 12 is **Embedding Engineering**. Level 13 is **Vector Database Engineering**. Level 14 is **RAG Engineering Fundamentals**. Level 15 is **Advanced RAG Engineering**. Later levels continue the same sequence.
 
 ## **Learning priority labels**
 
@@ -181,7 +181,7 @@ The course is organised as **levels**. Levels 1–14 match the lessons in this p
 | 86  | GPU vs CPU inference                | FAST-TRACK |
 | 87  | Fine-tuning concepts                | OPTIONAL   |
 
-Levels 1–8 use the light Docker stack. Levels 9–11 and Level 14 can use the same stack with a practice chat model. Start the `ai` profile when you want the real local model. Levels 12, 13 and 14 use the real embedding model baked into the runner image.
+Levels 1–8 use the light Docker stack. Levels 9–11, Level 14 and Level 15 can use the same stack with a practice chat model. Start the `ai` profile when you want the real local model. Levels 12, 13, 14 and 15 use the real embedding model baked into the runner image. Level 15 also uses the baked-in cross-encoder for reranking.
 
 **L09-PROJECT:** Create prompts that generate consistent, validated JSON responses.
 
@@ -603,6 +603,8 @@ Lessons 160–183 follow the table above, then the project. The lesson runner in
 | L15-21 | Retrieval confidence thresholds  | CORE     |
 | L15-22 | Context window optimisation      | CORE     |
 | L15-23 | RAG evaluation                   | CORE     |
+
+Lessons 184–207 follow the table above, then the project. The lesson runner installs `rank-bm25` and a cross-encoder. Sample `kb.txt` and `kb.csv` files are written into the editor for each run. Query rewriting, multi-query, decomposition, step-back and HyDE lessons use `qwen2.5:0.5b` on the light stack, or the real local model when the `ai` profile is running.
 
 **L15-PROJECT:** Upgrade the basic RAG application with hybrid search, reranking, metadata filtering and retrieval quality evaluation.
 

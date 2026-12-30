@@ -1,0 +1,1744 @@
+level:
+  number: 15
+  title: Advanced RAG Engineering
+  description: Improve retrieval with query rewriting, hybrid search, reranking, metadata filters and a simple quality check. The answer still comes from stored documents.
+
+tutorials:
+  # ------------------------------------------------------------------ 184
+  - slug: naive-rag-limitations
+    number: 184
+    title: Naive RAG limitations
+    summary: CORE · one raw query is often not enough
+    minutes: 15
+    helpers: [embed_lab, rag_lab, adv_rag_lab]
+    explanation: |
+      **Naive RAG** embeds the user question as written, retrieves the nearest chunks, and asks the model to answer. That path fails when the question is vague, when the needed fact is a keyword such as `ERR-42`, or when one question needs two documents.
+
+      Later lessons rewrite the query, mix keyword search with vectors, and rerank the first hits.
+    technical: |
+      ```python
+      limitations = [
+          "vague questions keep the original wording",
+          "keyword ids can lose to nearby wording",
+          "one query can miss a second needed fact",
+      ]
+      ```
+    real_world: |
+      A staff member types `that printer code`. Naive search may return a nearby support sentence and miss the `ERR-42` line.
+    example_code: |
+      limitations = [
+          "vague questions keep the original wording",
+          "keyword ids can lose to nearby wording",
+          "one query can miss a second needed fact",
+      ]
+      for item in limitations:
+          print(item)
+    expected_output: |
+      vague questions keep the original wording
+      keyword ids can lose to nearby wording
+      one query can miss a second needed fact
+    exercise:
+      instructions: |
+        Create a list called `limitations` with these three naive RAG problems, in order:
+
+        - `vague questions keep the original wording`
+        - `keyword ids can lose to nearby wording`
+        - `one query can miss a second needed fact`
+
+        Print each item on its own line.
+      requires: [for]
+      starter_code: |
+        limitations = []
+        # Add the three limitations, then print them
+      solution: |
+        limitations = [
+            "vague questions keep the original wording",
+            "keyword ids can lose to nearby wording",
+            "one query can miss a second needed fact",
+        ]
+        for item in limitations:
+            print(item)
+      check: |
+        expect_var("limitations", [
+            "vague questions keep the original wording",
+            "keyword ids can lose to nearby wording",
+            "one query can miss a second needed fact",
+        ])
+      tests:
+        - expected_output: |
+            vague questions keep the original wording
+            keyword ids can lose to nearby wording
+            one query can miss a second needed fact
+
+  # ------------------------------------------------------------------ 185
+  - slug: query-rewriting
+    number: 185
+    title: Query rewriting
+    summary: CORE · turn a vague question into a search query
+    minutes: 20
+    helpers: [ollama_lab, embed_lab, rag_lab, adv_rag_lab]
+    explanation: |
+      A vague question such as `that form thing` is a poor embedding. Ask the local model to **rewrite** it as a clear search question, then retrieve with the rewritten text.
+    technical: |
+      ```python
+      rewrite = ChatPromptTemplate.from_messages([
+          ("system", "Rewrite the search query as one clear question."),
+          ("human", "{question}"),
+      ])
+      query = (rewrite | llm | StrOutputParser()).invoke({"question": question})
+      docs = store.similarity_search(query, k=1)
+      ```
+    real_world: |
+      Help-desk chat is often informal. Search works better after the informal wording is rewritten.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_core.output_parsers import StrOutputParser
+      from langchain_core.prompts import ChatPromptTemplate
+      from langchain_huggingface import HuggingFaceEmbeddings
+      from langchain_ollama import ChatOllama
+
+      texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(texts, embeddings)
+      rewrite = ChatPromptTemplate.from_messages([
+          ("system", "Rewrite the search query as one clear question."),
+          ("human", "{question}"),
+      ])
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      query = (rewrite | llm | StrOutputParser()).invoke({"question": "that form thing"})
+      print(query)
+      print(store.similarity_search(query, k=1)[0].page_content)
+    expected_output: |
+      How do I submit a complaint?
+      Submit a complaint with the online form.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Rewrite `that form thing` with the system instruction `Rewrite the search query as one clear question.`
+
+        Search `kb.txt` with the rewritten query and print the rewritten query, then the nearest document.
+      requires: [import]
+      starter_code: |
+        from langchain_chroma import Chroma
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from langchain_ollama import ChatOllama
+
+        texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+        # Rewrite the question, then search
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from langchain_ollama import ChatOllama
+
+        texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(texts, embeddings)
+        rewrite = ChatPromptTemplate.from_messages([
+            ("system", "Rewrite the search query as one clear question."),
+            ("human", "{question}"),
+        ])
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        query = (rewrite | llm | StrOutputParser()).invoke({"question": "that form thing"})
+        print(query)
+        print(store.similarity_search(query, k=1)[0].page_content)
+      check: |
+        import ollama_lab
+        assert ollama_lab.calls, "Rewrite the question with the local model."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 186
+  - slug: multi-query-retrieval
+    number: 186
+    title: Multi-query retrieval
+    summary: HANDS-ON · search with several rewritten queries
+    minutes: 20
+    helpers: [ollama_lab, embed_lab, rag_lab, adv_rag_lab]
+    explanation: |
+      **Multi-query retrieval** asks the model for several alternative search questions. The program retrieves with each one and keeps the unique documents.
+    technical: |
+      Generate three queries, search with each, and store unique `page_content` values in a list.
+    real_world: |
+      One wording may miss a passage. A second wording can still find the complaint form.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_core.output_parsers import StrOutputParser
+      from langchain_core.prompts import ChatPromptTemplate
+      from langchain_huggingface import HuggingFaceEmbeddings
+      from langchain_ollama import ChatOllama
+
+      texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(texts, embeddings)
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "Write three alternative search queries, one per line."),
+          ("human", "{question}"),
+      ])
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      raw = (prompt | llm | StrOutputParser()).invoke({"question": "that form thing"})
+      found = []
+      for query in raw.splitlines():
+          query = query.strip()
+          if not query:
+              continue
+          text = store.similarity_search(query, k=1)[0].page_content
+          if text not in found:
+              found.append(text)
+      print(len(found) >= 1)
+      print(found[0])
+    expected_output: |
+      True
+      Submit a complaint with the online form.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Ask the model for three alternative search queries for `that form thing`. Use the system instruction `Write three alternative search queries, one per line.`
+
+        Search with each query, keep unique document texts, and print how many unique texts you kept. Then print one retrieved complaint sentence if it is in that list.
+      requires: [import, for]
+      starter_code: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+        # Generate queries, retrieve, and print the unique hits
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from langchain_ollama import ChatOllama
+
+        texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(texts, embeddings)
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", "Write three alternative search queries, one per line."),
+            ("human", "{question}"),
+        ])
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        raw = (prompt | llm | StrOutputParser()).invoke({"question": "that form thing"})
+        found = []
+        for query in raw.splitlines():
+            query = query.strip()
+            if not query:
+                continue
+            text = store.similarity_search(query, k=1)[0].page_content
+            if text not in found:
+                found.append(text)
+        print(len(found) >= 1)
+        print(found[0])
+      check: |
+        import ollama_lab
+        assert ollama_lab.calls, "Generate the alternative queries with the local model."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 187
+  - slug: query-decomposition
+    number: 187
+    title: Query decomposition
+    summary: HANDS-ON · split one question into smaller searches
+    minutes: 20
+    helpers: [ollama_lab, embed_lab, rag_lab, adv_rag_lab]
+    explanation: |
+      **Query decomposition** splits a compound question into smaller questions. Each smaller question can retrieve its own document.
+    technical: |
+      `How do I complain and reset a password?` becomes two searches: complaint handling and password reset.
+    real_world: |
+      Staff often ask two jobs in one sentence. Retrieval should look up both procedures.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_core.output_parsers import StrOutputParser
+      from langchain_core.prompts import ChatPromptTemplate
+      from langchain_huggingface import HuggingFaceEmbeddings
+      from langchain_ollama import ChatOllama
+
+      texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(texts, embeddings)
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "Split the question into sub-questions, one per line."),
+          ("human", "{question}"),
+      ])
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      raw = (prompt | llm | StrOutputParser()).invoke({
+          "question": "How do I complain and reset a password?",
+      })
+      for query in raw.splitlines():
+          query = query.strip()
+          if query:
+              print(store.similarity_search(query, k=1)[0].page_content)
+    expected_output: |
+      Submit a complaint with the online form.
+      Reset a password from the account page.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Split `How do I complain and reset a password?` with the system instruction `Split the question into sub-questions, one per line.`
+
+        Search with each sub-question and print each nearest document.
+      requires: [import, for]
+      starter_code: |
+        # Split the compound question, then retrieve for each part
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from langchain_ollama import ChatOllama
+
+        texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(texts, embeddings)
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", "Split the question into sub-questions, one per line."),
+            ("human", "{question}"),
+        ])
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        raw = (prompt | llm | StrOutputParser()).invoke({
+            "question": "How do I complain and reset a password?",
+        })
+        for query in raw.splitlines():
+            query = query.strip()
+            if query:
+                print(store.similarity_search(query, k=1)[0].page_content)
+      check: |
+        import ollama_lab
+        assert ollama_lab.calls, "Split the question with the local model."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 188
+  - slug: step-back-prompting
+    number: 188
+    title: Step-back prompting
+    summary: ADVANCED · search with a broader question first
+    minutes: 20
+    helpers: [ollama_lab, embed_lab, rag_lab, adv_rag_lab]
+    explanation: |
+      **Step-back prompting** turns a narrow question into a broader one. The broader question can retrieve the rule that answers the narrow case.
+    technical: |
+      `The online form rejected my file` can step back to `What are the complaint submission rules?`
+    real_world: |
+      A narrow error message is easier to answer after the program retrieves the general procedure.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_core.output_parsers import StrOutputParser
+      from langchain_core.prompts import ChatPromptTemplate
+      from langchain_huggingface import HuggingFaceEmbeddings
+      from langchain_ollama import ChatOllama
+
+      texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(texts, embeddings)
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "Write a broader step-back question."),
+          ("human", "{question}"),
+      ])
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      query = (prompt | llm | StrOutputParser()).invoke({
+          "question": "The online form rejected my file.",
+      })
+      print(query)
+      print(store.similarity_search(query, k=1)[0].page_content)
+    expected_output: |
+      What are the complaint submission rules?
+      Submit a complaint with the online form.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Write a step-back question for `The online form rejected my file.` Use the system instruction `Write a broader step-back question.`
+
+        Print the step-back question, then the nearest document from `kb.txt`.
+      requires: [import]
+      starter_code: |
+        # Ask for a step-back question, then search
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from langchain_ollama import ChatOllama
+
+        texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(texts, embeddings)
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", "Write a broader step-back question."),
+            ("human", "{question}"),
+        ])
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        query = (prompt | llm | StrOutputParser()).invoke({
+            "question": "The online form rejected my file.",
+        })
+        print(query)
+        print(store.similarity_search(query, k=1)[0].page_content)
+      check: |
+        import ollama_lab
+        assert ollama_lab.calls, "Write the step-back question with the local model."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 189
+  - slug: hyde-retrieval
+    number: 189
+    title: HyDE retrieval
+    summary: ADVANCED · search with a hypothetical answer
+    minutes: 20
+    helpers: [ollama_lab, embed_lab, rag_lab, adv_rag_lab]
+    explanation: |
+      **HyDE** asks the model to write a short hypothetical document that would answer the question. Search then uses that passage instead of the short question.
+    technical: |
+      The hypothetical text is not shown as the final answer. It is only the search input. The retrieved stored document remains the source.
+    real_world: |
+      A short question can sit far from stored wording. A hypothetical procedure sentence is often closer to the stored procedure.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_core.output_parsers import StrOutputParser
+      from langchain_core.prompts import ChatPromptTemplate
+      from langchain_huggingface import HuggingFaceEmbeddings
+      from langchain_ollama import ChatOllama
+
+      texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(texts, embeddings)
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "Write a short hypothetical document that would answer the question."),
+          ("human", "{question}"),
+      ])
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      hypo = (prompt | llm | StrOutputParser()).invoke({"question": "How do I complain?"})
+      print(store.similarity_search(hypo, k=1)[0].page_content)
+    expected_output: |
+      Submit a complaint with the online form.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Write a hypothetical document for `How do I complain?` with the system instruction `Write a short hypothetical document that would answer the question.`
+
+        Search with that hypothetical document and print the nearest stored text from `kb.txt`.
+      requires: [import]
+      starter_code: |
+        # Write a hypothetical document, then retrieve a stored passage
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from langchain_ollama import ChatOllama
+
+        texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(texts, embeddings)
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", "Write a short hypothetical document that would answer the question."),
+            ("human", "{question}"),
+        ])
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        hypo = (prompt | llm | StrOutputParser()).invoke({"question": "How do I complain?"})
+        print(store.similarity_search(hypo, k=1)[0].page_content)
+      check: |
+        import ollama_lab
+        assert ollama_lab.calls, "Write the hypothetical document with the local model."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 190
+  - slug: bm25-keyword-retrieval
+    number: 190
+    title: BM25 keyword retrieval
+    summary: CORE · rank documents by keyword match
+    minutes: 20
+    helpers: [adv_rag_lab]
+    explanation: |
+      **BM25** ranks documents by keyword overlap. It is strong for ids, error codes and rare words that embeddings can blur.
+    technical: |
+      ```python
+      from rank_bm25 import BM25Okapi
+
+      corpus = [text.lower().split() for text in texts]
+      bm25 = BM25Okapi(corpus)
+      scores = bm25.get_scores("err-42".split())
+      ```
+    real_world: |
+      A printer error `ERR-42` should retrieve the line that contains that code.
+    example_code: |
+      from rank_bm25 import BM25Okapi
+
+      texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+      corpus = [text.lower().split() for text in texts]
+      bm25 = BM25Okapi(corpus)
+      scores = bm25.get_scores("err-42".split())
+      best = 0
+      for index, score in enumerate(scores):
+          if score > scores[best]:
+              best = index
+      print(texts[best])
+    expected_output: |
+      Error ERR-42 means the printer is offline.
+    exercise:
+      instructions: |
+        Load the lines from `kb.txt`. Rank them with `BM25Okapi` for the query `err-42`. Print the document with the highest score.
+      requires: [import, for]
+      starter_code: |
+        from rank_bm25 import BM25Okapi
+
+        texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+        # Rank the lines for err-42 and print the best document
+      solution: |
+        from rank_bm25 import BM25Okapi
+
+        texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+        corpus = [text.lower().split() for text in texts]
+        bm25 = BM25Okapi(corpus)
+        scores = bm25.get_scores("err-42".split())
+        best = 0
+        for index, score in enumerate(scores):
+            if score > scores[best]:
+                best = index
+        print(texts[best])
+      check: |
+        expect_var("texts", [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Error ERR-42 means the printer is offline.",
+            "Python is a programming language.",
+            "The office is open from 9 to 5.",
+        ])
+      tests:
+        - expected_output: |
+            Error ERR-42 means the printer is offline.
+
+  # ------------------------------------------------------------------ 191
+  - slug: hybrid-search
+    number: 191
+    title: Hybrid search
+    summary: HANDS-ON · combine keyword and vector hits
+    minutes: 20
+    helpers: [embed_lab, rag_lab, adv_rag_lab]
+    explanation: |
+      **Hybrid search** runs keyword retrieval and vector retrieval, then combines the hits. Keyword search keeps rare ids. Vector search keeps meaning.
+    technical: |
+      Collect BM25's top document and the vector store's top document. Keep unique texts.
+    real_world: |
+      `ERR-42` needs keyword search. `Bagaimana cara membuat aduan?` needs vector search. A help desk sees both kinds of questions.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_huggingface import HuggingFaceEmbeddings
+      from rank_bm25 import BM25Okapi
+
+      texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+      corpus = [text.lower().split() for text in texts]
+      bm25 = BM25Okapi(corpus)
+      scores = bm25.get_scores("err-42".split())
+      best = 0
+      for index, score in enumerate(scores):
+          if score > scores[best]:
+              best = index
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(texts, embeddings)
+      hits = []
+      for text in (texts[best], store.similarity_search("Bagaimana cara membuat aduan?", k=1)[0].page_content):
+          if text not in hits:
+              hits.append(text)
+      for text in hits:
+          print(text)
+    expected_output: |
+      Error ERR-42 means the printer is offline.
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        For query `err-42`, take the best BM25 document from `kb.txt`. For query `Bagaimana cara membuat aduan?`, take the nearest vector document.
+
+        Print each unique hit on its own line, BM25 first.
+      requires: [import, for]
+      starter_code: |
+        # Combine the BM25 hit and the vector hit
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from rank_bm25 import BM25Okapi
+
+        texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+        corpus = [text.lower().split() for text in texts]
+        bm25 = BM25Okapi(corpus)
+        scores = bm25.get_scores("err-42".split())
+        best = 0
+        for index, score in enumerate(scores):
+            if score > scores[best]:
+                best = index
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(texts, embeddings)
+        hits = []
+        for text in (texts[best], store.similarity_search("Bagaimana cara membuat aduan?", k=1)[0].page_content):
+            if text not in hits:
+                hits.append(text)
+        for text in hits:
+            print(text)
+      tests:
+        - expected_output: |
+            Error ERR-42 means the printer is offline.
+            Submit a complaint with the online form.
+
+  # ------------------------------------------------------------------ 192
+  - slug: reciprocal-rank-fusion
+    number: 192
+    title: Reciprocal Rank Fusion (RRF)
+    summary: HANDS-ON · merge two ranked lists
+    minutes: 20
+    helpers: [adv_rag_lab]
+    explanation: |
+      **Reciprocal Rank Fusion** scores a document by its rank in each list: `1 / (k + rank)`. A document that ranks well in both lists rises. Rank starts at 1. A common `k` is 60.
+    technical: |
+      ```python
+      def rrf(rank, k=60):
+          return 1 / (k + rank)
+      ```
+    real_world: |
+      Hybrid search needs a stable way to merge BM25 ranks and vector ranks without comparing raw scores.
+    example_code: |
+      def rrf(rank, k=60):
+          return 1 / (k + rank)
+
+      bm25 = ["printer", "complaint", "password"]
+      vectors = ["complaint", "printer", "handbook"]
+      scores = {}
+      for ranking in (bm25, vectors):
+          for rank, doc in enumerate(ranking, start=1):
+              scores[doc] = scores.get(doc, 0) + rrf(rank)
+      ordered = sorted(scores, key=lambda doc: scores[doc], reverse=True)
+      print(ordered[0])
+      print(round(scores["printer"], 5))
+    expected_output: |
+      printer
+      0.03252
+    exercise:
+      instructions: |
+        Write `rrf(rank, k=60)` that returns `1 / (k + rank)`.
+
+        Fuse these lists, rank starting at 1:
+
+        - BM25: `printer`, `complaint`, `password`
+        - vectors: `complaint`, `printer`, `handbook`
+
+        Print the document with the highest fused score.
+      requires: [def, for]
+      starter_code: |
+        def rrf(rank, k=60):
+            # Return the reciprocal rank score
+            pass
+      solution: |
+        def rrf(rank, k=60):
+            return 1 / (k + rank)
+
+        bm25 = ["printer", "complaint", "password"]
+        vectors = ["complaint", "printer", "handbook"]
+        scores = {}
+        for ranking in (bm25, vectors):
+            for rank, doc in enumerate(ranking, start=1):
+                scores[doc] = scores.get(doc, 0) + rrf(rank)
+        ordered = sorted(scores, key=lambda doc: scores[doc], reverse=True)
+        print(ordered[0])
+      check: |
+        value = func("rrf")(1)
+        assert abs(value - (1 / 61)) < 1e-9
+      tests:
+        - expected_output: |
+            printer
+
+  # ------------------------------------------------------------------ 193
+  - slug: cross-encoder-reranking
+    number: 193
+    title: Cross-encoder reranking
+    summary: HANDS-ON · rescore the first retrieved hits
+    minutes: 20
+    helpers: [embed_lab, rag_lab, adv_rag_lab]
+    explanation: |
+      A **cross-encoder** reads the question and one document together and returns a relevance score. Retrieve a few candidates first, then rerank those candidates.
+    technical: |
+      ```python
+      from sentence_transformers import CrossEncoder
+
+      reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+      scores = reranker.predict([(question, doc) for doc in docs])
+      ```
+    real_world: |
+      Vector search is fast and a bit rough. Reranking spends more time on a short candidate list.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_huggingface import HuggingFaceEmbeddings
+      from sentence_transformers import CrossEncoder
+
+      texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(texts, embeddings)
+      question = "How do I submit a complaint?"
+      docs = store.similarity_search(question, k=3)
+      reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+      pairs = []
+      for doc in docs:
+          pairs.append((question, doc.page_content))
+      scores = reranker.predict(pairs)
+      best = 0
+      for index, score in enumerate(scores):
+          if score > scores[best]:
+              best = index
+      print(docs[best].page_content)
+    expected_output: |
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Retrieve 3 documents for `How do I submit a complaint?`. Rerank them with `CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")`. Print the document with the highest rerank score.
+      requires: [import, for]
+      starter_code: |
+        # Retrieve candidates, then rerank them with a cross-encoder
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from sentence_transformers import CrossEncoder
+
+        texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(texts, embeddings)
+        question = "How do I submit a complaint?"
+        docs = store.similarity_search(question, k=3)
+        reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+        pairs = []
+        for doc in docs:
+            pairs.append((question, doc.page_content))
+        scores = reranker.predict(pairs)
+        best = 0
+        for index, score in enumerate(scores):
+            if score > scores[best]:
+                best = index
+        print(docs[best].page_content)
+      tests:
+        - expected_output: |
+            Submit a complaint with the online form.
+
+  # ------------------------------------------------------------------ 194
+  - slug: contextual-compression
+    number: 194
+    title: Contextual compression
+    summary: ADVANCED · keep only the sentences that match the question
+    minutes: 20
+    helpers: [adv_rag_lab]
+    explanation: |
+      **Contextual compression** drops retrieved sentences that do not help the question. The model then sees a shorter context.
+    technical: |
+      Keep a sentence when it shares a content word with the question, or when it contains the asked id.
+    real_world: |
+      A parent paragraph may include office hours and a printer error. A printer question should keep the error sentence.
+    example_code: |
+      passage = (
+          "The office is open from 9 to 5. "
+          "Error ERR-42 means the printer is offline."
+      )
+      question = "What does ERR-42 mean?"
+      kept = []
+      for sentence in passage.split(". "):
+          sentence = sentence.strip()
+          if not sentence:
+              continue
+          if "err-42" in sentence.lower() or "err-42" in question.lower() and "err-42" in sentence.lower():
+              kept.append(sentence if sentence.endswith(".") else sentence + ".")
+      print(kept[0])
+    expected_output: |
+      Error ERR-42 means the printer is offline.
+    exercise:
+      instructions: |
+        From `The office is open from 9 to 5. Error ERR-42 means the printer is offline.`, keep the sentence that contains `ERR-42`. Print that sentence, ending with a full stop.
+      requires: [for]
+      starter_code: |
+        passage = (
+            "The office is open from 9 to 5. "
+            "Error ERR-42 means the printer is offline."
+        )
+        # Keep the sentence that answers the ERR-42 question
+      solution: |
+        passage = (
+            "The office is open from 9 to 5. "
+            "Error ERR-42 means the printer is offline."
+        )
+        kept = []
+        for sentence in passage.split(". "):
+            sentence = sentence.strip()
+            if "err-42" in sentence.lower():
+                kept.append(sentence if sentence.endswith(".") else sentence + ".")
+        print(kept[0])
+      tests:
+        - expected_output: |
+            Error ERR-42 means the printer is offline.
+
+  # ------------------------------------------------------------------ 195
+  - slug: maximum-marginal-relevance
+    number: 195
+    title: Maximum Marginal Relevance (MMR)
+    summary: CORE · keep hits that are relevant and not copies
+    minutes: 20
+    helpers: [embed_lab, adv_rag_lab]
+    explanation: |
+      **Maximum Marginal Relevance** picks the next document that is close to the question and not too close to documents already chosen. That reduces duplicate context.
+    technical: |
+      A simple MMR pass: take the best unused document whose text is not already represented by a chosen document with the same first word group. For this lesson, skip a candidate when its text is already in the chosen list.
+    real_world: |
+      Chunk overlap can retrieve the same procedure twice. MMR keeps a second, different passage.
+    example_code: |
+      hits = [
+          "Submit a complaint with the online form.",
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+      ]
+      chosen = []
+      for text in hits:
+          if text not in chosen:
+              chosen.append(text)
+          if len(chosen) == 2:
+              break
+      for text in chosen:
+          print(text)
+    expected_output: |
+      Submit a complaint with the online form.
+      Reset a password from the account page.
+    exercise:
+      instructions: |
+        From this hit list, keep unique texts in order until you have 2 documents:
+
+        - `Submit a complaint with the online form.`
+        - `Submit a complaint with the online form.`
+        - `Reset a password from the account page.`
+
+        Print each kept document.
+      requires: [for]
+      starter_code: |
+        hits = [
+            "Submit a complaint with the online form.",
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+        ]
+        # Keep two unique hits
+      solution: |
+        hits = [
+            "Submit a complaint with the online form.",
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+        ]
+        chosen = []
+        for text in hits:
+            if text not in chosen:
+                chosen.append(text)
+            if len(chosen) == 2:
+                break
+        for text in chosen:
+            print(text)
+      tests:
+        - expected_output: |
+            Submit a complaint with the online form.
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 196
+  - slug: parent-child-document-retrieval
+    number: 196
+    title: Parent-child document retrieval
+    summary: ADVANCED · retrieve a small chunk, return the parent
+    minutes: 20
+    helpers: [embed_lab, rag_lab, adv_rag_lab]
+    explanation: |
+      **Parent-child retrieval** searches small child chunks, then returns the larger parent document. The small chunk is easier to match. The parent gives the model more context.
+    technical: |
+      Store child text with `parent_id` and `parent` in metadata. After retrieval, print `metadata["parent"]`.
+    real_world: |
+      Search matches `ERR-42` in one sentence, then the answer uses the full device-handling paragraph.
+    example_code: |
+      import csv
+      from langchain_chroma import Chroma
+      from langchain_huggingface import HuggingFaceEmbeddings
+
+      texts, metadatas = [], []
+      with open("kb.csv", encoding="utf-8") as handle:
+          for row in csv.DictReader(handle):
+              texts.append(row["text"])
+              metadatas.append({"parent": row["parent"], "parent_id": row["parent_id"]})
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(texts, embeddings, metadatas=metadatas)
+      doc = store.similarity_search("ERR-42", k=1)[0]
+      print(doc.metadata["parent"])
+    expected_output: |
+      Device handling: error ERR-42 means the printer is offline. Check the cable.
+    exercise:
+      instructions: |
+        Load `kb.csv`, store each child `text` with metadata `parent`, search for `ERR-42`, and print the parent text.
+      requires: [import, for]
+      starter_code: |
+        import csv
+        # Store child chunks with parent metadata, then print the parent
+      solution: |
+        import csv
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        texts, metadatas = [], []
+        with open("kb.csv", encoding="utf-8") as handle:
+            for row in csv.DictReader(handle):
+                texts.append(row["text"])
+                metadatas.append({"parent": row["parent"], "parent_id": row["parent_id"]})
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(texts, embeddings, metadatas=metadatas)
+        doc = store.similarity_search("ERR-42", k=1)[0]
+        print(doc.metadata["parent"])
+      tests:
+        - expected_output: |
+            Device handling: error ERR-42 means the printer is offline. Check the cable.
+
+  # ------------------------------------------------------------------ 197
+  - slug: semantic-chunking
+    number: 197
+    title: Semantic chunking
+    summary: ADVANCED · split when neighbouring sentences drift apart
+    minutes: 20
+    helpers: [embed_lab, adv_rag_lab]
+    explanation: |
+      **Semantic chunking** keeps neighbouring sentences together while they stay similar. When the next sentence moves to a new topic, start a new chunk.
+    technical: |
+      Embed each sentence. If cosine similarity with the previous sentence is below a threshold, start a new chunk.
+    real_world: |
+      A handbook page can mix password rules and office hours. Semantic chunking keeps those topics apart.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      sentences = [
+          "Reset a password from the account page.",
+          "Then sign in again.",
+          "The office is open from 9 to 5.",
+      ]
+      model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
+      vectors = model.encode(sentences, normalize_embeddings=True)
+      chunks = [sentences[0]]
+      current = sentences[0]
+      for index in range(1, len(sentences)):
+          score = float(sum(a * b for a, b in zip(vectors[index - 1], vectors[index])))
+          if score < 0.45:
+              chunks.append(sentences[index])
+              current = sentences[index]
+          else:
+              current = current + " " + sentences[index]
+              chunks[-1] = current
+      print(len(chunks) >= 2)
+      print(chunks[-1])
+    expected_output: |
+      True
+      The office is open from 9 to 5.
+    expected_pattern: 'True\n[\s\S]+'
+    exercise:
+      instructions: |
+        Split these sentences into semantic chunks with threshold `0.45`:
+
+        - `Reset a password from the account page.`
+        - `Then sign in again.`
+        - `The office is open from 9 to 5.`
+
+        Print whether you created at least two chunks, then print the last chunk.
+      requires: [import, for]
+      starter_code: |
+        sentences = [
+            "Reset a password from the account page.",
+            "Then sign in again.",
+            "The office is open from 9 to 5.",
+        ]
+        # Start a new chunk when neighbouring sentences are not similar
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        sentences = [
+            "Reset a password from the account page.",
+            "Then sign in again.",
+            "The office is open from 9 to 5.",
+        ]
+        model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
+        vectors = model.encode(sentences, normalize_embeddings=True)
+        chunks = [sentences[0]]
+        current = sentences[0]
+        for index in range(1, len(sentences)):
+            score = float(sum(a * b for a, b in zip(vectors[index - 1], vectors[index])))
+            if score < 0.45:
+                chunks.append(sentences[index])
+                current = sentences[index]
+            else:
+                current = current + " " + sentences[index]
+                chunks[-1] = current
+        print(len(chunks) >= 2)
+        print(chunks[-1])
+      tests:
+        - pattern: 'True\n[\s\S]+'
+
+  # ------------------------------------------------------------------ 198
+  - slug: metadata-aware-retrieval
+    number: 198
+    title: Metadata-aware retrieval
+    summary: HANDS-ON · search inside one metadata subset
+    minutes: 20
+    helpers: [embed_lab, rag_lab, adv_rag_lab]
+    explanation: |
+      **Metadata-aware retrieval** filters documents before or during search. A support question should not return a handbook sentence.
+    technical: |
+      ```python
+      store.similarity_search(question, k=1, filter={"department": "support"})
+      ```
+    real_world: |
+      The same question wording can appear in staff notes and public procedures. The filter keeps the search in the chosen collection.
+    example_code: |
+      import csv
+      from langchain_chroma import Chroma
+      from langchain_huggingface import HuggingFaceEmbeddings
+
+      texts, metadatas = [], []
+      with open("kb.csv", encoding="utf-8") as handle:
+          for row in csv.DictReader(handle):
+              texts.append(row["text"])
+              metadatas.append({"department": row["department"]})
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(texts, embeddings, metadatas=metadatas)
+      doc = store.similarity_search(
+          "How do I submit a complaint?",
+          k=1,
+          filter={"department": "support"},
+      )[0]
+      print(doc.page_content)
+      print(doc.metadata["department"])
+    expected_output: |
+      Submit a complaint with the online form.
+      support
+    exercise:
+      instructions: |
+        Store `kb.csv` with metadata `department`. Search for `How do I submit a complaint?` with `filter={"department": "support"}`. Print the document text, then the department.
+      requires: [import, for]
+      starter_code: |
+        import csv
+        # Filter retrieval to the support department
+      solution: |
+        import csv
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        texts, metadatas = [], []
+        with open("kb.csv", encoding="utf-8") as handle:
+            for row in csv.DictReader(handle):
+                texts.append(row["text"])
+                metadatas.append({"department": row["department"]})
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(texts, embeddings, metadatas=metadatas)
+        doc = store.similarity_search(
+            "How do I submit a complaint?",
+            k=1,
+            filter={"department": "support"},
+        )[0]
+        print(doc.page_content)
+        print(doc.metadata["department"])
+      tests:
+        - expected_output: |
+            Submit a complaint with the online form.
+            support
+
+  # ------------------------------------------------------------------ 199
+  - slug: query-routing
+    number: 199
+    title: Query routing
+    summary: CORE · send each question to the right collection
+    minutes: 15
+    helpers: [adv_rag_lab]
+    explanation: |
+      **Query routing** chooses a collection before retrieval. A password question goes to support. A Python question goes to the handbook.
+    technical: |
+      A small rule is enough: if the question mentions `python`, use `handbook`. Otherwise use `support`.
+    real_world: |
+      One search index for every department mixes unrelated hits. Routing keeps the first retrieval in the right place.
+    example_code: |
+      def route(question):
+          if "python" in question.lower():
+              return "handbook"
+          return "support"
+
+      print(route("What is Python?"))
+      print(route("How do I reset a password?"))
+    expected_output: |
+      handbook
+      support
+    exercise:
+      instructions: |
+        Write `route(question)` that returns `handbook` when the question contains `python`, ignoring case, and otherwise returns `support`.
+
+        Print `route("What is Python?")`, then `route("How do I reset a password?")`.
+      requires: [def, if]
+      starter_code: |
+        def route(question):
+            # Return handbook or support
+            pass
+      solution: |
+        def route(question):
+            if "python" in question.lower():
+                return "handbook"
+            return "support"
+
+        print(route("What is Python?"))
+        print(route("How do I reset a password?"))
+      check: |
+        assert func("route")("What is Python?") == "handbook"
+        assert func("route")("How do I reset a password?") == "support"
+      tests:
+        - expected_output: |
+            handbook
+            support
+
+  # ------------------------------------------------------------------ 200
+  - slug: corrective-rag
+    number: 200
+    title: Corrective RAG
+    summary: ADVANCED · retry retrieval when the first hit is weak
+    minutes: 20
+    helpers: [embed_lab, rag_lab, adv_rag_lab]
+    explanation: |
+      **Corrective RAG** checks the first retrieval. If the hit looks weak, rewrite the query and search again.
+    technical: |
+      If the top document does not contain a needed keyword, search again with a clearer query.
+    real_world: |
+      A first search for `that code` may miss `ERR-42`. A correction step can search again with the error id.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_huggingface import HuggingFaceEmbeddings
+
+      texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(texts, embeddings)
+      query = "that printer code"
+      doc = store.similarity_search(query, k=1)[0].page_content
+      if "ERR-42" not in doc:
+          query = "ERR-42"
+          doc = store.similarity_search(query, k=1)[0].page_content
+      print(doc)
+    expected_output: |
+      Error ERR-42 means the printer is offline.
+    expected_pattern: '[\s\S]*ERR-42[\s\S]*'
+    exercise:
+      instructions: |
+        Search `kb.txt` with `that printer code`. If the hit does not contain `ERR-42`, search again with `ERR-42`. Print the final document.
+      requires: [import, if]
+      starter_code: |
+        # Retrieve, and search again if the first hit missed ERR-42
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(texts, embeddings)
+        query = "that printer code"
+        doc = store.similarity_search(query, k=1)[0].page_content
+        if "ERR-42" not in doc:
+            query = "ERR-42"
+            doc = store.similarity_search(query, k=1)[0].page_content
+        print(doc)
+      tests:
+        - pattern: 'Error ERR-42 means the printer is offline\.\s*'
+
+  # ------------------------------------------------------------------ 201
+  - slug: adaptive-rag
+    number: 201
+    title: Adaptive RAG
+    summary: ADVANCED · retrieve only when the question needs documents
+    minutes: 15
+    helpers: [adv_rag_lab]
+    explanation: |
+      **Adaptive RAG** chooses a path. A greeting can be answered without retrieval. A procedure question should retrieve documents first.
+    technical: |
+      If the question is `hello`, skip retrieval. Otherwise retrieve.
+    real_world: |
+      Not every chat turn needs a vector search. Skipping retrieval for small talk saves time.
+    example_code: |
+      def needs_retrieval(question):
+          return question.strip().lower() not in {"hello", "hi", "thanks"}
+
+      print(needs_retrieval("hello"))
+      print(needs_retrieval("How do I submit a complaint?"))
+    expected_output: |
+      False
+      True
+    exercise:
+      instructions: |
+        Write `needs_retrieval(question)` that returns `False` for `hello`, `hi` or `thanks`, ignoring case and surrounding spaces, and `True` otherwise.
+
+        Print `needs_retrieval("hello")`, then `needs_retrieval("How do I submit a complaint?")`.
+      requires: [def]
+      starter_code: |
+        def needs_retrieval(question):
+            # Return False for greetings, True otherwise
+            pass
+      solution: |
+        def needs_retrieval(question):
+            return question.strip().lower() not in {"hello", "hi", "thanks"}
+
+        print(needs_retrieval("hello"))
+        print(needs_retrieval("How do I submit a complaint?"))
+      check: |
+        assert func("needs_retrieval")("hello") is False
+        assert func("needs_retrieval")("How do I submit a complaint?") is True
+      tests:
+        - expected_output: |
+            False
+            True
+
+  # ------------------------------------------------------------------ 202
+  - slug: self-rag-concepts
+    number: 202
+    title: Self-RAG concepts
+    summary: ADVANCED · let the system judge retrieval and the answer
+    minutes: 15
+    helpers: [adv_rag_lab]
+    explanation: |
+      **Self-RAG** adds checks around retrieval. The system decides whether to retrieve, whether the passages are relevant, and whether the answer is supported.
+    technical: |
+      A simple Self-RAG loop is: decide, retrieve, grade passages, generate, then grade the answer.
+    real_world: |
+      A confident wrong answer is worse than a second retrieval. Self-RAG makes those checks explicit.
+    example_code: |
+      steps = [
+          "decide whether to retrieve",
+          "retrieve passages",
+          "grade the passages",
+          "generate an answer",
+          "grade the answer",
+      ]
+      for step in steps:
+          print(step)
+    expected_output: |
+      decide whether to retrieve
+      retrieve passages
+      grade the passages
+      generate an answer
+      grade the answer
+    exercise:
+      instructions: |
+        Create a list called `steps` with the five Self-RAG stages, in order:
+
+        - `decide whether to retrieve`
+        - `retrieve passages`
+        - `grade the passages`
+        - `generate an answer`
+        - `grade the answer`
+
+        Print each step.
+      requires: [for]
+      starter_code: |
+        steps = []
+        # Add the Self-RAG stages, then print them
+      solution: |
+        steps = [
+            "decide whether to retrieve",
+            "retrieve passages",
+            "grade the passages",
+            "generate an answer",
+            "grade the answer",
+        ]
+        for step in steps:
+            print(step)
+      check: |
+        expect_var("steps", [
+            "decide whether to retrieve",
+            "retrieve passages",
+            "grade the passages",
+            "generate an answer",
+            "grade the answer",
+        ])
+      tests:
+        - expected_output: |
+            decide whether to retrieve
+            retrieve passages
+            grade the passages
+            generate an answer
+            grade the answer
+
+  # ------------------------------------------------------------------ 203
+  - slug: graphrag-concepts
+    number: 203
+    title: GraphRAG concepts
+    summary: OPTIONAL · retrieve through linked entities
+    minutes: 15
+    helpers: [adv_rag_lab]
+    explanation: |
+      **GraphRAG** stores entities and the links between them. A question can walk from `ERR-42` to `printer` to the repair step, instead of relying only on chunk similarity.
+    technical: |
+      A tiny graph can be a dictionary of neighbours: `"ERR-42": ["printer"]`.
+    real_world: |
+      Device manuals mention codes, parts and steps in different paragraphs. Links keep those facts connected.
+    example_code: |
+      graph = {
+          "ERR-42": ["printer"],
+          "printer": ["check the cable"],
+      }
+      print(graph["ERR-42"][0])
+      print(graph["printer"][0])
+    expected_output: |
+      printer
+      check the cable
+    exercise:
+      instructions: |
+        Create a dictionary called `graph` with:
+
+        - `ERR-42` linked to `["printer"]`
+        - `printer` linked to `["check the cable"]`
+
+        Print `graph["ERR-42"][0]`, then `graph["printer"][0]`.
+      starter_code: |
+        graph = {}
+        # Add the two links, then print the neighbours
+      solution: |
+        graph = {
+            "ERR-42": ["printer"],
+            "printer": ["check the cable"],
+        }
+        print(graph["ERR-42"][0])
+        print(graph["printer"][0])
+      check: |
+        expect_var("graph", {
+            "ERR-42": ["printer"],
+            "printer": ["check the cable"],
+        })
+      tests:
+        - expected_output: |
+            printer
+            check the cable
+
+  # ------------------------------------------------------------------ 204
+  - slug: retrieval-confidence-thresholds
+    number: 204
+    title: Retrieval confidence thresholds
+    summary: CORE · refuse a weak nearest hit
+    minutes: 15
+    helpers: [embed_lab, adv_rag_lab]
+    explanation: |
+      A **confidence threshold** stops the program from using a weak nearest hit. If cosine similarity is below the threshold, return no document.
+    technical: |
+      After embeddings are normalised, cosine similarity is the dot product. Compare that score with a threshold such as `0.4`.
+    real_world: |
+      An unrelated question should not force the nearest handbook sentence into the prompt.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
+      query = model.encode("How do I submit a complaint?", normalize_embeddings=True)
+      docs = [
+          "Submit a complaint with the online form.",
+          "The office is open from 9 to 5.",
+      ]
+      best_text = docs[0]
+      best_score = -1
+      for text in docs:
+          vector = model.encode(text, normalize_embeddings=True)
+          score = float(sum(a * b for a, b in zip(query, vector)))
+          if score > best_score:
+              best_score = score
+              best_text = text
+      if best_score >= 0.4:
+          print(best_text)
+      else:
+          print("No confident match.")
+    expected_output: |
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Encode `How do I submit a complaint?` and these documents with the course model:
+
+        - `Submit a complaint with the online form.`
+        - `The office is open from 9 to 5.`
+
+        Keep the best cosine score. If it is at least `0.4`, print that document. Otherwise print `No confident match.`
+      requires: [import, for, if]
+      starter_code: |
+        # Score both documents and apply a 0.4 threshold
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
+        query = model.encode("How do I submit a complaint?", normalize_embeddings=True)
+        docs = [
+            "Submit a complaint with the online form.",
+            "The office is open from 9 to 5.",
+        ]
+        best_text = docs[0]
+        best_score = -1
+        for text in docs:
+            vector = model.encode(text, normalize_embeddings=True)
+            score = float(sum(a * b for a, b in zip(query, vector)))
+            if score > best_score:
+                best_score = score
+                best_text = text
+        if best_score >= 0.4:
+            print(best_text)
+        else:
+            print("No confident match.")
+      tests:
+        - expected_output: |
+            Submit a complaint with the online form.
+
+  # ------------------------------------------------------------------ 205
+  - slug: context-window-optimisation
+    number: 205
+    title: Context window optimisation
+    summary: CORE · fit retrieved text into the model window
+    minutes: 15
+    helpers: [adv_rag_lab]
+    explanation: |
+      The model can read only a limited **context window**. Keep the highest ranked passages until the next passage would pass the budget.
+    technical: |
+      Count characters or tokens. Stop before the running total goes over the limit.
+    real_world: |
+      Stuffing every hit into the prompt can cut off the best passage. A budget keeps the strongest context.
+    example_code: |
+      passages = [
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+          "The office is open from 9 to 5.",
+      ]
+      budget = 80
+      kept = []
+      used = 0
+      for passage in passages:
+          extra = len(passage) if not kept else len(passage) + 1
+          if used + extra > budget:
+              break
+          kept.append(passage)
+          used += extra
+      print(len(kept))
+      print(kept[0])
+    expected_output: |
+      2
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Keep passages in order while the joined length stays within `80` characters. Join with a single space when counting.
+
+        Use:
+
+        - `Submit a complaint with the online form.`
+        - `Reset a password from the account page.`
+        - `The office is open from 9 to 5.`
+
+        Print how many passages you kept, then the first kept passage.
+      requires: [for]
+      starter_code: |
+        passages = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "The office is open from 9 to 5.",
+        ]
+        budget = 80
+        # Keep passages until the next one would pass the budget
+      solution: |
+        passages = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "The office is open from 9 to 5.",
+        ]
+        budget = 80
+        kept = []
+        used = 0
+        for passage in passages:
+            extra = len(passage) if not kept else len(passage) + 1
+            if used + extra > budget:
+                break
+            kept.append(passage)
+            used += extra
+        print(len(kept))
+        print(kept[0])
+      tests:
+        - expected_output: |
+            2
+            Submit a complaint with the online form.
+
+  # ------------------------------------------------------------------ 206
+  - slug: rag-evaluation
+    number: 206
+    title: RAG evaluation
+    summary: CORE · measure whether retrieval found the right document
+    minutes: 20
+    helpers: [embed_lab, rag_lab, adv_rag_lab]
+    explanation: |
+      **RAG evaluation** checks retrieval before judging the written answer. **Hit rate** is the share of questions whose top hit is the labelled document.
+    technical: |
+      For each labelled question, retrieve `k=1` and count a hit when the text matches the expected document.
+    real_world: |
+      If retrieval misses the procedure, a fluent answer can still be wrong. Measure hits on a small labelled set.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_huggingface import HuggingFaceEmbeddings
+
+      texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(texts, embeddings)
+      labelled = [
+          ("How do I submit a complaint?", "Submit a complaint with the online form."),
+          ("How do I reset a password?", "Reset a password from the account page."),
+      ]
+      hits = 0
+      for question, expected in labelled:
+          got = store.similarity_search(question, k=1)[0].page_content
+          if got == expected:
+              hits += 1
+      print(hits)
+      print(hits / len(labelled))
+    expected_output: |
+      2
+      1.0
+    exercise:
+      instructions: |
+        Evaluate hit rate on `kb.txt` for:
+
+        - `How do I submit a complaint?` → `Submit a complaint with the online form.`
+        - `How do I reset a password?` → `Reset a password from the account page.`
+
+        Print the number of hits, then the hit rate.
+      requires: [import, for]
+      starter_code: |
+        # Count top-1 hits for the two labelled questions
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        texts = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(texts, embeddings)
+        labelled = [
+            ("How do I submit a complaint?", "Submit a complaint with the online form."),
+            ("How do I reset a password?", "Reset a password from the account page."),
+        ]
+        hits = 0
+        for question, expected in labelled:
+            got = store.similarity_search(question, k=1)[0].page_content
+            if got == expected:
+                hits += 1
+        print(hits)
+        print(hits / len(labelled))
+      tests:
+        - expected_output: |
+            2
+            1.0
+
+  # ------------------------------------------------------------------ 207
+  - slug: hybrid-rag-upgrade
+    number: 207
+    title: Hybrid RAG upgrade
+    summary: PROJECT · hybrid search, rerank, filter, evaluate
+    minutes: 30
+    helpers: [embed_lab, rag_lab, adv_rag_lab]
+    explanation: |
+      This project upgrades a basic RAG lookup. It filters by department, combines BM25 with vector search, reranks the candidates, and prints a hit-rate check.
+    technical: |
+      Load `kb.csv`, keep support rows, retrieve with BM25 and vectors, rerank with the cross-encoder, then print the best document and `hits: 1`.
+    real_world: |
+      This is the retrieval core of a local document assistant. The project checks that the upgraded path still finds the labelled support answer.
+    example_code: |
+      import csv
+      from langchain_chroma import Chroma
+      from langchain_huggingface import HuggingFaceEmbeddings
+      from rank_bm25 import BM25Okapi
+      from sentence_transformers import CrossEncoder
+
+      texts, metadatas = [], []
+      with open("kb.csv", encoding="utf-8") as handle:
+          for row in csv.DictReader(handle):
+              if row["department"] == "support":
+                  texts.append(row["text"])
+                  metadatas.append({"department": row["department"]})
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(texts, embeddings, metadatas=metadatas)
+      question = "How do I submit a complaint?"
+      vector_hits = store.similarity_search(question, k=3, filter={"department": "support"})
+      corpus = [text.lower().split() for text in texts]
+      bm25 = BM25Okapi(corpus)
+      scores = bm25.get_scores(question.lower().split())
+      ranked = sorted(range(len(texts)), key=lambda index: scores[index], reverse=True)
+      candidates = []
+      for doc in vector_hits:
+          if doc.page_content not in candidates:
+              candidates.append(doc.page_content)
+      for index in ranked[:3]:
+          if texts[index] not in candidates:
+              candidates.append(texts[index])
+      reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+      pairs = []
+      for text in candidates:
+          pairs.append((question, text))
+      rerank_scores = reranker.predict(pairs)
+      best = 0
+      for index, score in enumerate(rerank_scores):
+          if score > rerank_scores[best]:
+              best = index
+      print(candidates[best])
+      print("hits:", 1 if candidates[best] == "Submit a complaint with the online form." else 0)
+    expected_output: |
+      Submit a complaint with the online form.
+      hits: 1
+    exercise:
+      instructions: |
+        Write `retrieve(question)` that:
+
+        1. Loads support rows from `kb.csv`
+        2. Retrieves with both vector search and BM25
+        3. Reranks the unique candidates with the course cross-encoder
+        4. Returns the best document text
+
+        Print `retrieve("How do I submit a complaint?")`, then print `hits: 1` when that text is `Submit a complaint with the online form.`
+      requires: [import, def, for]
+      starter_code: |
+        def retrieve(question):
+            # Filter, hybrid-search, rerank, and return the best document
+            pass
+      solution: |
+        import csv
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from rank_bm25 import BM25Okapi
+        from sentence_transformers import CrossEncoder
+
+        def retrieve(question):
+            texts, metadatas = [], []
+            with open("kb.csv", encoding="utf-8") as handle:
+                for row in csv.DictReader(handle):
+                    if row["department"] == "support":
+                        texts.append(row["text"])
+                        metadatas.append({"department": row["department"]})
+            embeddings = HuggingFaceEmbeddings(
+                model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+                model_kwargs={"device": "cpu"},
+                encode_kwargs={"normalize_embeddings": True},
+            )
+            store = Chroma.from_texts(texts, embeddings, metadatas=metadatas)
+            vector_hits = store.similarity_search(question, k=3, filter={"department": "support"})
+            corpus = [text.lower().split() for text in texts]
+            bm25 = BM25Okapi(corpus)
+            scores = bm25.get_scores(question.lower().split())
+            ranked = sorted(range(len(texts)), key=lambda index: scores[index], reverse=True)
+            candidates = []
+            for doc in vector_hits:
+                if doc.page_content not in candidates:
+                    candidates.append(doc.page_content)
+            for index in ranked[:3]:
+                if texts[index] not in candidates:
+                    candidates.append(texts[index])
+            reranker = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+            pairs = []
+            for text in candidates:
+                pairs.append((question, text))
+            rerank_scores = reranker.predict(pairs)
+            best = 0
+            for index, score in enumerate(rerank_scores):
+                if score > rerank_scores[best]:
+                    best = index
+            return candidates[best]
+
+        answer = retrieve("How do I submit a complaint?")
+        print(answer)
+        print("hits:", 1 if answer == "Submit a complaint with the online form." else 0)
+      check: |
+        result = func("retrieve")("How do I submit a complaint?")
+        assert result == "Submit a complaint with the online form."
+      tests:
+        - expected_output: |
+            Submit a complaint with the online form.
+            hits: 1

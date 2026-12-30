@@ -127,6 +127,30 @@ def practice_reply(body):
             text = "Reset a password from the account page."
         else:
             text = "I don't know."
+    elif "rewrite the search query" in sys_low:
+        if "password" in low or "laluan" in low:
+            text = "How do I reset a password?"
+        elif "err-42" in low or "printer" in low:
+            text = "What does error ERR-42 mean?"
+        else:
+            text = "How do I submit a complaint?"
+    elif "three alternative search queries" in sys_low:
+        text = (
+            "How do I submit a complaint?\n"
+            "Where is the complaint form?\n"
+            "How can I file an online complaint?"
+        )
+    elif "split the question into sub-questions" in sys_low:
+        text = "How do I submit a complaint?\nHow do I reset a password?"
+    elif "step-back question" in sys_low:
+        text = "What are the complaint submission rules?"
+    elif "hypothetical document" in sys_low:
+        if "password" in low or "laluan" in low:
+            text = "Reset a password from the account page."
+        elif "err-42" in low or "printer" in low:
+            text = "Error ERR-42 means the printer is offline."
+        else:
+            text = "Submit a complaint with the online form."
     elif "standalone search question" in sys_low:
         if "password" in low or "that" in low or "it" in low:
             text = "How do I reset a password?"

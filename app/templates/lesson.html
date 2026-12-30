@@ -27,6 +27,9 @@
 {% if 'rag_lab' in lesson.get('helpers', []) %}
 <p class="small muted practice-note">This lesson loads sample PDF, Word, CSV and text files in the editor. Each run starts with a fresh copy of those files.</p>
 {% endif %}
+{% if 'adv_rag_lab' in lesson.get('helpers', []) %}
+<p class="small muted practice-note">This lesson loads sample <code>kb.txt</code> and <code>kb.csv</code> files in the editor. Each run starts with a fresh copy of those files.</p>
+{% endif %}
 {% if 'flask_lab' in lesson.get('helpers', []) and not edit %}
 <p class="small muted practice-note">This editor can't host a web server, so <code>app.run()</code> is skipped. Send requests to your app with <code>app.test_client()</code>.</p>
 {% endif %}

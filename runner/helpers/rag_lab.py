@@ -252,16 +252,34 @@ class _PracticeChroma:
             self._rows = [row for row in self._rows if row["id"] not in wanted]
         self._persist()
 
-    def similarity_search(self, query, k=4):
+    def _ranked(self, query, filter=None):
         vector = self.embedding_function.embed_query(query)
-        ranked = sorted(
-            self._rows,
+        rows = self._rows
+        if filter:
+            rows = [
+                row for row in rows
+                if all(row["metadata"].get(key) == value for key, value in filter.items())
+            ]
+        return sorted(
+            rows,
             key=lambda row: _cosine(vector, row["embedding"]),
             reverse=True,
         )
+
+    def similarity_search(self, query, k=4, filter=None):
         return [
             Document(page_content=row["text"], metadata=dict(row["metadata"]))
-            for row in ranked[:k]
+            for row in self._ranked(query, filter=filter)[:k]
+        ]
+
+    def similarity_search_with_score(self, query, k=4, filter=None):
+        vector = self.embedding_function.embed_query(query)
+        return [
+            (
+                Document(page_content=row["text"], metadata=dict(row["metadata"])),
+                1.0 - _cosine(vector, row["embedding"]),
+            )
+            for row in self._ranked(query, filter=filter)[:k]
         ]
 
     def as_retriever(self, search_kwargs=None):

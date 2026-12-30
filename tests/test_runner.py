@@ -174,6 +174,29 @@ def test_rag_lab_standin_pipeline():
     assert result["stdout"] == "True\nTrue\nSubmit a complaint with the online form.\n"
 
 
+def test_adv_rag_lab_standin_pipeline():
+    code = (
+        "from rank_bm25 import BM25Okapi\n"
+        "from sentence_transformers import CrossEncoder\n"
+        "texts = [line.strip() for line in open('kb.txt', encoding='utf-8') if line.strip()]\n"
+        "bm25 = BM25Okapi([text.lower().split() for text in texts])\n"
+        "scores = bm25.get_scores(['err-42'])\n"
+        "best = max(range(len(texts)), key=lambda index: scores[index])\n"
+        "print(texts[best])\n"
+        "reranker = CrossEncoder('cross-encoder/ms-marco-MiniLM-L-6-v2')\n"
+        "pairs = [('How do I submit a complaint?', text) for text in texts]\n"
+        "rerank = reranker.predict(pairs)\n"
+        "best = max(range(len(texts)), key=lambda index: rerank[index])\n"
+        "print(texts[best])\n"
+    )
+    result = executor.execute(code, helpers=["embed_lab", "rag_lab", "adv_rag_lab"])
+    assert result["status"] == "ok", result["stderr"]
+    assert result["stdout"] == (
+        "Error ERR-42 means the printer is offline.\n"
+        "Submit a complaint with the online form.\n"
+    )
+
+
 def test_git_lab():
     script = ('git init\ngit add .\ngit commit -m "one"\ngit checkout -b side\n'
               'edit app.py more\ngit commit -am "two"\ngit switch main\nedit README.md more\n'
