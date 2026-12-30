@@ -2,6 +2,36 @@
 
 A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Each computer keeps its own accounts in SQLite. When Google Sheets is configured, lesson progress also syncs to a shared class sheet. Levels 1–13 are included.
 
+## Prepare this computer
+
+This project needs Git, GitHub Desktop and Docker Desktop. The setup script checks those tools and installs anything that is missing.
+
+On a Mac, from the project folder:
+
+```bash
+bash scripts/setup-macos.sh
+```
+
+To check without installing:
+
+```bash
+bash scripts/setup-macos.sh --check
+```
+
+On Windows, double-click `scripts\setup-windows.bat`, or from the project folder:
+
+```bat
+powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1
+```
+
+To check without installing:
+
+```bat
+powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1 -CheckOnly
+```
+
+The first Docker Desktop start can ask you to accept a license. On Windows, Docker also needs WSL 2. If the script asks for a restart or an Administrator window, do that and run the script again.
+
 ## Run with Docker
 
 Levels 1–8 use the light stack. This command does not download or start a language model:
