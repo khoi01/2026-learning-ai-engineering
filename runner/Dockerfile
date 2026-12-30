@@ -14,7 +14,8 @@ COPY requirements.txt ./
 # CPU torch first so sentence-transformers does not pull a CUDA build.
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
     && pip install --no-cache-dir -r requirements.txt \
-    && pip install --no-cache-dir sentence-transformers==5.1.2
+    && pip install --no-cache-dir sentence-transformers==5.1.2 \
+    && pip install --no-cache-dir faiss-cpu==1.16.1 chromadb==1.5.9 qdrant-client==1.21.0
 
 # Bake the embedding model into the image so lesson runs stay offline.
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')" \

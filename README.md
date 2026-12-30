@@ -1,6 +1,6 @@
 # From Zero to Hero (AI Engineering)
 
-A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Each computer keeps its own accounts in SQLite. When Google Sheets is configured, lesson progress also syncs to a shared class sheet. Levels 1–12 are included.
+A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Each computer keeps its own accounts in SQLite. When Google Sheets is configured, lesson progress also syncs to a shared class sheet. Levels 1–13 are included.
 
 ## Run with Docker
 
@@ -10,7 +10,7 @@ Levels 1–8 use the light stack. This command does not download or start a lang
 docker compose up --build -d
 ```
 
-Levels 9 to 12 can be studied on that same stack. Ollama and LangChain lessons then use a small practice model, so the code still runs. Level 12 loads the real `paraphrase-multilingual-MiniLM-L12-v2` embedding model from the runner image. To answer the Ollama and LangChain lessons with a real local model, start the optional AI profile instead. The first start downloads the model and needs more memory:
+Levels 9 to 13 can be studied on that same stack. Ollama and LangChain lessons then use a small practice model, so the code still runs. Level 12 and Level 13 load the real `paraphrase-multilingual-MiniLM-L12-v2` embedding model from the runner image. Level 13 also uses FAISS, ChromaDB and in-memory Qdrant. To answer the Ollama and LangChain lessons with a real local model, start the optional AI profile instead. The first start downloads the model and needs more memory:
 
 ```bash
 docker compose --profile ai up --build -d
@@ -117,7 +117,7 @@ If the sheet is unreachable, the local app keeps working and retries the sync la
 
 The `ai` profile adds `ollama`, a one-time model download, and `ollama-relay`. Ollama is published at `http://127.0.0.1:11434` so you can open `/api/version` in a browser or with curl. The `ollama` command itself runs inside the container: `docker compose --profile ai exec ollama ollama list`. Learner code still reaches the model only through the relay, and only with the configured model. Pulling or deleting models from a lesson stays blocked.
 
-Each run gets a fresh temporary directory and runs as an unprivileged user. Limits are 5 seconds, 128 MB of memory, 16 processes and about 20 KB of output. Lessons that call a web API get 15 seconds. Lessons that chat with a model get 90 seconds. Any leftover processes are killed afterwards. Runs are executed one at a time. See `runner/executor.py` and `compose.yaml` to adjust them.
+Each run gets a fresh temporary directory and runs as an unprivileged user. Limits are 5 seconds, 128 MB of memory, 16 processes and about 20 KB of output. Lessons that call a web API get 15 seconds. Lessons that chat with a model, encode embeddings or search a vector database get 90 seconds. Any leftover processes are killed afterwards. Runs are executed one at a time. See `runner/executor.py` and `compose.yaml` to adjust them.
 
 The editor echoes supplied input after each `input()` prompt. Exercise checks hide prompt text, so any wording works.
 
@@ -171,8 +171,9 @@ Further options:
 - `helpers: [git_lab]` provides a small practice version of Git. The real Git program is not installed.
 - `helpers: [ollama_lab]` sends Ollama requests for `http://127.0.0.1:11434` through `ollama-relay` when the `ai` profile is running. Otherwise a practice model answers. The helper also provides `import ollama`, a small stand-in for the Python SDK, plus a practice command line and a Modelfile reader. Level 11 uses the same helper so `ChatOllama` reaches that model. These runs get up to 90 seconds. Checks should inspect `ollama_lab.calls`, because a real model's wording changes.
 - `helpers: [embed_lab]` provides `from sentence_transformers import SentenceTransformer` for Level 12. The runner image includes `paraphrase-multilingual-MiniLM-L12-v2`, so lessons encode with that real 384-dimension model. Checks can inspect `embed_lab.loads` and `embed_lab.calls`. Host tests without the library still use a small 384-dimension stand-in.
+- `helpers: [vector_lab]` loads with Level 13. The runner image includes FAISS, ChromaDB and the Qdrant client. Host tests without those packages use small stand-ins with the same lesson APIs.
 - Supporting files may also be named `Modelfile`.
-- Third-party packages available to learner code are listed in `runner/requirements.txt`. Level 11 uses `langchain-core` and `langchain-ollama`. Level 12 also has `sentence-transformers` in the runner image, plus the baked-in MiniLM model. The first runner image build downloads that model and needs extra disk and memory.
+- Third-party packages available to learner code are listed in `runner/requirements.txt`. Level 11 uses `langchain-core` and `langchain-ollama`. Level 12 also has `sentence-transformers` in the runner image, plus the baked-in MiniLM model. Level 13 adds FAISS, ChromaDB and `qdrant-client` in the runner image. The first runner image build downloads the embedding model and needs extra disk and memory.
 - `files` on a single test case replaces the exercise's files for that case, and `setup` on a test case runs before the shared `check`, typically to set expected values.
 - More helpers inside `check`: `read_file(path)`, `query(db, sql)`, `cls(name, base)`, `make(name, *args)` and `expect_equal(label, actual, expected)`.
 

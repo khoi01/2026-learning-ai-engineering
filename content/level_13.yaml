@@ -1,0 +1,1388 @@
+level:
+  number: 13
+  title: Vector Database Engineering
+  description: Store document embeddings, search by meaning, and keep a persistent ChromaDB collection for Malay and English documents.
+
+tutorials:
+  # ------------------------------------------------------------------ 144
+  - slug: vector-database-fundamentals
+    number: 144
+    title: Vector database fundamentals
+    summary: CORE · store text with its vector
+    minutes: 15
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      A **vector database** stores embeddings and finds the closest ones to a query. Level 12 compared vectors in a Python list. A vector database keeps the original text, the vector, and later a document id, so search can return the document rather than a bare list of numbers.
+
+      The database does not understand language by itself. The embedding model still turns text into vectors. The database stores those vectors and searches them quickly.
+    technical: |
+      ```python
+      record = {
+          "id": "doc-1",
+          "text": "Submit a complaint with the online form.",
+          "embedding": model.encode("Submit a complaint with the online form."),
+      }
+      ```
+
+      Keep the id, the text and the embedding together. Search uses the embedding. The answer shown to the user is the text.
+    real_world: |
+      A council help desk stores every procedure as a record. A new ticket is embedded, the nearest records are retrieved, and the officer sees the procedure text.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      documents = [
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+          "Python is a programming language.",
+      ]
+      store = []
+      for number, text in enumerate(documents, start=1):
+          store.append({
+              "id": f"doc-{number}",
+              "text": text,
+              "embedding": model.encode(text, normalize_embeddings=True),
+          })
+      print(len(store))
+      print(store[0]["id"])
+      print(len(store[0]["embedding"]))
+    expected_output: |
+      3
+      doc-1
+      384
+    exercise:
+      instructions: |
+        Load the course model. Store these documents in a list called `store`:
+
+        - `Submit a complaint with the online form.`
+        - `Reset a password from the account page.`
+
+        Each item should be a dictionary with `id`, `text` and `embedding`. Use ids `doc-1` and `doc-2`. Encode with `normalize_embeddings=True`.
+
+        Print the number of records, then the id of the first record.
+      requires: [import, for]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+        ]
+        store = []
+        # Add one record for each document
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+        ]
+        store = []
+        for number, text in enumerate(documents, start=1):
+            store.append({
+                "id": f"doc-{number}",
+                "text": text,
+                "embedding": model.encode(text, normalize_embeddings=True),
+            })
+        print(len(store))
+        print(store[0]["id"])
+      check: |
+        store = var("store")
+        assert len(store) == 2, "Store both documents."
+        assert store[0]["id"] == "doc-1" and store[1]["id"] == "doc-2"
+        assert len(store[0]["embedding"]) == 384, "Store the embedding with each document."
+      tests:
+        - expected_output: |
+            2
+            doc-1
+
+  # ------------------------------------------------------------------ 145
+  - slug: vector-indexing
+    number: 145
+    title: Vector indexing
+    summary: CORE · look up a vector by id
+    minutes: 15
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      An **index** is the structure that makes lookup fast. At this stage, think of it as a map from document id to embedding. Later databases add specialised indexes such as HNSW. The job stays the same: given an id or a query vector, find the stored vectors that matter.
+    technical: |
+      ```python
+      index = {}
+      index["doc-1"] = model.encode("Reset a password from the account page.")
+      print(len(index), len(index["doc-1"]))
+      ```
+
+      The index stores vectors. Keep a second map from id to text if search must return the original document.
+    real_world: |
+      Search systems often keep the vector index separate from the document store. The index returns ids. The application then loads the documents for those ids.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      index = {
+          "doc-1": model.encode("Submit a complaint with the online form.", normalize_embeddings=True),
+          "doc-2": model.encode("Reset a password from the account page.", normalize_embeddings=True),
+      }
+      print(len(index))
+      print(len(index["doc-2"]))
+    expected_output: |
+      2
+      384
+    exercise:
+      instructions: |
+        Build a dictionary called `index` that maps `doc-1` to the embedding of `Submit a complaint with the online form.` and `doc-2` to the embedding of `Python is a programming language.`
+
+        Use `normalize_embeddings=True`. Print the number of indexed vectors, then the dimension of `doc-1`.
+      requires: [import]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        index = {}
+        # Map each document id to its embedding
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        index = {
+            "doc-1": model.encode("Submit a complaint with the online form.", normalize_embeddings=True),
+            "doc-2": model.encode("Python is a programming language.", normalize_embeddings=True),
+        }
+        print(len(index))
+        print(len(index["doc-1"]))
+      check: |
+        index = var("index")
+        assert set(index) == {"doc-1", "doc-2"}, "Index both document ids."
+        assert len(index["doc-1"]) == 384
+      tests:
+        - expected_output: |
+            2
+            384
+
+  # ------------------------------------------------------------------ 146
+  - slug: similarity-search
+    number: 146
+    title: Similarity search
+    summary: CORE · nearest stored vector
+    minutes: 15
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      **Similarity search** embeds the query and compares it with every stored vector. The closest vector is the nearest neighbour. With normalised embeddings, a larger dot product means a closer meaning.
+    technical: |
+      ```python
+      query = model.encode("Bagaimana cara membuat aduan?", normalize_embeddings=True)
+      scores = [sum(x * y for x, y in zip(query, item["embedding"])) for item in store]
+      best = store[scores.index(max(scores))]
+      print(best["text"])
+      ```
+
+      Return the stored text, not the score, when the user asked for a document.
+    real_world: |
+      Semantic search is this loop at a larger scale. The database replaces the Python loop, but the ranking rule is still nearest meaning.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      documents = [
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+          "Python is a programming language.",
+      ]
+      store = [
+          {"text": text, "embedding": model.encode(text, normalize_embeddings=True)}
+          for text in documents
+      ]
+      query = model.encode("Bagaimana cara membuat aduan?", normalize_embeddings=True)
+      scores = [
+          sum(x * y for x, y in zip(query, item["embedding"]))
+          for item in store
+      ]
+      print(store[scores.index(max(scores))]["text"])
+    expected_output: |
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Search the three documents from the example with the query `How do I reset my password?`.
+
+        Encode with `normalize_embeddings=True`. Print the document text with the highest dot product.
+      requires: [import, for]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        # Find the nearest document for the password query
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        store = []
+        for text in documents:
+            store.append({
+                "text": text,
+                "embedding": model.encode(text, normalize_embeddings=True),
+            })
+        query = model.encode("How do I reset my password?", normalize_embeddings=True)
+        scores = []
+        for item in store:
+            scores.append(sum(x * y for x, y in zip(query, item["embedding"])))
+        print(store[scores.index(max(scores))]["text"])
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 147
+  - slug: top-k-retrieval
+    number: 147
+    title: Top-K retrieval
+    summary: CORE · return the k nearest documents
+    minutes: 15
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      **Top-K retrieval** returns the k closest documents, not only the single nearest one. A help desk often wants three candidate procedures, then a person or a later model chooses among them.
+    technical: |
+      ```python
+      ranked = sorted(zip(scores, documents), reverse=True)
+      for score, text in ranked[:2]:
+          print(text)
+      ```
+
+      Sort by score from high to low, then keep the first k items.
+    real_world: |
+      Retrieval-augmented generation usually asks for the top 3 or top 5 chunks. One nearest document is often too narrow.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      documents = [
+          "Submit a complaint with the online form.",
+          "How do I file a complaint online?",
+          "Python is a programming language.",
+      ]
+      query = model.encode("Bagaimana cara membuat aduan?", normalize_embeddings=True)
+      scores = [
+          sum(x * y for x, y in zip(query, model.encode(text, normalize_embeddings=True)))
+          for text in documents
+      ]
+      ranked = sorted(zip(scores, documents), reverse=True)
+      for _, text in ranked[:2]:
+          print(text)
+    expected_output: |
+      How do I file a complaint online?
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Rank the three example documents for the query `Bagaimana cara membuat aduan?`.
+
+        Print the top 2 document texts, nearest first. Encode with `normalize_embeddings=True`.
+      requires: [import, sort]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "How do I file a complaint online?",
+            "Python is a programming language.",
+        ]
+        # Print the two nearest documents
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "How do I file a complaint online?",
+            "Python is a programming language.",
+        ]
+        query = model.encode("Bagaimana cara membuat aduan?", normalize_embeddings=True)
+        scores = [
+            sum(x * y for x, y in zip(query, model.encode(text, normalize_embeddings=True)))
+            for text in documents
+        ]
+        ranked = sorted(zip(scores, documents), reverse=True)
+        for _, text in ranked[:2]:
+            print(text)
+      tests:
+        - expected_output: |
+            How do I file a complaint online?
+            Submit a complaint with the online form.
+
+  # ------------------------------------------------------------------ 148
+  - slug: metadata-storage
+    number: 148
+    title: Metadata storage
+    summary: CORE · keep fields beside the vector
+    minutes: 15
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      **Metadata** is extra information stored with a document: language, department, date, or source file. The vector is used for meaning. Metadata is used for labels and later for filters.
+    technical: |
+      ```python
+      record = {
+          "id": "doc-1",
+          "text": "Submit a complaint with the online form.",
+          "embedding": vector,
+          "metadata": {"lang": "en", "topic": "complaint"},
+      }
+      print(record["metadata"]["lang"])
+      ```
+
+      Keep metadata as plain fields. Do not hide the language only inside the document text.
+    real_world: |
+      A bilingual site stores `lang` with every procedure. Search can later keep Malay and English results apart, or mix them on purpose.
+    example_code: |
+      record = {
+          "id": "doc-1",
+          "text": "Submit a complaint with the online form.",
+          "metadata": {"lang": "en", "topic": "complaint"},
+      }
+      print(record["metadata"]["lang"])
+      print(record["metadata"]["topic"])
+    expected_output: |
+      en
+      complaint
+    exercise:
+      instructions: |
+        Create `record` for the Malay document `Hantar aduan melalui borang dalam talian.`
+
+        Use id `doc-2` and metadata `lang` = `ms` and `topic` = `complaint`. Print the language, then the topic.
+      starter_code: |
+        record = {}
+        # Store the Malay complaint document and its metadata
+      solution: |
+        record = {
+            "id": "doc-2",
+            "text": "Hantar aduan melalui borang dalam talian.",
+            "metadata": {"lang": "ms", "topic": "complaint"},
+        }
+        print(record["metadata"]["lang"])
+        print(record["metadata"]["topic"])
+      check: |
+        record = var("record")
+        assert record["id"] == "doc-2"
+        assert record["metadata"]["lang"] == "ms"
+        assert record["metadata"]["topic"] == "complaint"
+      tests:
+        - expected_output: |
+            ms
+            complaint
+
+  # ------------------------------------------------------------------ 149
+  - slug: metadata-filtering
+    number: 149
+    title: Metadata filtering
+    summary: CORE · search inside one subset
+    minutes: 15
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      **Metadata filtering** keeps only records that match a field, then ranks those records by vector similarity. A user who asked for English procedures should not receive a Malay document just because the meaning is close.
+    technical: |
+      ```python
+      candidates = [item for item in store if item["metadata"]["lang"] == "en"]
+      ```
+
+      Filter first, then score. Filtering after ranking can drop the best allowed document if it was not in the unfiltered top results.
+    real_world: |
+      Support tools filter by product, region or language before nearest-neighbour search. The vector still chooses among the allowed documents.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      store = [
+          {
+              "text": "Hantar aduan melalui borang dalam talian.",
+              "metadata": {"lang": "ms"},
+              "embedding": model.encode("Hantar aduan melalui borang dalam talian.", normalize_embeddings=True),
+          },
+          {
+              "text": "Submit a complaint with the online form.",
+              "metadata": {"lang": "en"},
+              "embedding": model.encode("Submit a complaint with the online form.", normalize_embeddings=True),
+          },
+          {
+              "text": "Python is a programming language.",
+              "metadata": {"lang": "en"},
+              "embedding": model.encode("Python is a programming language.", normalize_embeddings=True),
+          },
+      ]
+      query = model.encode("Bagaimana cara membuat aduan?", normalize_embeddings=True)
+      candidates = [item for item in store if item["metadata"]["lang"] == "en"]
+      scores = [
+          sum(x * y for x, y in zip(query, item["embedding"]))
+          for item in candidates
+      ]
+      print(candidates[scores.index(max(scores))]["text"])
+    expected_output: |
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Keep only records whose `lang` is `en`, then print the English document closest to `Bagaimana cara membuat aduan?`.
+
+        Use the three records from the example and `normalize_embeddings=True`.
+      requires: [import, comprehension]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        store = [
+            {
+                "text": "Hantar aduan melalui borang dalam talian.",
+                "metadata": {"lang": "ms"},
+                "embedding": model.encode("Hantar aduan melalui borang dalam talian.", normalize_embeddings=True),
+            },
+            {
+                "text": "Submit a complaint with the online form.",
+                "metadata": {"lang": "en"},
+                "embedding": model.encode("Submit a complaint with the online form.", normalize_embeddings=True),
+            },
+            {
+                "text": "Python is a programming language.",
+                "metadata": {"lang": "en"},
+                "embedding": model.encode("Python is a programming language.", normalize_embeddings=True),
+            },
+        ]
+        # Filter to English, then choose the nearest document
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        store = [
+            {
+                "text": "Hantar aduan melalui borang dalam talian.",
+                "metadata": {"lang": "ms"},
+                "embedding": model.encode("Hantar aduan melalui borang dalam talian.", normalize_embeddings=True),
+            },
+            {
+                "text": "Submit a complaint with the online form.",
+                "metadata": {"lang": "en"},
+                "embedding": model.encode("Submit a complaint with the online form.", normalize_embeddings=True),
+            },
+            {
+                "text": "Python is a programming language.",
+                "metadata": {"lang": "en"},
+                "embedding": model.encode("Python is a programming language.", normalize_embeddings=True),
+            },
+        ]
+        query = model.encode("Bagaimana cara membuat aduan?", normalize_embeddings=True)
+        candidates = [item for item in store if item["metadata"]["lang"] == "en"]
+        scores = [
+            sum(x * y for x, y in zip(query, item["embedding"]))
+            for item in candidates
+        ]
+        print(candidates[scores.index(max(scores))]["text"])
+      tests:
+        - expected_output: |
+            Submit a complaint with the online form.
+
+  # ------------------------------------------------------------------ 150
+  - slug: faiss-index
+    number: 150
+    title: FAISS
+    summary: HANDS-ON · local vector search library
+    minutes: 20
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      **FAISS** is a library for fast similarity search. It stores vectors in an index and returns the nearest ids. It does not store the original documents, so your program keeps a list of texts beside the index.
+    technical: |
+      ```python
+      import faiss
+      import numpy as np
+
+      index = faiss.IndexFlatIP(384)
+      index.add(vectors)
+      scores, ids = index.search(query, 1)
+      ```
+
+      `IndexFlatIP` uses inner product. With normalised vectors, that is cosine similarity. `ids[0][0]` is the nearest row.
+    real_world: |
+      FAISS is a good first vector engine because it runs in process and makes the search step obvious. It is not a full document database.
+    example_code: |
+      import faiss
+      import numpy as np
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      documents = [
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+          "Python is a programming language.",
+      ]
+      vectors = np.asarray(model.encode(documents, normalize_embeddings=True), dtype="float32")
+      query = np.asarray(
+          model.encode(["Bagaimana cara membuat aduan?"], normalize_embeddings=True),
+          dtype="float32",
+      )
+      index = faiss.IndexFlatIP(384)
+      index.add(vectors)
+      _, ids = index.search(query, 1)
+      print(documents[int(ids[0][0])])
+    expected_output: |
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Build a FAISS `IndexFlatIP` with dimension 384. Add the three example document vectors, search with `Bagaimana cara membuat aduan?`, and print the nearest document text.
+
+        Use `normalize_embeddings=True` and `float32` vectors.
+      requires: [import]
+      starter_code: |
+        import faiss
+        import numpy as np
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        # Index the documents with FAISS and print the nearest text
+      solution: |
+        import faiss
+        import numpy as np
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        vectors = np.asarray(model.encode(documents, normalize_embeddings=True), dtype="float32")
+        query = np.asarray(
+            model.encode(["Bagaimana cara membuat aduan?"], normalize_embeddings=True),
+            dtype="float32",
+        )
+        index = faiss.IndexFlatIP(384)
+        index.add(vectors)
+        _, ids = index.search(query, 1)
+        print(documents[int(ids[0][0])])
+      check: |
+        expect_import("faiss")
+      tests:
+        - expected_output: |
+            Submit a complaint with the online form.
+
+  # ------------------------------------------------------------------ 151
+  - slug: chromadb-collection
+    number: 151
+    title: ChromaDB
+    summary: HANDS-ON · documents, vectors and metadata
+    minutes: 20
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      **ChromaDB** is a document-oriented vector database. A **collection** stores ids, texts, embeddings and metadata together. You query with a vector and get the original documents back.
+    technical: |
+      ```python
+      import chromadb
+
+      client = chromadb.EphemeralClient()
+      collection = client.get_or_create_collection("procedures")
+      collection.add(ids=["doc-1"], documents=[text], embeddings=[vector], metadatas=[{"lang": "en"}])
+      result = collection.query(query_embeddings=[query], n_results=1)
+      print(result["documents"][0][0])
+      ```
+
+      Pass the embeddings yourself so Chroma uses the course model. `EphemeralClient` keeps the collection in memory for this run.
+    real_world: |
+      Chroma is a common first persistent store for a small RAG prototype. The collection is the unit you add to, query and later save.
+    example_code: |
+      import chromadb
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      documents = [
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+          "Python is a programming language.",
+      ]
+      client = chromadb.EphemeralClient()
+      collection = client.get_or_create_collection("procedures")
+      collection.add(
+          ids=["doc-1", "doc-2", "doc-3"],
+          documents=documents,
+          embeddings=model.encode(documents, normalize_embeddings=True).tolist(),
+          metadatas=[{"lang": "en"}, {"lang": "en"}, {"lang": "en"}],
+      )
+      query = model.encode(["Bagaimana cara membuat aduan?"], normalize_embeddings=True).tolist()
+      result = collection.query(query_embeddings=query, n_results=1)
+      print(result["documents"][0][0])
+    expected_output: |
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Create an in-memory Chroma collection called `procedures`. Add the three example documents with ids `doc-1`, `doc-2` and `doc-3`.
+
+        Query with `Bagaimana cara membuat aduan?` and print the nearest document text. Pass embeddings from the course model with `normalize_embeddings=True`.
+      requires: [import]
+      starter_code: |
+        import chromadb
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        # Create the collection, add the documents and print the nearest text
+      solution: |
+        import chromadb
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        client = chromadb.EphemeralClient()
+        collection = client.get_or_create_collection("procedures")
+        collection.add(
+            ids=["doc-1", "doc-2", "doc-3"],
+            documents=documents,
+            embeddings=model.encode(documents, normalize_embeddings=True).tolist(),
+            metadatas=[{"lang": "en"}, {"lang": "en"}, {"lang": "en"}],
+        )
+        query = model.encode(["Bagaimana cara membuat aduan?"], normalize_embeddings=True).tolist()
+        result = collection.query(query_embeddings=query, n_results=1)
+        print(result["documents"][0][0])
+      check: |
+        expect_import("chromadb")
+      tests:
+        - expected_output: |
+            Submit a complaint with the online form.
+
+  # ------------------------------------------------------------------ 152
+  - slug: qdrant-memory
+    number: 152
+    title: Qdrant
+    summary: ADVANCED · points, payloads and query_points
+    minutes: 20
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      **Qdrant** stores **points**. Each point has an id, a vector and a **payload**. The payload is metadata plus any fields you want back, such as the document text. This lesson uses an in-memory client. A production Qdrant service runs as its own server.
+    technical: |
+      ```python
+      from qdrant_client import QdrantClient
+      from qdrant_client.models import Distance, VectorParams, PointStruct
+
+      client = QdrantClient(":memory:")
+      client.create_collection(
+          "procedures",
+          vectors_config=VectorParams(size=384, distance=Distance.COSINE),
+      )
+      hits = client.query_points("procedures", query=query, limit=1)
+      print(hits.points[0].payload["text"])
+      ```
+
+      The collection dimension must match the embedding model. This course uses 384.
+    real_world: |
+      Teams move to Qdrant when several services need the same vector store, or when filtering and payload indexes become part of the product.
+    example_code: |
+      from qdrant_client import QdrantClient
+      from qdrant_client.models import Distance, PointStruct, VectorParams
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      documents = [
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+          "Python is a programming language.",
+      ]
+      vectors = model.encode(documents, normalize_embeddings=True)
+      client = QdrantClient(":memory:")
+      client.create_collection(
+          "procedures",
+          vectors_config=VectorParams(size=384, distance=Distance.COSINE),
+      )
+      client.upsert(
+          "procedures",
+          [
+              PointStruct(id=1, vector=vectors[0].tolist(), payload={"text": documents[0]}),
+              PointStruct(id=2, vector=vectors[1].tolist(), payload={"text": documents[1]}),
+              PointStruct(id=3, vector=vectors[2].tolist(), payload={"text": documents[2]}),
+          ],
+      )
+      query = model.encode("Bagaimana cara membuat aduan?", normalize_embeddings=True)
+      hits = client.query_points("procedures", query=query.tolist(), limit=1)
+      print(hits.points[0].payload["text"])
+    expected_output: |
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Create an in-memory Qdrant collection called `procedures` with cosine distance and size 384.
+
+        Upsert the three example documents as points 1, 2 and 3. Store the text in `payload["text"]`. Query with `Bagaimana cara membuat aduan?` and print the nearest payload text.
+      requires: [import]
+      starter_code: |
+        from qdrant_client import QdrantClient
+        from qdrant_client.models import Distance, PointStruct, VectorParams
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        # Create the collection, upsert the points and print the nearest text
+      solution: |
+        from qdrant_client import QdrantClient
+        from qdrant_client.models import Distance, PointStruct, VectorParams
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        vectors = model.encode(documents, normalize_embeddings=True)
+        client = QdrantClient(":memory:")
+        client.create_collection(
+            "procedures",
+            vectors_config=VectorParams(size=384, distance=Distance.COSINE),
+        )
+        client.upsert(
+            "procedures",
+            [
+                PointStruct(id=1, vector=vectors[0].tolist(), payload={"text": documents[0]}),
+                PointStruct(id=2, vector=vectors[1].tolist(), payload={"text": documents[1]}),
+                PointStruct(id=3, vector=vectors[2].tolist(), payload={"text": documents[2]}),
+            ],
+        )
+        query = model.encode("Bagaimana cara membuat aduan?", normalize_embeddings=True)
+        hits = client.query_points("procedures", query=query.tolist(), limit=1)
+        print(hits.points[0].payload["text"])
+      check: |
+        expect_import("qdrant_client")
+      tests:
+        - expected_output: |
+            Submit a complaint with the online form.
+
+  # ------------------------------------------------------------------ 153
+  - slug: persistent-vector-storage
+    number: 153
+    title: Persistent vector storage
+    summary: CORE · save a collection to disk
+    minutes: 15
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      **Persistent** storage writes the collection to disk. After the program stops, a new client can open the same folder and search the old documents. An in-memory collection disappears when the process ends.
+    technical: |
+      ```python
+      client = chromadb.PersistentClient(path="chroma_store")
+      collection = client.get_or_create_collection("procedures")
+      ```
+
+      Use the same path and the same collection name when you reopen the store. Each lesson run starts with an empty folder, so save and reload inside one program.
+    real_world: |
+      A search service loads yesterday's collection at startup. Re-embedding every document on every restart wastes time and can change ids.
+    example_code: |
+      import chromadb
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      text = "Submit a complaint with the online form."
+      client = chromadb.PersistentClient(path="chroma_store")
+      collection = client.get_or_create_collection("procedures")
+      collection.add(
+          ids=["doc-1"],
+          documents=[text],
+          embeddings=[model.encode(text, normalize_embeddings=True).tolist()],
+      )
+
+      reloaded = chromadb.PersistentClient(path="chroma_store")
+      saved = reloaded.get_or_create_collection("procedures")
+      print(saved.get(ids=["doc-1"])["documents"][0])
+    expected_output: |
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Save `Reset a password from the account page.` in a persistent Chroma collection named `procedures` under `chroma_store`.
+
+        Open a new `PersistentClient` on the same path, load the collection, and print the stored document for id `doc-1`.
+      requires: [import]
+      starter_code: |
+        import chromadb
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        # Save the document, reopen the store and print the saved text
+      solution: |
+        import chromadb
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        text = "Reset a password from the account page."
+        client = chromadb.PersistentClient(path="chroma_store")
+        collection = client.get_or_create_collection("procedures")
+        collection.add(
+            ids=["doc-1"],
+            documents=[text],
+            embeddings=[model.encode(text, normalize_embeddings=True).tolist()],
+        )
+        reloaded = chromadb.PersistentClient(path="chroma_store")
+        saved = reloaded.get_or_create_collection("procedures")
+        print(saved.get(ids=["doc-1"])["documents"][0])
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 154
+  - slug: add-and-update-documents
+    number: 154
+    title: Add and update documents
+    summary: HANDS-ON · insert and replace records
+    minutes: 20
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      A living collection **adds** new documents and **updates** old ones. If a procedure changes, update the text and the embedding together. An old vector with new text makes search return the wrong meaning.
+    technical: |
+      ```python
+      collection.add(ids=["doc-1"], documents=[old], embeddings=[old_vector])
+      collection.update(ids=["doc-1"], documents=[new], embeddings=[new_vector])
+      ```
+
+      `update` keeps the same id. Search should then follow the new text.
+    real_world: |
+      Policy pages change. The index must follow the published wording, otherwise retrieval cites a procedure that staff no longer use.
+    example_code: |
+      import chromadb
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      client = chromadb.EphemeralClient()
+      collection = client.get_or_create_collection("procedures")
+      old = "Submit a complaint by email."
+      collection.add(
+          ids=["doc-1"],
+          documents=[old],
+          embeddings=[model.encode(old, normalize_embeddings=True).tolist()],
+      )
+      new = "Submit a complaint with the online form."
+      collection.update(
+          ids=["doc-1"],
+          documents=[new],
+          embeddings=[model.encode(new, normalize_embeddings=True).tolist()],
+      )
+      print(collection.get(ids=["doc-1"])["documents"][0])
+    expected_output: |
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Add `Reset a password by phone.` as `doc-1`, then update that same id to `Reset a password from the account page.`
+
+        Print the stored document after the update. Update the embedding as well as the text.
+      requires: [import]
+      starter_code: |
+        import chromadb
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        # Add the old document, then update it
+      solution: |
+        import chromadb
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        client = chromadb.EphemeralClient()
+        collection = client.get_or_create_collection("procedures")
+        old = "Reset a password by phone."
+        collection.add(
+            ids=["doc-1"],
+            documents=[old],
+            embeddings=[model.encode(old, normalize_embeddings=True).tolist()],
+        )
+        new = "Reset a password from the account page."
+        collection.update(
+            ids=["doc-1"],
+            documents=[new],
+            embeddings=[model.encode(new, normalize_embeddings=True).tolist()],
+        )
+        print(collection.get(ids=["doc-1"])["documents"][0])
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 155
+  - slug: delete-documents
+    number: 155
+    title: Delete documents
+    summary: HANDS-ON · remove records from a collection
+    minutes: 15
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      **Delete** removes a document and its vector. After deletion, search must not return that id. Leaving withdrawn procedures in the index is a common source of stale answers.
+    technical: |
+      ```python
+      collection.delete(ids=["doc-2"])
+      print(len(collection.get()["ids"]))
+      ```
+
+      Delete by id. Then read the collection again to confirm the record is gone.
+    real_world: |
+      When a page is unpublished, the vector store needs the same deletion. Otherwise retrieval can still cite the old page.
+    example_code: |
+      import chromadb
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      documents = [
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+      ]
+      client = chromadb.EphemeralClient()
+      collection = client.get_or_create_collection("procedures")
+      collection.add(
+          ids=["doc-1", "doc-2"],
+          documents=documents,
+          embeddings=model.encode(documents, normalize_embeddings=True).tolist(),
+      )
+      collection.delete(ids=["doc-2"])
+      print(collection.get()["ids"])
+    expected_output: |
+      ['doc-1']
+    exercise:
+      instructions: |
+        Add the two example documents as `doc-1` and `doc-2`, delete `doc-1`, and print the remaining ids.
+      requires: [import]
+      starter_code: |
+        import chromadb
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+        ]
+        # Add both documents, delete doc-1 and print the remaining ids
+      solution: |
+        import chromadb
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+        ]
+        client = chromadb.EphemeralClient()
+        collection = client.get_or_create_collection("procedures")
+        collection.add(
+            ids=["doc-1", "doc-2"],
+            documents=documents,
+            embeddings=model.encode(documents, normalize_embeddings=True).tolist(),
+        )
+        collection.delete(ids=["doc-1"])
+        print(collection.get()["ids"])
+      tests:
+        - expected_output: |
+            ['doc-2']
+
+  # ------------------------------------------------------------------ 156
+  - slug: duplicate-document-detection
+    number: 156
+    title: Duplicate document detection
+    summary: CORE · catch near-duplicate text
+    minutes: 15
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      **Duplicate detection** compares a new document with stored vectors before insert. If the nearest score is extremely high, the new text is probably a copy or a tiny rewrite. Skipping it keeps search results from repeating the same procedure.
+    technical: |
+      ```python
+      score = sum(x * y for x, y in zip(new_vector, old_vector))
+      print(score > 0.95)
+      ```
+
+      Use normalised embeddings. Exact copies score near 1. Unrelated sentences score much lower.
+    real_world: |
+      Ingestion jobs often see the same PDF uploaded twice. A similarity check before insert is cheaper than cleaning duplicate hits later.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      left = model.encode("How do I submit a complaint?", normalize_embeddings=True)
+      right = model.encode("How do I submit a complaint?", normalize_embeddings=True)
+      score = sum(x * y for x, y in zip(left, right))
+      print(score > 0.95)
+    expected_output: |
+      True
+    exercise:
+      instructions: |
+        Compare these two sentences with normalised embeddings and cosine similarity:
+
+        - `How do I submit a complaint?`
+        - `Python is a programming language.`
+
+        Print whether the score is greater than `0.95`.
+      requires: [import]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        # Compare the two sentences and print whether they look like duplicates
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        left = model.encode("How do I submit a complaint?", normalize_embeddings=True)
+        right = model.encode("Python is a programming language.", normalize_embeddings=True)
+        score = sum(x * y for x, y in zip(left, right))
+        print(score > 0.95)
+      tests:
+        - expected_output: |
+            False
+
+  # ------------------------------------------------------------------ 157
+  - slug: hnsw-indexing
+    number: 157
+    title: HNSW indexing
+    summary: ADVANCED · graph search instead of a full scan
+    minutes: 20
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      **HNSW** is a graph index. Search walks toward nearby vectors instead of comparing the query with every stored vector. It is approximate: it is much faster on large collections, and it may miss a rare neighbour. On a tiny lesson collection it should still return the obvious nearest document.
+    technical: |
+      ```python
+      index = faiss.IndexHNSWFlat(384, 16)
+      index.add(vectors)
+      _, ids = index.search(query, 1)
+      ```
+
+      The second argument is the number of graph links per vector. Flat search stays exact. HNSW is the usual choice once the collection is large.
+    real_world: |
+      Chroma and Qdrant use HNSW-style indexes by default. Knowing that search is approximate explains why a huge collection can miss a document that a full scan would find.
+    example_code: |
+      import faiss
+      import numpy as np
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      documents = [
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+          "Python is a programming language.",
+      ]
+      vectors = np.asarray(model.encode(documents, normalize_embeddings=True), dtype="float32")
+      query = np.asarray(
+          model.encode(["Bagaimana cara membuat aduan?"], normalize_embeddings=True),
+          dtype="float32",
+      )
+      index = faiss.IndexHNSWFlat(384, 16)
+      index.add(vectors)
+      _, ids = index.search(query, 1)
+      print(documents[int(ids[0][0])])
+    expected_output: |
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Build a FAISS `IndexHNSWFlat` with dimension 384 and 16 links. Add the three example documents, search with `How do I reset my password?`, and print the nearest text.
+      requires: [import]
+      starter_code: |
+        import faiss
+        import numpy as np
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        # Search the HNSW index and print the nearest document
+      solution: |
+        import faiss
+        import numpy as np
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        vectors = np.asarray(model.encode(documents, normalize_embeddings=True), dtype="float32")
+        query = np.asarray(
+            model.encode(["How do I reset my password?"], normalize_embeddings=True),
+            dtype="float32",
+        )
+        index = faiss.IndexHNSWFlat(384, 16)
+        index.add(vectors)
+        _, ids = index.search(query, 1)
+        print(documents[int(ids[0][0])])
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 158
+  - slug: vector-database-performance
+    number: 158
+    title: Vector database performance
+    summary: ADVANCED · exact scan and graph search
+    minutes: 20
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      Vector search performance depends on collection size, dimension, index type and how many results you ask for. An exact flat index compares every vector. HNSW trades a little recall for speed. Measure with the same queries and the same k before you change the index.
+    technical: |
+      Build both indexes on the same vectors, search with the same k, and compare the number of returned ids. Timing on a tiny set is noisy. The useful check is that both searches return k neighbours.
+    real_world: |
+      A production review records latency and recall on a frozen query set. A faster index that drops the right document is not an improvement.
+    example_code: |
+      import faiss
+      import numpy as np
+
+      rng = np.random.default_rng(0)
+      vectors = rng.random((40, 384), dtype="float32")
+      query = rng.random((1, 384), dtype="float32")
+
+      flat = faiss.IndexFlatIP(384)
+      flat.add(vectors)
+      hnsw = faiss.IndexHNSWFlat(384, 16)
+      hnsw.add(vectors)
+
+      _, flat_ids = flat.search(query, 5)
+      _, hnsw_ids = hnsw.search(query, 5)
+      print(len(vectors))
+      print(len(flat_ids[0]))
+      print(len(hnsw_ids[0]))
+    expected_output: |
+      40
+      5
+      5
+    exercise:
+      instructions: |
+        Create 30 random vectors of dimension 384 with `numpy.random.default_rng(0)`.
+
+        Add them to `IndexFlatIP` and `IndexHNSWFlat(384, 16)`. Search each index for 3 neighbours and print:
+
+        1. the number of vectors
+        2. the number of flat results
+        3. the number of HNSW results
+      requires: [import]
+      starter_code: |
+        import faiss
+        import numpy as np
+
+        # Build both indexes and print the three counts
+      solution: |
+        import faiss
+        import numpy as np
+
+        rng = np.random.default_rng(0)
+        vectors = rng.random((30, 384), dtype="float32")
+        query = rng.random((1, 384), dtype="float32")
+        flat = faiss.IndexFlatIP(384)
+        flat.add(vectors)
+        hnsw = faiss.IndexHNSWFlat(384, 16)
+        hnsw.add(vectors)
+        _, flat_ids = flat.search(query, 3)
+        _, hnsw_ids = hnsw.search(query, 3)
+        print(len(vectors))
+        print(len(flat_ids[0]))
+        print(len(hnsw_ids[0]))
+      tests:
+        - expected_output: |
+            30
+            3
+            3
+
+  # ------------------------------------------------------------------ 159
+  - slug: persistent-semantic-document-search
+    number: 159
+    title: Persistent semantic document search
+    summary: PROJECT · ChromaDB search that survives reload
+    minutes: 30
+    helpers: [embed_lab, vector_lab]
+    explanation: |
+      This project stores procedures in a persistent Chroma collection, searches by meaning, then reopens the same folder and searches again. The query may be Malay. The stored procedures are English. The answer is the nearest document text.
+    technical: |
+      Save ids, texts, embeddings and metadata together. Query with `n_results=1`. After reload, use the same path and collection name. Do not rebuild the embeddings unless the documents changed.
+    real_world: |
+      This is the retrieval half of a small RAG application. The next level adds document loading, chunking and answer generation on top of the same store.
+    example_code: |
+      import chromadb
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      documents = [
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+          "Python is a programming language.",
+      ]
+      client = chromadb.PersistentClient(path="chroma_store")
+      collection = client.get_or_create_collection("procedures")
+      collection.add(
+          ids=["doc-1", "doc-2", "doc-3"],
+          documents=documents,
+          embeddings=model.encode(documents, normalize_embeddings=True).tolist(),
+          metadatas=[{"lang": "en"}, {"lang": "en"}, {"lang": "en"}],
+      )
+      query = model.encode(["Bagaimana cara membuat aduan?"], normalize_embeddings=True).tolist()
+      print(collection.query(query_embeddings=query, n_results=1)["documents"][0][0])
+
+      reloaded = chromadb.PersistentClient(path="chroma_store").get_or_create_collection("procedures")
+      print(reloaded.query(query_embeddings=query, n_results=1)["documents"][0][0])
+    expected_output: |
+      Submit a complaint with the online form.
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Write `search(query)` that:
+
+        1. Opens the persistent collection `procedures` in `chroma_store`
+        2. Embeds the query with `normalize_embeddings=True`
+        3. Returns the nearest document text
+
+        In the starter code, the documents are already stored. Print `search("Bagaimana cara membuat aduan?")`, then open a new client and print the same search again.
+      requires: [import, def]
+      starter_code: |
+        import chromadb
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        client = chromadb.PersistentClient(path="chroma_store")
+        collection = client.get_or_create_collection("procedures")
+        collection.add(
+            ids=["doc-1", "doc-2", "doc-3"],
+            documents=documents,
+            embeddings=model.encode(documents, normalize_embeddings=True).tolist(),
+            metadatas=[{"lang": "en"}, {"lang": "en"}, {"lang": "en"}],
+        )
+
+        def search(query):
+            # Return the nearest stored document for this query
+            pass
+      solution: |
+        import chromadb
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        client = chromadb.PersistentClient(path="chroma_store")
+        collection = client.get_or_create_collection("procedures")
+        collection.add(
+            ids=["doc-1", "doc-2", "doc-3"],
+            documents=documents,
+            embeddings=model.encode(documents, normalize_embeddings=True).tolist(),
+            metadatas=[{"lang": "en"}, {"lang": "en"}, {"lang": "en"}],
+        )
+
+        def search(query):
+            store = chromadb.PersistentClient(path="chroma_store").get_or_create_collection("procedures")
+            vector = model.encode([query], normalize_embeddings=True).tolist()
+            return store.query(query_embeddings=vector, n_results=1)["documents"][0][0]
+
+        print(search("Bagaimana cara membuat aduan?"))
+        print(search("How do I reset my password?"))
+      check: |
+        expect_call("search", ("Bagaimana cara membuat aduan?",), "Submit a complaint with the online form.")
+        expect_call("search", ("How do I reset my password?",), "Reset a password from the account page.")
+      tests:
+        - expected_output: |
+            Submit a complaint with the online form.
+            Reset a password from the account page.

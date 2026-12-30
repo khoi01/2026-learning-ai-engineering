@@ -125,6 +125,30 @@ def test_embed_lab_encoder():
     assert result["stdout"] == "(3, 384)\nTrue\n"
 
 
+def test_vector_lab_standin_search():
+    code = (
+        "import faiss, numpy as np, chromadb\n"
+        "from qdrant_client import QdrantClient\n"
+        "from qdrant_client.models import Distance, PointStruct, VectorParams\n"
+        "vectors = np.asarray([[1, 0, 0], [0, 1, 0]], dtype='float32')\n"
+        "index = faiss.IndexFlatIP(3)\n"
+        "index.add(vectors)\n"
+        "_, ids = index.search(np.asarray([[0.9, 0.1, 0]], dtype='float32'), 1)\n"
+        "print(int(ids[0][0]))\n"
+        "client = chromadb.EphemeralClient()\n"
+        "collection = client.get_or_create_collection('docs')\n"
+        "collection.add(ids=['a', 'b'], documents=['one', 'two'], embeddings=[[1, 0, 0], [0, 1, 0]])\n"
+        "print(collection.query(query_embeddings=[[0.9, 0.1, 0]], n_results=1)['documents'][0][0])\n"
+        "qdrant = QdrantClient(':memory:')\n"
+        "qdrant.create_collection('docs', vectors_config=VectorParams(size=3, distance=Distance.COSINE))\n"
+        "qdrant.upsert('docs', [PointStruct(id=1, vector=[1, 0, 0], payload={'text': 'one'})])\n"
+        "print(qdrant.query_points('docs', query=[0.9, 0.1, 0], limit=1).points[0].payload['text'])\n"
+    )
+    result = executor.execute(code, helpers=["vector_lab"])
+    assert result["status"] == "ok", result["stderr"]
+    assert result["stdout"] == "0\none\none\n"
+
+
 def test_git_lab():
     script = ('git init\ngit add .\ngit commit -m "one"\ngit checkout -b side\n'
               'edit app.py more\ngit commit -am "two"\ngit switch main\nedit README.md more\n'

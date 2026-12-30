@@ -2,7 +2,7 @@
 
 This fast-track roadmap focuses on building practical AI applications using locally hosted LLMs with Ollama, multilingual embeddings with Sentence Transformers, LangChain for LLM orchestration, and LangGraph for stateful AI workflows.
 
-The course is organised as **levels**. Levels 1–12 match the lessons in this project. Level 10 is **Ollama: Local LLM Engineering**. Level 11 is **LangChain Fundamentals**. Level 12 is **Embedding Engineering**. Later levels continue the same sequence.
+The course is organised as **levels**. Levels 1–13 match the lessons in this project. Level 10 is **Ollama: Local LLM Engineering**. Level 11 is **LangChain Fundamentals**. Level 12 is **Embedding Engineering**. Level 13 is **Vector Database Engineering**. Later levels continue the same sequence.
 
 ## **Learning priority labels**
 
@@ -181,7 +181,7 @@ The course is organised as **levels**. Levels 1–12 match the lessons in this p
 | 86  | GPU vs CPU inference                | FAST-TRACK |
 | 87  | Fine-tuning concepts                | OPTIONAL   |
 
-Levels 1–8 use the light Docker stack. Levels 9–11 can use the same stack with a practice chat model. Start the `ai` profile when you want the real local model. Level 12 uses the real embedding model baked into the runner image.
+Levels 1–8 use the light Docker stack. Levels 9–11 can use the same stack with a practice chat model. Start the `ai` profile when you want the real local model. Levels 12 and 13 use the real embedding model baked into the runner image.
 
 **L09-PROJECT:** Create prompts that generate consistent, validated JSON responses.
 
@@ -464,6 +464,8 @@ Lessons 126–143 follow the table above, then the project. The lesson runner in
 | FAISS    | Learn vector search fundamentals            |
 | ChromaDB | Build your first persistent RAG application |
 | Qdrant   | Progress to server-based vector storage     |
+
+Lessons 144–159 follow the table above, then the project. The lesson runner installs FAISS, ChromaDB and the Qdrant client. Qdrant runs in memory in the editor. Each run starts with an empty folder, so persist and reload a Chroma collection in the same program.
 
 **L13-PROJECT:** Build a persistent semantic document search engine using ChromaDB.
 
