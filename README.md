@@ -1,10 +1,27 @@
-# From Zero to Hero (AI Engineering)
+<h1 align="center">From Zero to Hero: AI Engineering</h1>
+<p align="center"><strong>Learn Python by writing it. Build toward your first AI application.</strong></p>
+<p align="center">
+  <a href="#student-setup">Student setup</a> ·
+  <a href="docs/tutorial.md">Course roadmap</a> ·
+  <a href="#teacher-setup">Teacher setup</a>
+</p>
 
-A local learning app for Python and AI engineering. You get an account, a lesson dashboard, a code editor in the browser, auto-checked exercises, and saved code and notes. Levels 1–18 are included.
+<p align="center">
+  <a href="docs/images/login.png"><img src="docs/images/login.png" width="58%" alt="Login page with a Python sample and a sign-in form"></a>
+  <a href="docs/images/dashboard.png"><img src="docs/images/dashboard.png" width="38%" alt="Student dashboard showing the next lesson, progress, and Beginner, Intermediate, and Advanced groups"></a>
+  <br>
+  <sub>Login page (left) and student dashboard (right). Select either image for the full-size view.</sub>
+</p>
 
-Follow **Student setup** from top to bottom. The first run installs Docker images, so keep the computer online and give it time.
+## What you'll build
+
+Start with Python basics, then work through 18 levels covering local language models, embeddings, document search, and AI agents. In Level 18, you'll build a multilingual assistant that retrieves documents and retries weak searches with LangGraph.
+
+The app runs on your computer with Docker. In your browser, you can run examples, check exercises, save code and notes, and pick up where you left off. Teachers can optionally sync lesson progress to a shared Google Sheet.
 
 ## Student setup
+
+Follow these steps in order. The first Docker build downloads packages and models, so keep your computer online until it finishes.
 
 ### 1. Get the project
 
