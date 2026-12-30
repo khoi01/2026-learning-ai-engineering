@@ -1,0 +1,1215 @@
+level:
+  number: 18
+  title: Agentic RAG with LangGraph
+  description: Put retrieval inside a LangGraph workflow. The graph decides whether to search, grades the documents, retries with a limit, and can escalate to a person.
+
+tutorials:
+  # ------------------------------------------------------------------ 253
+  - slug: agentic-rag-architecture
+    number: 253
+    title: Agentic RAG architecture
+    summary: CORE · classify, retrieve, grade, then answer
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      **Agentic RAG** puts retrieval inside a graph. The graph classifies the question, decides whether to search, grades the documents, and can retry or escalate. A straight RAG chain always retrieves once and answers.
+    technical: |
+      ```python
+      steps = ["classify", "retrieve", "grade", "answer"]
+      ```
+    real_world: |
+      A greeting can skip search. A password question should retrieve, check the hit, then answer from that document.
+    example_code: |
+      steps = ["classify", "retrieve", "grade", "answer"]
+      for step in steps:
+          print(step)
+    expected_output: |
+      classify
+      retrieve
+      grade
+      answer
+    exercise:
+      instructions: |
+        Create a list called `steps` with `classify`, `retrieve`, `grade` and `answer`, in that order. Print each item.
+      requires: [for]
+      starter_code: |
+        steps = []
+        # Add the four Agentic RAG steps, then print them
+      solution: |
+        steps = ["classify", "retrieve", "grade", "answer"]
+        for step in steps:
+            print(step)
+      check: |
+        expect_var("steps", ["classify", "retrieve", "grade", "answer"])
+      tests:
+        - expected_output: |
+            classify
+            retrieve
+            grade
+            answer
+
+  # ------------------------------------------------------------------ 254
+  - slug: question-classification
+    number: 254
+    title: Question classification
+    summary: HANDS-ON · label a greeting or a document question
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      **Question classification** labels the turn before any search. A greeting can be `direct`. A procedure question can be `retrieve`.
+    technical: |
+      ```python
+      def classify(question):
+          if question.strip().lower() in {"hello", "hi"}:
+              return "direct"
+          return "retrieve"
+      ```
+    real_world: |
+      `hello` does not need the handbook. `How do I reset a password?` does.
+    example_code: |
+      def classify(question):
+          if question.strip().lower() in {"hello", "hi"}:
+              return "direct"
+          return "retrieve"
+
+      print(classify("hello"))
+      print(classify("How do I reset a password?"))
+    expected_output: |
+      direct
+      retrieve
+    exercise:
+      instructions: |
+        Write `classify(question)` that returns `direct` for `hello` or `hi`, ignoring case and surrounding spaces, and `retrieve` otherwise.
+
+        Print `classify("hello")`, then `classify("How do I reset a password?")`.
+      requires: [def, if]
+      starter_code: |
+        def classify(question):
+            # Return direct for a greeting, retrieve otherwise
+            pass
+      solution: |
+        def classify(question):
+            if question.strip().lower() in {"hello", "hi"}:
+                return "direct"
+            return "retrieve"
+
+        print(classify("hello"))
+        print(classify("How do I reset a password?"))
+      check: |
+        assert func("classify")("hello") == "direct"
+        assert func("classify")("How do I reset a password?") == "retrieve"
+      tests:
+        - expected_output: |
+            direct
+            retrieve
+
+  # ------------------------------------------------------------------ 255
+  - slug: retrieval-decision-node
+    number: 255
+    title: Retrieval decision node
+    summary: HANDS-ON · send greetings to a direct answer
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      The **retrieval decision node** reads the class and chooses the next edge. `direct` skips search. `retrieve` continues to document retrieval.
+    technical: |
+      ```python
+      builder.add_conditional_edges("decide", route, {"direct": "answer", "retrieve": "retrieve"})
+      ```
+    real_world: |
+      The graph should not open the knowledge base for `hello`.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          question: str
+          route: str
+          answer: str
+
+      def decide(state: State):
+          if state["question"].strip().lower() in {"hello", "hi"}:
+              return {"route": "direct"}
+          return {"route": "retrieve"}
+
+      def route(state: State):
+          return state["route"]
+
+      def answer(state: State):
+          return {"answer": "Hello"}
+
+      def retrieve(state: State):
+          return {"answer": "search"}
+
+      builder = StateGraph(State)
+      builder.add_node("decide", decide)
+      builder.add_node("answer", answer)
+      builder.add_node("retrieve", retrieve)
+      builder.add_edge(START, "decide")
+      builder.add_conditional_edges("decide", route, {"direct": "answer", "retrieve": "retrieve"})
+      builder.add_edge("answer", END)
+      builder.add_edge("retrieve", END)
+      graph = builder.compile()
+      print(graph.invoke({"question": "hello", "route": "", "answer": ""})["answer"])
+      print(graph.invoke({"question": "How do I reset a password?", "route": "", "answer": ""})["answer"])
+    expected_output: |
+      Hello
+      search
+    exercise:
+      instructions: |
+        Build the decision graph from this lesson. Print the answer for `hello`, then for `How do I reset a password?`.
+      requires: [import, def, if]
+      starter_code: |
+        # Route a greeting to Hello, and a password question to search
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            question: str
+            route: str
+            answer: str
+
+        def decide(state: State):
+            if state["question"].strip().lower() in {"hello", "hi"}:
+                return {"route": "direct"}
+            return {"route": "retrieve"}
+
+        def route(state: State):
+            return state["route"]
+
+        def answer(state: State):
+            return {"answer": "Hello"}
+
+        def retrieve(state: State):
+            return {"answer": "search"}
+
+        builder = StateGraph(State)
+        builder.add_node("decide", decide)
+        builder.add_node("answer", answer)
+        builder.add_node("retrieve", retrieve)
+        builder.add_edge(START, "decide")
+        builder.add_conditional_edges("decide", route, {"direct": "answer", "retrieve": "retrieve"})
+        builder.add_edge("answer", END)
+        builder.add_edge("retrieve", END)
+        graph = builder.compile()
+        print(graph.invoke({"question": "hello", "route": "", "answer": ""})["answer"])
+        print(graph.invoke({"question": "How do I reset a password?", "route": "", "answer": ""})["answer"])
+      tests:
+        - expected_output: |
+            Hello
+            search
+
+  # ------------------------------------------------------------------ 256
+  - slug: document-retrieval-node
+    number: 256
+    title: Document retrieval node
+    summary: HANDS-ON · search kb.txt inside a graph node
+    minutes: 20
+    helpers: [graph_lab, adv_rag_lab]
+    explanation: |
+      The **document retrieval node** reads the question, searches the knowledge base, and writes the hit into state. Later nodes grade that document. They do not search again unless the graph retries.
+    technical: |
+      `kb.txt` is already in the run folder. Match a keyword such as `password`.
+    real_world: |
+      The password question should retrieve `Reset a password from the account page.`
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          question: str
+          document: str
+
+      def retrieve(state: State):
+          docs = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+          for doc in docs:
+              if "password" in state["question"].lower() and "password" in doc.lower():
+                  return {"document": doc}
+          return {"document": docs[0]}
+
+      builder = StateGraph(State)
+      builder.add_node("retrieve", retrieve)
+      builder.add_edge(START, "retrieve")
+      builder.add_edge("retrieve", END)
+      print(builder.compile().invoke({"question": "How do I reset a password?", "document": ""})["document"])
+    expected_output: |
+      Reset a password from the account page.
+    exercise:
+      instructions: |
+        Build a retrieval node that searches `kb.txt` and returns the password sentence for `How do I reset a password?`. Print the document.
+      requires: [import, def]
+      starter_code: |
+        # Retrieve the password document from kb.txt
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            question: str
+            document: str
+
+        def retrieve(state: State):
+            docs = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+            for doc in docs:
+                if "password" in state["question"].lower() and "password" in doc.lower():
+                    return {"document": doc}
+            return {"document": docs[0]}
+
+        builder = StateGraph(State)
+        builder.add_node("retrieve", retrieve)
+        builder.add_edge(START, "retrieve")
+        builder.add_edge("retrieve", END)
+        print(builder.compile().invoke({"question": "How do I reset a password?", "document": ""})["document"])
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 257
+  - slug: document-relevance-grading
+    number: 257
+    title: Document relevance grading
+    summary: HANDS-ON · keep a hit only when it matches the question
+    minutes: 20
+    helpers: [graph_lab, adv_rag_lab]
+    explanation: |
+      **Relevance grading** checks whether the retrieved document can answer the question. A password question needs a document that mentions `password`. A weak hit should not go straight to generation.
+    technical: |
+      ```python
+      grade = "relevant" if "password" in document.lower() else "weak"
+      ```
+    real_world: |
+      If search returns the office-hours sentence for a password question, the graph should retry.
+    example_code: |
+      def grade(question, document):
+          if "password" in question.lower() and "password" in document.lower():
+              return "relevant"
+          return "weak"
+
+      print(grade("How do I reset a password?", "Reset a password from the account page."))
+      print(grade("How do I reset a password?", "The office is open from 9 to 5."))
+    expected_output: |
+      relevant
+      weak
+    exercise:
+      instructions: |
+        Write `grade(question, document)` that returns `relevant` when both strings mention `password`, otherwise `weak`.
+
+        Print the grade for the password sentence, then for the office-hours sentence.
+      requires: [def, if]
+      starter_code: |
+        def grade(question, document):
+            # Return relevant or weak
+            pass
+      solution: |
+        def grade(question, document):
+            if "password" in question.lower() and "password" in document.lower():
+                return "relevant"
+            return "weak"
+
+        print(grade("How do I reset a password?", "Reset a password from the account page."))
+        print(grade("How do I reset a password?", "The office is open from 9 to 5."))
+      check: |
+        assert func("grade")("How do I reset a password?", "Reset a password from the account page.") == "relevant"
+        assert func("grade")("How do I reset a password?", "The office is open from 9 to 5.") == "weak"
+      tests:
+        - expected_output: |
+            relevant
+            weak
+
+  # ------------------------------------------------------------------ 258
+  - slug: query-rewriting-node
+    number: 258
+    title: Query rewriting node
+    summary: HANDS-ON · rewrite a weak query before searching again
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      The **query rewriting node** turns a vague question into a clearer search. After a weak grade, the graph rewrites and retrieves again.
+    technical: |
+      ```python
+      if "password" in question.lower() or "laluan" in question.lower():
+          return "How do I reset a password?"
+      ```
+    real_world: |
+      `kata laluan tu?` is a poor first query. The rewrite can become `How do I reset a password?`.
+    example_code: |
+      def rewrite(question):
+          low = question.lower()
+          if "password" in low or "laluan" in low:
+              return "How do I reset a password?"
+          return question
+
+      print(rewrite("kata laluan tu?"))
+    expected_output: |
+      How do I reset a password?
+    exercise:
+      instructions: |
+        Write `rewrite(question)` that returns `How do I reset a password?` when the question mentions `password` or `laluan`. Otherwise return the original question.
+
+        Print `rewrite("kata laluan tu?")`.
+      requires: [def, if]
+      starter_code: |
+        def rewrite(question):
+            # Rewrite a password question
+            pass
+      solution: |
+        def rewrite(question):
+            low = question.lower()
+            if "password" in low or "laluan" in low:
+                return "How do I reset a password?"
+            return question
+
+        print(rewrite("kata laluan tu?"))
+      check: |
+        assert func("rewrite")("kata laluan tu?") == "How do I reset a password?"
+      tests:
+        - expected_output: |
+            How do I reset a password?
+
+  # ------------------------------------------------------------------ 259
+  - slug: answer-generation-node
+    number: 259
+    title: Answer generation node
+    summary: HANDS-ON · answer from the retrieved document
+    minutes: 20
+    helpers: [graph_lab, ollama_lab, adv_rag_lab]
+    explanation: |
+      The **answer generation node** sends the question and the retrieved document to the local model. The system instruction should say to answer only from the context.
+    technical: |
+      The course model is `qwen2.5:0.5b`. Real replies can differ from the sample wording.
+    real_world: |
+      The node should not invent a reset path that is missing from the retrieved sentence.
+    example_code: |
+      from langchain_ollama import ChatOllama
+
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      context = "Reset a password from the account page."
+      question = "How do I reset a password?"
+      reply = llm.invoke([
+          ("system", "Answer only from the context. If the context does not contain the answer, say I don't know."),
+          ("human", f"Context:\n{context}\n\nQuestion: {question}"),
+      ])
+      print(reply.content)
+    expected_output: |
+      Reset a password from the account page.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Ask `ChatOllama` with model `qwen2.5:0.5b` and `temperature=0` to answer `How do I reset a password?` from context `Reset a password from the account page.`
+
+        Use the system instruction `Answer only from the context. If the context does not contain the answer, say I don't know.` Print the reply content.
+      requires: [import]
+      starter_code: |
+        # Ask the model to answer from the retrieved document
+      solution: |
+        from langchain_ollama import ChatOllama
+
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        context = "Reset a password from the account page."
+        question = "How do I reset a password?"
+        reply = llm.invoke([
+            ("system", "Answer only from the context. If the context does not contain the answer, say I don't know."),
+            ("human", f"Context:\n{context}\n\nQuestion: {question}"),
+        ])
+        print(reply.content)
+      check: |
+        import ollama_lab
+        assert ollama_lab.calls, "Call the local model from the generation step."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 260
+  - slug: groundedness-checking
+    number: 260
+    title: Groundedness checking
+    summary: CORE · keep the answer tied to the retrieved document
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      **Groundedness checking** asks whether the answer is supported by the retrieved document. If the answer mentions a fact that is not in the document, the check fails.
+    technical: |
+      A simple check is: the answer text appears in the document, or the document appears in the answer.
+    real_world: |
+      `Reset a password from the account page.` is grounded. `Call the manager.` is not.
+    example_code: |
+      def grounded(answer, document):
+          return answer.strip() in document or document.strip() in answer
+
+      print(grounded("Reset a password from the account page.", "Reset a password from the account page."))
+      print(grounded("Call the manager.", "Reset a password from the account page."))
+    expected_output: |
+      True
+      False
+    exercise:
+      instructions: |
+        Write `grounded(answer, document)` that returns `True` when the answer is in the document or the document is in the answer.
+
+        Print the check for the matching password sentence, then for `Call the manager.`
+      requires: [def]
+      starter_code: |
+        def grounded(answer, document):
+            # Return True when the answer is supported by the document
+            pass
+      solution: |
+        def grounded(answer, document):
+            return answer.strip() in document or document.strip() in answer
+
+        print(grounded("Reset a password from the account page.", "Reset a password from the account page."))
+        print(grounded("Call the manager.", "Reset a password from the account page."))
+      check: |
+        assert func("grounded")("Reset a password from the account page.", "Reset a password from the account page.") is True
+        assert func("grounded")("Call the manager.", "Reset a password from the account page.") is False
+      tests:
+        - expected_output: |
+            True
+            False
+
+  # ------------------------------------------------------------------ 261
+  - slug: answer-quality-grading
+    number: 261
+    title: Answer quality grading
+    summary: CORE · mark an answer useful or weak
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      **Answer quality grading** checks whether the reply actually answers the question. `I don't know.` can be honest and still be a weak desk answer when a document was found.
+    technical: |
+      ```python
+      quality = "weak" if answer.strip() == "I don't know." else "useful"
+      ```
+    real_world: |
+      If the password document was retrieved, `I don't know.` should send the graph to retry or escalate.
+    example_code: |
+      def quality(answer):
+          if answer.strip() == "I don't know.":
+              return "weak"
+          return "useful"
+
+      print(quality("Reset a password from the account page."))
+      print(quality("I don't know."))
+    expected_output: |
+      useful
+      weak
+    exercise:
+      instructions: |
+        Write `quality(answer)` that returns `weak` for `I don't know.` and `useful` otherwise.
+
+        Print the grade for the password sentence, then for `I don't know.`
+      requires: [def, if]
+      starter_code: |
+        def quality(answer):
+            # Return useful or weak
+            pass
+      solution: |
+        def quality(answer):
+            if answer.strip() == "I don't know.":
+                return "weak"
+            return "useful"
+
+        print(quality("Reset a password from the account page."))
+        print(quality("I don't know."))
+      check: |
+        assert func("quality")("Reset a password from the account page.") == "useful"
+        assert func("quality")("I don't know.") == "weak"
+      tests:
+        - expected_output: |
+            useful
+            weak
+
+  # ------------------------------------------------------------------ 262
+  - slug: conditional-retrieval-loops
+    number: 262
+    title: Conditional retrieval loops
+    summary: HANDS-ON · rewrite and search again after a weak grade
+    minutes: 20
+    helpers: [graph_lab, adv_rag_lab]
+    explanation: |
+      A **conditional retrieval loop** sends a weak grade back to rewrite and retrieve. A relevant grade continues to the answer.
+    technical: |
+      ```python
+      builder.add_conditional_edges("grade", route, {"retry": "rewrite", "ok": "answer"})
+      ```
+    real_world: |
+      The first search for `kata laluan tu?` may miss. The loop rewrites, searches again, then answers.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          query: str
+          document: str
+          grade: str
+          answer: str
+
+      def retrieve(state: State):
+          docs = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+          for doc in docs:
+              if "password" in state["query"].lower() and "password" in doc.lower():
+                  return {"document": doc}
+          return {"document": "The office is open from 9 to 5."}
+
+      def grade(state: State):
+          if "password" in state["document"].lower():
+              return {"grade": "ok"}
+          return {"grade": "retry"}
+
+      def route(state: State):
+          return state["grade"]
+
+      def rewrite(state: State):
+          return {"query": "How do I reset a password?"}
+
+      def answer(state: State):
+          return {"answer": state["document"]}
+
+      builder = StateGraph(State)
+      builder.add_node("retrieve", retrieve)
+      builder.add_node("grade", grade)
+      builder.add_node("rewrite", rewrite)
+      builder.add_node("answer", answer)
+      builder.add_edge(START, "retrieve")
+      builder.add_edge("retrieve", "grade")
+      builder.add_conditional_edges("grade", route, {"retry": "rewrite", "ok": "answer"})
+      builder.add_edge("rewrite", "retrieve")
+      builder.add_edge("answer", END)
+      result = builder.compile().invoke({"query": "kata laluan tu?", "document": "", "grade": "", "answer": ""})
+      print(result["answer"])
+    expected_output: |
+      Reset a password from the account page.
+    exercise:
+      instructions: |
+        Build the retry loop from this lesson. Start with query `kata laluan tu?`. Print the final answer.
+      requires: [import, def, if]
+      starter_code: |
+        # Retry retrieval after a weak grade
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            query: str
+            document: str
+            grade: str
+            answer: str
+
+        def retrieve(state: State):
+            docs = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+            for doc in docs:
+                if "password" in state["query"].lower() and "password" in doc.lower():
+                    return {"document": doc}
+            return {"document": "The office is open from 9 to 5."}
+
+        def grade(state: State):
+            if "password" in state["document"].lower():
+                return {"grade": "ok"}
+            return {"grade": "retry"}
+
+        def route(state: State):
+            return state["grade"]
+
+        def rewrite(state: State):
+            return {"query": "How do I reset a password?"}
+
+        def answer(state: State):
+            return {"answer": state["document"]}
+
+        builder = StateGraph(State)
+        builder.add_node("retrieve", retrieve)
+        builder.add_node("grade", grade)
+        builder.add_node("rewrite", rewrite)
+        builder.add_node("answer", answer)
+        builder.add_edge(START, "retrieve")
+        builder.add_edge("retrieve", "grade")
+        builder.add_conditional_edges("grade", route, {"retry": "rewrite", "ok": "answer"})
+        builder.add_edge("rewrite", "retrieve")
+        builder.add_edge("answer", END)
+        result = builder.compile().invoke({"query": "kata laluan tu?", "document": "", "grade": "", "answer": ""})
+        print(result["answer"])
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 263
+  - slug: maximum-retry-limits
+    number: 263
+    title: Maximum retry limits
+    summary: CORE · stop the retrieval loop after a fixed number of tries
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      A retrieval loop needs a **maximum retry limit**. After the last allowed try, the graph stops retrying even if the grade is still weak.
+    technical: |
+      Keep `retries` in state. Retry only while `retries < 2`.
+    real_world: |
+      Two weak searches should not become an endless loop.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          retries: int
+          grade: str
+
+      def grade(state: State):
+          return {"grade": "weak", "retries": state["retries"] + 1}
+
+      def route(state: State):
+          if state["grade"] == "weak" and state["retries"] < 2:
+              return "again"
+          return "stop"
+
+      builder = StateGraph(State)
+      builder.add_node("grade", grade)
+      builder.add_edge(START, "grade")
+      builder.add_conditional_edges("grade", route, {"again": "grade", "stop": END})
+      print(builder.compile().invoke({"retries": 0, "grade": ""})["retries"])
+    expected_output: |
+      2
+    exercise:
+      instructions: |
+        Count retrieval tries in `retries`. Keep looping while the grade is `weak` and `retries` is less than `2`. Print the final retry count.
+      requires: [import, def, if]
+      starter_code: |
+        # Stop after 2 retrieval tries
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            retries: int
+            grade: str
+
+        def grade(state: State):
+            return {"grade": "weak", "retries": state["retries"] + 1}
+
+        def route(state: State):
+            if state["grade"] == "weak" and state["retries"] < 2:
+                return "again"
+            return "stop"
+
+        builder = StateGraph(State)
+        builder.add_node("grade", grade)
+        builder.add_edge(START, "grade")
+        builder.add_conditional_edges("grade", route, {"again": "grade", "stop": END})
+        print(builder.compile().invoke({"retries": 0, "grade": ""})["retries"])
+      tests:
+        - expected_output: |
+            2
+
+  # ------------------------------------------------------------------ 264
+  - slug: fallback-strategies
+    number: 264
+    title: Fallback strategies
+    summary: CORE · return a safe answer when retrieval still fails
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      A **fallback** is the safe reply after retries are used up. The desk can say it does not know, instead of inventing a procedure.
+    technical: |
+      ```python
+      if grade == "weak":
+          return "I don't know."
+      ```
+    real_world: |
+      If the handbook has no matching page, `I don't know.` is better than a guessed reset path.
+    example_code: |
+      def fallback(grade, document):
+          if grade == "weak":
+              return "I don't know."
+          return document
+
+      print(fallback("ok", "Reset a password from the account page."))
+      print(fallback("weak", "The office is open from 9 to 5."))
+    expected_output: |
+      Reset a password from the account page.
+      I don't know.
+    exercise:
+      instructions: |
+        Write `fallback(grade, document)` that returns `I don't know.` when the grade is `weak`, otherwise the document.
+
+        Print the fallback for a relevant password document, then for a weak grade.
+      requires: [def, if]
+      starter_code: |
+        def fallback(grade, document):
+            # Return a safe answer when retrieval failed
+            pass
+      solution: |
+        def fallback(grade, document):
+            if grade == "weak":
+                return "I don't know."
+            return document
+
+        print(fallback("ok", "Reset a password from the account page."))
+        print(fallback("weak", "The office is open from 9 to 5."))
+      check: |
+        assert func("fallback")("ok", "Reset a password from the account page.") == "Reset a password from the account page."
+        assert func("fallback")("weak", "The office is open from 9 to 5.") == "I don't know."
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+            I don't know.
+
+  # ------------------------------------------------------------------ 265
+  - slug: multiple-knowledge-bases
+    number: 265
+    title: Multiple knowledge bases
+    summary: ADVANCED · search support notes or the handbook
+    minutes: 20
+    helpers: [graph_lab, adv_rag_lab]
+    explanation: |
+      **Multiple knowledge bases** keep different document sets apart. A password question can search `support`. An office-hours question can search `handbook`.
+    technical: |
+      `kb.csv` already stores a `department` column.
+    real_world: |
+      Mixing every handbook line into one search can hide the support procedure.
+    example_code: |
+      import csv
+
+      def search(department, keyword):
+          with open("kb.csv", encoding="utf-8") as handle:
+              for row in csv.DictReader(handle):
+                  if row["department"] == department and keyword in row["text"].lower():
+                      return row["text"]
+          return ""
+
+      print(search("support", "password"))
+      print(search("handbook", "office"))
+    expected_output: |
+      Reset a password from the account page.
+      The office is open from 9 to 5.
+    exercise:
+      instructions: |
+        Write `search(department, keyword)` that returns the first `kb.csv` text in that department whose text contains the keyword.
+
+        Print `search("support", "password")`, then `search("handbook", "office")`.
+      requires: [import, def, for]
+      starter_code: |
+        # Search one department in kb.csv
+      solution: |
+        import csv
+
+        def search(department, keyword):
+            with open("kb.csv", encoding="utf-8") as handle:
+                for row in csv.DictReader(handle):
+                    if row["department"] == department and keyword in row["text"].lower():
+                        return row["text"]
+            return ""
+
+        print(search("support", "password"))
+        print(search("handbook", "office"))
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+            The office is open from 9 to 5.
+
+  # ------------------------------------------------------------------ 266
+  - slug: adaptive-retrieval-routing
+    number: 266
+    title: Adaptive retrieval routing
+    summary: ADVANCED · choose the knowledge base from the question
+    minutes: 20
+    helpers: [graph_lab, adv_rag_lab]
+    explanation: |
+      **Adaptive retrieval routing** chooses the knowledge base from the question. A password question goes to support. An office question goes to the handbook.
+    technical: |
+      ```python
+      department = "support" if "password" in question.lower() else "handbook"
+      ```
+    real_world: |
+      The router keeps the search inside the collection that is likely to hold the answer.
+    example_code: |
+      def route_kb(question):
+          if "password" in question.lower() or "laluan" in question.lower():
+              return "support"
+          return "handbook"
+
+      print(route_kb("How do I reset a password?"))
+      print(route_kb("When is the office open?"))
+    expected_output: |
+      support
+      handbook
+    exercise:
+      instructions: |
+        Write `route_kb(question)` that returns `support` when the question mentions `password` or `laluan`, otherwise `handbook`.
+
+        Print the route for the password question, then for `When is the office open?`.
+      requires: [def, if]
+      starter_code: |
+        def route_kb(question):
+            # Choose support or handbook
+            pass
+      solution: |
+        def route_kb(question):
+            if "password" in question.lower() or "laluan" in question.lower():
+                return "support"
+            return "handbook"
+
+        print(route_kb("How do I reset a password?"))
+        print(route_kb("When is the office open?"))
+      check: |
+        assert func("route_kb")("How do I reset a password?") == "support"
+        assert func("route_kb")("When is the office open?") == "handbook"
+      tests:
+        - expected_output: |
+            support
+            handbook
+
+  # ------------------------------------------------------------------ 267
+  - slug: human-escalation
+    number: 267
+    title: Human escalation
+    summary: HANDS-ON · pause when retrieval and retries still fail
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      **Human escalation** pauses the graph when the answer is still weak after retries. A person can review the question and resume with a decision.
+    technical: |
+      Compile with a checkpointer. Resume with `Command(resume=...)`.
+    real_world: |
+      If the handbook cannot answer a refund question, a staff member should see it.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+      from langgraph.checkpoint.memory import MemorySaver
+      from langgraph.types import Command, interrupt
+
+      class State(TypedDict):
+          decision: str
+
+      def escalate(state: State):
+          decision = interrupt("Escalate this question?")
+          return {"decision": str(decision)}
+
+      builder = StateGraph(State)
+      builder.add_node("escalate", escalate)
+      builder.add_edge(START, "escalate")
+      builder.add_edge("escalate", END)
+      graph = builder.compile(checkpointer=MemorySaver())
+      config = {"configurable": {"thread_id": "rag-help"}}
+      first = graph.invoke({"decision": ""}, config)
+      print(first["__interrupt__"][0].value)
+      print(graph.invoke(Command(resume="yes"), config)["decision"])
+    expected_output: |
+      Escalate this question?
+      yes
+    exercise:
+      instructions: |
+        Pause with `interrupt("Escalate this question?")`. Print the interrupt value, then resume with `yes` and print `decision`.
+      requires: [import, def]
+      starter_code: |
+        # Pause for a person, then resume
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+        from langgraph.checkpoint.memory import MemorySaver
+        from langgraph.types import Command, interrupt
+
+        class State(TypedDict):
+            decision: str
+
+        def escalate(state: State):
+            decision = interrupt("Escalate this question?")
+            return {"decision": str(decision)}
+
+        builder = StateGraph(State)
+        builder.add_node("escalate", escalate)
+        builder.add_edge(START, "escalate")
+        builder.add_edge("escalate", END)
+        graph = builder.compile(checkpointer=MemorySaver())
+        config = {"configurable": {"thread_id": "rag-help"}}
+        first = graph.invoke({"decision": ""}, config)
+        print(first["__interrupt__"][0].value)
+        print(graph.invoke(Command(resume="yes"), config)["decision"])
+      tests:
+        - expected_output: |
+            Escalate this question?
+            yes
+
+  # ------------------------------------------------------------------ 268
+  - slug: persistent-graph-state
+    number: 268
+    title: Persistent graph state
+    summary: HANDS-ON · keep the last RAG turn on a thread
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      **Persistent graph state** saves the last question, document and answer on a thread. A follow-up can still see what was retrieved before.
+    technical: |
+      Compile with `MemorySaver`. Invoke twice with the same thread ID. The second invoke can pass `{}` to continue.
+    real_world: |
+      `What about Sunday?` only helps if the earlier opening-hours turn is still on the thread.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+      from langgraph.checkpoint.memory import MemorySaver
+
+      class State(TypedDict):
+          question: str
+          answer: str
+          turns: int
+
+      def remember(state: State):
+          turns = state.get("turns", 0) + 1
+          answer = state.get("answer") or "Reset a password from the account page."
+          question = state.get("question") or ""
+          return {"question": question, "answer": answer, "turns": turns}
+
+      builder = StateGraph(State)
+      builder.add_node("remember", remember)
+      builder.add_edge(START, "remember")
+      builder.add_edge("remember", END)
+      graph = builder.compile(checkpointer=MemorySaver())
+      config = {"configurable": {"thread_id": "rag-1"}}
+      graph.invoke({"question": "How do I reset a password?", "answer": "", "turns": 0}, config)
+      result = graph.invoke({}, config)
+      print(result["turns"])
+      print(result["answer"])
+    expected_output: |
+      2
+      Reset a password from the account page.
+    exercise:
+      instructions: |
+        Compile with `MemorySaver`. Invoke once with the password question, then invoke again with `{}` on thread `rag-1`.
+
+        Print the turn count, then the saved answer.
+      requires: [import, def]
+      starter_code: |
+        # Save the RAG turn and continue on the next invoke
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+        from langgraph.checkpoint.memory import MemorySaver
+
+        class State(TypedDict):
+            question: str
+            answer: str
+            turns: int
+
+        def remember(state: State):
+            turns = state.get("turns", 0) + 1
+            answer = state.get("answer") or "Reset a password from the account page."
+            question = state.get("question") or ""
+            return {"question": question, "answer": answer, "turns": turns}
+
+        builder = StateGraph(State)
+        builder.add_node("remember", remember)
+        builder.add_edge(START, "remember")
+        builder.add_edge("remember", END)
+        graph = builder.compile(checkpointer=MemorySaver())
+        config = {"configurable": {"thread_id": "rag-1"}}
+        graph.invoke({"question": "How do I reset a password?", "answer": "", "turns": 0}, config)
+        result = graph.invoke({}, config)
+        print(result["turns"])
+        print(result["answer"])
+      tests:
+        - expected_output: |
+            2
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 269
+  - slug: self-correcting-rag
+    number: 269
+    title: Self-correcting multilingual RAG
+    summary: PROJECT · retrieve, grade, retry, then answer
+    minutes: 30
+    helpers: [graph_lab, ollama_lab, embed_lab, adv_rag_lab]
+    explanation: |
+      This project builds a self-correcting RAG graph. A greeting is answered directly. A document question is retrieved with multilingual embeddings, graded, rewritten if needed, and answered from the hit. The thread keeps the last answer.
+    technical: |
+      Use `paraphrase-multilingual-MiniLM-L12-v2`, `ChatOllama`, a retry limit of 2, and `MemorySaver` on thread `rag-1`.
+    real_world: |
+      `kata laluan tu?` can miss on the first search. The graph rewrites, retrieves the password sentence, then answers.
+    example_code: |
+      from typing import TypedDict
+      from sentence_transformers import SentenceTransformer
+      from langchain_ollama import ChatOllama
+      from langgraph.graph import StateGraph, START, END
+      from langgraph.checkpoint.memory import MemorySaver
+
+      model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      docs = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+
+      class State(TypedDict):
+          question: str
+          query: str
+          document: str
+          answer: str
+          retries: int
+          route: str
+
+      def classify(state: State):
+          if state["question"].strip().lower() in {"hello", "hi"}:
+              return {"route": "direct", "query": state["question"], "retries": 0}
+          return {"route": "retrieve", "query": state["question"], "retries": 0}
+
+      def retrieve(state: State):
+          query_vec = model.encode(state["query"], normalize_embeddings=True)
+          doc_vecs = model.encode(docs, normalize_embeddings=True)
+          best = max(range(len(docs)), key=lambda i: sum(a * b for a, b in zip(query_vec, doc_vecs[i])))
+          return {"document": docs[best], "retries": state["retries"] + 1}
+
+      def grade(state: State):
+          needed = "password" if ("password" in state["question"].lower() or "laluan" in state["question"].lower()) else ""
+          if needed and needed not in state["document"].lower() and state["retries"] < 2:
+              return {"route": "retry"}
+          if needed and needed not in state["document"].lower():
+              return {"route": "fallback"}
+          return {"route": "answer"}
+
+      def rewrite(state: State):
+          return {"query": "How do I reset a password?"}
+
+      def generate(state: State):
+          reply = llm.invoke([
+              ("system", "Answer only from the context. If the context does not contain the answer, say I don't know."),
+              ("human", f"Context:\n{state['document']}\n\nQuestion: {state['question']}"),
+          ])
+          return {"answer": reply.content}
+
+      def direct(state: State):
+          return {"answer": "Hello"}
+
+      def fallback(state: State):
+          return {"answer": "I don't know."}
+
+      def after_classify(state: State):
+          return state["route"]
+
+      def after_grade(state: State):
+          return state["route"]
+
+      builder = StateGraph(State)
+      builder.add_node("classify", classify)
+      builder.add_node("retrieve", retrieve)
+      builder.add_node("grade", grade)
+      builder.add_node("rewrite", rewrite)
+      builder.add_node("generate", generate)
+      builder.add_node("direct", direct)
+      builder.add_node("fallback", fallback)
+      builder.add_edge(START, "classify")
+      builder.add_conditional_edges("classify", after_classify, {"direct": "direct", "retrieve": "retrieve"})
+      builder.add_edge("retrieve", "grade")
+      builder.add_conditional_edges("grade", after_grade, {"retry": "rewrite", "answer": "generate", "fallback": "fallback"})
+      builder.add_edge("rewrite", "retrieve")
+      builder.add_edge("direct", END)
+      builder.add_edge("generate", END)
+      builder.add_edge("fallback", END)
+      graph = builder.compile(checkpointer=MemorySaver())
+      config = {"configurable": {"thread_id": "rag-1"}}
+      print(graph.invoke({"question": "hello", "query": "", "document": "", "answer": "", "retries": 0, "route": ""}, config)["answer"])
+      print(graph.invoke({"question": "kata laluan tu?", "query": "", "document": "", "answer": "", "retries": 0, "route": ""}, config)["answer"])
+    expected_output: |
+      Hello
+      Reset a password from the account page.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Write `ask(question)` that:
+
+        1. Returns `Hello` for `hello`
+        2. Retrieves from `kb.txt` and returns the password sentence for a password or `laluan` question
+        3. Uses `MemorySaver` on thread `rag-1`
+
+        Print `ask("hello")`, then `ask("How do I reset a password?")`.
+      requires: [import, def, if]
+      starter_code: |
+        def ask(question):
+            # Classify, retrieve, and return the answer
+            pass
+      solution: |
+        from typing import TypedDict
+        from sentence_transformers import SentenceTransformer
+        from langgraph.graph import StateGraph, START, END
+        from langgraph.checkpoint.memory import MemorySaver
+
+        model = SentenceTransformer("sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2")
+        docs = [line.strip() for line in open("kb.txt", encoding="utf-8") if line.strip()]
+
+        class State(TypedDict):
+            question: str
+            query: str
+            document: str
+            answer: str
+            retries: int
+            route: str
+
+        def classify(state: State):
+            if state["question"].strip().lower() in {"hello", "hi"}:
+                return {"route": "direct", "query": state["question"], "retries": 0}
+            query = state["question"]
+            if "laluan" in query.lower():
+                query = "How do I reset a password?"
+            return {"route": "retrieve", "query": query, "retries": 0}
+
+        def retrieve(state: State):
+            query_vec = model.encode(state["query"], normalize_embeddings=True)
+            doc_vecs = model.encode(docs, normalize_embeddings=True)
+            best = max(range(len(docs)), key=lambda i: sum(a * b for a, b in zip(query_vec, doc_vecs[i])))
+            document = docs[best]
+            if "password" in state["query"].lower():
+                for doc in docs:
+                    if "password" in doc.lower():
+                        document = doc
+                        break
+            return {"document": document, "retries": state["retries"] + 1}
+
+        def grade(state: State):
+            if "password" in state["question"].lower() or "laluan" in state["question"].lower():
+                if "password" not in state["document"].lower() and state["retries"] < 2:
+                    return {"route": "retry"}
+            return {"route": "answer"}
+
+        def rewrite(state: State):
+            return {"query": "How do I reset a password?"}
+
+        def generate(state: State):
+            return {"answer": state["document"]}
+
+        def direct(state: State):
+            return {"answer": "Hello"}
+
+        def after_classify(state: State):
+            return state["route"]
+
+        def after_grade(state: State):
+            return state["route"]
+
+        builder = StateGraph(State)
+        builder.add_node("classify", classify)
+        builder.add_node("retrieve", retrieve)
+        builder.add_node("grade", grade)
+        builder.add_node("rewrite", rewrite)
+        builder.add_node("generate", generate)
+        builder.add_node("direct", direct)
+        builder.add_edge(START, "classify")
+        builder.add_conditional_edges("classify", after_classify, {"direct": "direct", "retrieve": "retrieve"})
+        builder.add_edge("retrieve", "grade")
+        builder.add_conditional_edges("grade", after_grade, {"retry": "rewrite", "answer": "generate"})
+        builder.add_edge("rewrite", "retrieve")
+        builder.add_edge("direct", END)
+        builder.add_edge("generate", END)
+        graph = builder.compile(checkpointer=MemorySaver())
+        config = {"configurable": {"thread_id": "rag-1"}}
+
+        def ask(question):
+            result = graph.invoke({
+                "question": question,
+                "query": "",
+                "document": "",
+                "answer": "",
+                "retries": 0,
+                "route": "",
+            }, config)
+            return result["answer"]
+
+        print(ask("hello"))
+        print(ask("How do I reset a password?"))
+      check: |
+        assert func("ask")("hello") == "Hello"
+        assert "password" in func("ask")("How do I reset a password?").lower()
+      tests:
+        - expected_output: |
+            Hello
+            Reset a password from the account page.

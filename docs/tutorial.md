@@ -2,7 +2,7 @@
 
 This fast-track roadmap focuses on building practical AI applications using locally hosted LLMs with Ollama, multilingual embeddings with Sentence Transformers, LangChain for LLM orchestration, and LangGraph for stateful AI workflows.
 
-The course is organised as **levels**. Levels 1–17 match the lessons in this project. Level 10 is **Ollama: Local LLM Engineering**. Level 11 is **LangChain Fundamentals**. Level 12 is **Embedding Engineering**. Level 13 is **Vector Database Engineering**. Level 14 is **RAG Engineering Fundamentals**. Level 15 is **Advanced RAG Engineering**. Level 16 is **LangGraph Fundamentals**. Level 17 is **AI Agents and Tool Calling**. Later levels continue the same sequence.
+The course is organised as **levels**. Levels 1–18 match the lessons in this project. Level 10 is **Ollama: Local LLM Engineering**. Level 11 is **LangChain Fundamentals**. Level 12 is **Embedding Engineering**. Level 13 is **Vector Database Engineering**. Level 14 is **RAG Engineering Fundamentals**. Level 15 is **Advanced RAG Engineering**. Level 16 is **LangGraph Fundamentals**. Level 17 is **AI Agents and Tool Calling**. Level 18 is **Agentic RAG with LangGraph**. Later levels continue the same sequence.
 
 ## **Learning priority labels**
 
@@ -181,7 +181,7 @@ The course is organised as **levels**. Levels 1–17 match the lessons in this p
 | 86  | GPU vs CPU inference                | FAST-TRACK |
 | 87  | Fine-tuning concepts                | OPTIONAL   |
 
-Levels 1–8 use the light Docker stack. Levels 9–11 and Levels 14–17 can use the same stack with a practice chat model. Start the `ai` profile when you want the real local model. Levels 12, 13, 14 and 15 use the real embedding model baked into the runner image. Level 15 also uses the baked-in cross-encoder for reranking. Level 16 uses LangGraph in the runner image. Level 17 uses LangGraph tools, a read-only database lookup, and the practice REST API.
+Levels 1–8 use the light Docker stack. Levels 9–11 and Levels 14–18 can use the same stack with a practice chat model. Start the `ai` profile when you want the real local model. Levels 12, 13, 14, 15 and 18 use the real embedding model baked into the runner image. Level 15 also uses the baked-in cross-encoder for reranking. Level 16 uses LangGraph in the runner image. Level 17 uses LangGraph tools, a read-only database lookup, and the practice REST API. Level 18 puts retrieval inside a LangGraph workflow.
 
 **L09-PROJECT:** Create prompts that generate consistent, validated JSON responses.
 
@@ -777,6 +777,8 @@ Retrieval Required?
 ```
 
 **L18-PROJECT:** Build a self-correcting multilingual RAG application using LangGraph, Ollama and Sentence Transformers.
+
+Lessons 253–269 follow the table above, then the project. The course chat model stays `qwen2.5:0.5b`. The project retrieves with `paraphrase-multilingual-MiniLM-L12-v2`. Lessons that call the model use the light stack practice model, or the real local model when the `ai` profile is running.
 
 ## **Level 19 — AI Evaluation, Security and Observability**
 
