@@ -1,7 +1,6 @@
 (() => {
   "use strict";
 
-  const KEY = "collapsed-levels";
   const VIEW_KEY = "lesson-view";
 
   const savedView = () => {
@@ -17,13 +16,9 @@
   const start = () => {
     const page = document.getElementById("dashboard");
     const viewButtons = document.querySelectorAll("[data-lesson-view]");
-    let collapsed = new Set();
-    try {
-      const saved = JSON.parse(localStorage.getItem(KEY) || "[]");
-      if (Array.isArray(saved)) collapsed = new Set(saved);
-    } catch {
-      // Storage may be unavailable; the toggles still work for this visit.
-    }
+    const collapsed = new Set(
+      [...document.querySelectorAll("[data-level]")].map((level) => level.dataset.level)
+    );
 
     const applyView = (view) => {
       const grid = view === "grid";
@@ -70,11 +65,6 @@
         if (selecting) return;
         if (collapsed.has(id)) collapsed.delete(id);
         else collapsed.add(id);
-        try {
-          localStorage.setItem(KEY, JSON.stringify([...collapsed]));
-        } catch {
-          // Ignore storage errors.
-        }
         render();
       });
       render();

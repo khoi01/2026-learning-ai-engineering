@@ -33,7 +33,7 @@
   </section>
 
   {% for level in progress.levels %}
-  <section class="card level" data-level="{{ level.number }}">
+  <section class="card level is-collapsed" data-level="{{ level.number }}">
     <div class="level-head">
       <div>
         <p class="eyebrow">Level {{ level.number }}</p>
@@ -65,15 +65,15 @@
             </svg>
           </button>
         </div>
-        <button type="button" class="level-toggle" data-level-toggle aria-expanded="true"
+        <button type="button" class="level-toggle" data-level-toggle aria-expanded="false"
                 aria-controls="level-{{ level.number }}-lessons"
-                aria-label="Lessons in Level {{ level.number }}: {{ level.title }}" title="Hide lessons">
+                aria-label="Lessons in Level {{ level.number }}: {{ level.title }}" title="Show lessons">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
       </div>
     </div>
-    <ol class="lesson-list" id="level-{{ level.number }}-lessons">
+    <ol class="lesson-list" id="level-{{ level.number }}-lessons" hidden>
       {% for item in level.lessons %}
       <li>
         <a href="{{ url_for('views.lesson', slug=item.slug) }}" class="{{ 'done' if item.is_completed }}">
