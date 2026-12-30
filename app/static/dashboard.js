@@ -45,6 +45,28 @@
       });
     }
 
+    for (const group of document.querySelectorAll("[data-level-group]")) {
+      const head = group.querySelector(".level-group-head");
+      const button = group.querySelector("[data-group-toggle]");
+      const body = document.getElementById(button.getAttribute("aria-controls"));
+
+      const render = () => {
+        const open = button.getAttribute("aria-expanded") === "true";
+        body.hidden = !open;
+        group.classList.toggle("is-collapsed", !open);
+        button.title = open ? "Hide levels" : "Show levels";
+      };
+
+      head.addEventListener("click", (event) => {
+        const selecting = !button.contains(event.target) && String(window.getSelection());
+        if (selecting) return;
+        const open = button.getAttribute("aria-expanded") !== "true";
+        button.setAttribute("aria-expanded", String(open));
+        render();
+      });
+      render();
+    }
+
     for (const level of document.querySelectorAll("[data-level]")) {
       const id = level.dataset.level;
       const head = level.querySelector(".level-head");

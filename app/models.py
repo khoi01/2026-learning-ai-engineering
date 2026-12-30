@@ -427,9 +427,31 @@ def _find_continue(lessons):
     return next((lesson for lesson in candidates if not lesson["is_completed"]), None)
 
 
+LEVEL_GROUPS = (
+    ("beginner", "Beginner", range(1, 7)),
+    ("intermediate", "Intermediate", range(7, 17)),
+    ("advanced", "Advanced", range(17, 100)),
+)
+
+GROUP_BLURBS = {
+    "beginner": "Python basics. Start here and take one level at a time.",
+    "intermediate": "Apps, local models, embeddings, and document search.",
+    "advanced": "Agents, evaluation, and putting a project into production.",
+}
+
+
+def level_group(number):
+    """Return the dashboard group id and title for a level number."""
+    for group_id, title, numbers in LEVEL_GROUPS:
+        if number in numbers:
+            return group_id, title
+    return "advanced", "Advanced"
+
+
 def progress_summary(user_id, lessons=None):
     if lessons is None:
         lessons = list_lessons(user_id)
+    continue_lesson = _find_continue(lessons)
     levels = {}
     for lesson in lessons:
         level = levels.setdefault(lesson["level_number"], {
@@ -440,11 +462,43 @@ def progress_summary(user_id, lessons=None):
             "completed": 0,
             "lessons": [],
         })
+        group_id, group_title = level_group(level["number"])
+        level["group"] = group_id
+        level["group_title"] = group_title
         level["total"] += 1
         level["completed"] += lesson["is_completed"]
         level["lessons"].append(lesson)
     for level in levels.values():
         level["percent"] = _percent(level["completed"], level["total"])
+
+    grouped = []
+    for group_id, title, _numbers in LEVEL_GROUPS:
+        members = [level for level in levels.values() if level["group"] == group_id]
+        if members:
+            total_lessons = sum(level["total"] for level in members)
+            done_lessons = sum(level["completed"] for level in members)
+            grouped.append({
+                "id": group_id,
+                "title": title,
+                "blurb": GROUP_BLURBS[group_id],
+                "levels": members,
+                "level_count": len(members),
+                "total": total_lessons,
+                "completed": done_lessons,
+                "percent": _percent(done_lessons, total_lessons),
+            })
+
+    if continue_lesson:
+        current_group = level_group(continue_lesson["level_number"])[0]
+    elif grouped:
+        current_group = grouped[-1]["id"]
+    else:
+        current_group = None
+    for group in grouped:
+        group["open"] = False
+        group["current"] = group["id"] == current_group
+    current_path = next((group for group in grouped if group["id"] == current_group), None)
+    current_level = levels.get(continue_lesson["level_number"]) if continue_lesson else None
 
     total = len(lessons)
     completed = sum(lesson["is_completed"] for lesson in lessons)
@@ -455,5 +509,9 @@ def progress_summary(user_id, lessons=None):
         "exercises_passed": sum(lesson["exercise_passed"] for lesson in lessons),
         "started": any(lesson["last_visited_at"] for lesson in lessons) or completed > 0,
         "levels": list(levels.values()),
-        "continue": _find_continue(lessons),
+        "level_groups": grouped,
+        "current_group": current_group,
+        "current_path": current_path,
+        "current_level": current_level,
+        "continue": continue_lesson,
     }

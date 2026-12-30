@@ -64,7 +64,7 @@ a { color: var(--blue); }
 .btn-primary:hover { background: #1c4a96; }
 .btn-accent { background: var(--amber); border-color: var(--amber); color: #1d2330; }
 .btn-accent:hover { background: #ffd75e; }
-.btn-quiet { padding: .35rem .8rem; font-size: .875rem; }
+.btn-quiet { padding: .35rem .8rem; font-size: .875rem; white-space: nowrap; }
 .btn-small { padding: .35rem .8rem; font-size: .85rem; white-space: nowrap; }
 .complete-toggle { white-space: nowrap; }
 .complete-toggle.is-done { background: var(--green-soft); border-color: #8fcaa9; color: var(--green); }
@@ -114,13 +114,26 @@ input, textarea:where(:not(.CodeMirror textarea)) {
 .bar-dark { background: #34507a; }
 .bar-dark span { background: var(--amber); }
 
-.level + .level { margin-top: 1.5rem; }
-.level-head { display: flex; justify-content: space-between; gap: 1.5rem; align-items: flex-end; margin-bottom: 1.25rem; }
-.level-head h2, .level-head p.muted { margin-bottom: .3rem; }
-.level-head { cursor: pointer; }
+.path-note { margin: 0 0 1rem; }
+.level-group { margin-top: 1rem; }
+.level-group.is-current { border-color: #c5d4ee; box-shadow: inset 3px 0 0 var(--blue); }
+.level-group-head {
+  display: flex; justify-content: space-between; gap: 1.25rem; align-items: center; cursor: pointer;
+}
+.level-group-head > div:first-child { flex: 1; min-width: 0; }
+.level-group-title { margin: 0 0 .25rem; font-size: 1.35rem; color: var(--navy); }
+.level-group-head .muted { margin-bottom: 0; }
+.level-group.is-collapsed .level-group-head .muted { display: none; }
+.level-group-body { margin-top: 1.1rem; padding-top: .2rem; }
+.level-group .level { padding: 1rem 0 0; border-top: 1px solid var(--line); }
+.level-head { display: flex; justify-content: space-between; gap: 1.5rem; align-items: center; margin-bottom: 1.25rem; cursor: pointer; }
+.level-head h3, .level-head p.muted { margin: 0 0 .25rem; }
+.level-head h3 { font-size: 1.1rem; }
 .level-head > div:first-child { flex: 1; min-width: 0; }
 .level.is-collapsed .level-head { margin-bottom: 0; }
-.level-progress { flex: 0 0 200px; font-size: .9rem; font-weight: 600; display: grid; gap: .4rem; }
+.level.is-collapsed .level-head p.muted,
+.level.is-collapsed .view-switch { display: none; }
+.level-progress { flex: 0 0 180px; font-size: .9rem; font-weight: 600; display: grid; gap: .4rem; }
 .level-actions { display: flex; align-items: center; gap: .4rem; flex: none; }
 .view-switch {
   display: flex; border: 1px solid #c9d1df; border-radius: 8px; overflow: hidden; background: var(--surface);
@@ -136,7 +149,8 @@ input, textarea:where(:not(.CodeMirror textarea)) {
   flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0;
   border: 1px solid #c9d1df; border-radius: 8px; background: var(--surface); color: var(--ink); cursor: pointer;
 }
-.level-head:hover .level-toggle { background: #eef2f8; border-color: var(--blue); color: var(--blue); }
+.level-head:hover .level-toggle,
+.level-group-head:hover .level-toggle { background: #eef2f8; border-color: var(--blue); color: var(--blue); }
 .level-toggle svg { transform: rotate(180deg); }
 .level-toggle[aria-expanded="false"] svg { transform: rotate(0deg); }
 .lesson-list, .side-list { list-style: none; margin: 0; padding: 0; }
@@ -179,7 +193,7 @@ html.lessons-grid .lesson-meta,
 .badge-blue { background: var(--blue-soft); color: var(--blue); }
 .badge-amber { background: #fdf1d3; color: #855800; }
 .footnote { text-align: center; margin-top: 1.5rem; font-size: .9rem; }
-.page .card + .card, .page .alert + .card, .page .card + .alert { margin-top: 1.5rem; }
+.page .card + .card, .page .alert + .card, .page .card + .alert { margin-top: 1rem; }
 .table-wrap { overflow-x: auto; }
 .admin-table { width: 100%; border-collapse: collapse; }
 .admin-table th, .admin-table td { border-bottom: 1px solid var(--line); padding: .55rem .4rem; text-align: left; vertical-align: top; }
@@ -306,13 +320,16 @@ html.lessons-grid .lesson-meta,
 }
 @media (max-width: 600px) {
   h1 { font-size: 1.6rem; }
-  .topbar { padding: .6rem 1rem; }
+  .topbar { padding: .6rem 1rem; flex-wrap: wrap; }
+  .account { margin-left: auto; }
   .account-name { display: none; }
   .page { padding: 1rem 1rem 2rem; }
   .card, .hero { padding: 1.1rem; }
-  .level-head { position: relative; flex-direction: column; align-items: stretch; gap: .75rem; }
-  .level-head > div:first-child { padding-right: 8.4rem; }
-  .level-actions { position: absolute; top: 0; right: 0; }
+  .level-group-head, .level-head { position: relative; flex-direction: column; align-items: stretch; gap: .75rem; }
+  .level-group-head > div:first-child { padding-right: 3rem; }
+  .level-head > div:first-child { padding-right: 3rem; }
+  .level:not(.is-collapsed) .level-head > div:first-child { padding-right: 8.4rem; }
+  .level-group-head .level-toggle, .level-actions { position: absolute; top: 0; right: 0; }
   .level-progress { flex-basis: auto; }
   .lesson-list a { grid-template-columns: auto 1fr; gap: .5rem .75rem; padding: .8rem 0; }
   .lesson-meta { grid-column: 2; justify-content: flex-start; }
