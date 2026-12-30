@@ -30,6 +30,9 @@
 {% if 'adv_rag_lab' in lesson.get('helpers', []) %}
 <p class="small muted practice-note">This lesson loads sample <code>kb.txt</code> and <code>kb.csv</code> files in the editor. Each run starts with a fresh copy of those files.</p>
 {% endif %}
+{% if 'graph_lab' in lesson.get('helpers', []) %}
+<p class="small muted practice-note">This lesson builds a graph with LangGraph. Compile the graph before you invoke or stream it.</p>
+{% endif %}
 {% if 'flask_lab' in lesson.get('helpers', []) and not edit %}
 <p class="small muted practice-note">This editor can't host a web server, so <code>app.run()</code> is skipped. Send requests to your app with <code>app.test_client()</code>.</p>
 {% endif %}

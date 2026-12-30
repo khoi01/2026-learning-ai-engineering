@@ -1,0 +1,1576 @@
+level:
+  number: 16
+  title: LangGraph Fundamentals
+  description: Build a stateful workflow with LangGraph. Nodes share one state object, edges choose the next step, and a checkpointer keeps a conversation on a thread.
+
+tutorials:
+  # ------------------------------------------------------------------ 208
+  - slug: langgraph-architecture
+    number: 208
+    title: LangGraph architecture
+    summary: CORE · state, nodes, edges and compile
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      **LangGraph** runs a workflow as a graph. One **state** object holds the values. **Nodes** read that state and return updates. **Edges** say which node runs next. You **compile** the graph before you run it.
+    technical: |
+      ```python
+      parts = ["state", "nodes", "edges", "compile"]
+      ```
+    real_world: |
+      A support desk keeps the question, the chosen route and the answer in one state object while the graph moves from routing to reply.
+    example_code: |
+      parts = ["state", "nodes", "edges", "compile"]
+      for part in parts:
+          print(part)
+    expected_output: |
+      state
+      nodes
+      edges
+      compile
+    exercise:
+      instructions: |
+        Create a list called `parts` with `state`, `nodes`, `edges` and `compile`, in that order. Print each item.
+      requires: [for]
+      starter_code: |
+        parts = []
+        # Add the four LangGraph parts, then print them
+      solution: |
+        parts = ["state", "nodes", "edges", "compile"]
+        for part in parts:
+            print(part)
+      check: |
+        expect_var("parts", ["state", "nodes", "edges", "compile"])
+      tests:
+        - expected_output: |
+            state
+            nodes
+            edges
+            compile
+
+  # ------------------------------------------------------------------ 209
+  - slug: langchain-vs-langgraph
+    number: 209
+    title: LangChain vs LangGraph
+    summary: CORE · a chain is a line, a graph keeps state
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      **LangChain** joins steps into a chain. The output of one step becomes the input of the next. **LangGraph** keeps a shared state object, so a later node can still read the original question and any earlier update.
+    technical: |
+      Use LangChain when the path is a straight pipeline. Use LangGraph when the path can branch, loop, or resume later.
+    real_world: |
+      A one-shot prompt can stay a chain. A desk that routes, answers, then remembers the thread needs a graph.
+    example_code: |
+      print("LangChain joins steps into a chain")
+      print("LangGraph keeps shared state across steps")
+    expected_output: |
+      LangChain joins steps into a chain
+      LangGraph keeps shared state across steps
+    exercise:
+      instructions: |
+        Print `LangChain joins steps into a chain`, then print `LangGraph keeps shared state across steps`.
+      starter_code: |
+        # Print the two differences
+      solution: |
+        print("LangChain joins steps into a chain")
+        print("LangGraph keeps shared state across steps")
+      tests:
+        - expected_output: |
+            LangChain joins steps into a chain
+            LangGraph keeps shared state across steps
+
+  # ------------------------------------------------------------------ 210
+  - slug: graph-based-workflows
+    number: 210
+    title: Graph-based workflows
+    summary: CORE · run named steps as a graph
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      A **graph-based workflow** names each step and connects the steps with edges. The program does not call the steps by hand. The compiled graph runs them in order.
+    technical: |
+      Add a `clean` node, connect `START` to `clean` and `clean` to `END`, then invoke the compiled graph.
+    real_world: |
+      Incoming tickets often need trim, route, then answer. A graph keeps that order visible.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          text: str
+
+      def clean(state: State):
+          return {"text": state["text"].strip()}
+
+      builder = StateGraph(State)
+      builder.add_node("clean", clean)
+      builder.add_edge(START, "clean")
+      builder.add_edge("clean", END)
+      print(builder.compile().invoke({"text": "  hello  "})["text"])
+    expected_output: |
+      hello
+    exercise:
+      instructions: |
+        Build a graph with one node, `clean`, that strips spaces from `text`. Invoke it with `"  hello  "` and print the cleaned text.
+      requires: [import, def, class]
+      starter_code: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            text: str
+
+        # Add a clean node, compile, and print the cleaned text
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            text: str
+
+        def clean(state: State):
+            return {"text": state["text"].strip()}
+
+        builder = StateGraph(State)
+        builder.add_node("clean", clean)
+        builder.add_edge(START, "clean")
+        builder.add_edge("clean", END)
+        print(builder.compile().invoke({"text": "  hello  "})["text"])
+      tests:
+        - expected_output: |
+            hello
+
+  # ------------------------------------------------------------------ 211
+  - slug: state-management
+    number: 211
+    title: State management
+    summary: CORE · nodes read and update one state object
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      **State** is the shared record for one graph run. A node receives the current state and returns only the keys it wants to change. Other keys stay as they were.
+    technical: |
+      `generate` can read `state["question"]` and return `{"answer": "..."}`. The question remains in the result.
+    real_world: |
+      The answer node still needs the original question. Shared state keeps that value without passing a long argument list.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          question: str
+          answer: str
+
+      def generate(state: State):
+          return {"answer": "Question: " + state["question"]}
+
+      builder = StateGraph(State)
+      builder.add_node("generate", generate)
+      builder.add_edge(START, "generate")
+      builder.add_edge("generate", END)
+      result = builder.compile().invoke({"question": "What is state?", "answer": ""})
+      print(result["question"])
+      print(result["answer"])
+    expected_output: |
+      What is state?
+      Question: What is state?
+    exercise:
+      instructions: |
+        Build a graph whose `generate` node returns `{"answer": "Question: " + state["question"]}`.
+
+        Invoke it with question `What is state?` and an empty answer. Print the question, then the answer.
+      requires: [import, def, class]
+      starter_code: |
+        # Keep the question in state and write an answer
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            question: str
+            answer: str
+
+        def generate(state: State):
+            return {"answer": "Question: " + state["question"]}
+
+        builder = StateGraph(State)
+        builder.add_node("generate", generate)
+        builder.add_edge(START, "generate")
+        builder.add_edge("generate", END)
+        result = builder.compile().invoke({"question": "What is state?", "answer": ""})
+        print(result["question"])
+        print(result["answer"])
+      tests:
+        - expected_output: |
+            What is state?
+            Question: What is state?
+
+  # ------------------------------------------------------------------ 212
+  - slug: typeddict-state
+    number: 212
+    title: TypedDict state
+    summary: CORE · describe state keys with TypedDict
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      A **TypedDict** names the state keys and their types. LangGraph uses that description when it builds the graph. Nodes still receive a dictionary.
+    technical: |
+      ```python
+      class State(TypedDict):
+          question: str
+          answer: str
+      ```
+    real_world: |
+      A TypedDict is a cheap contract. The next reader can see that `answer` is a string before opening every node.
+    example_code: |
+      from typing import TypedDict
+
+      class State(TypedDict):
+          question: str
+          answer: str
+
+      print("question" in State.__annotations__)
+      print(State.__annotations__["answer"] is str)
+    expected_output: |
+      True
+      True
+    exercise:
+      instructions: |
+        Create a `TypedDict` called `State` with `question: str` and `answer: str`.
+
+        Print whether `question` is in `State.__annotations__`, then print whether the `answer` annotation is `str`.
+      requires: [import, class]
+      starter_code: |
+        from typing import TypedDict
+
+        # Describe the state keys
+      solution: |
+        from typing import TypedDict
+
+        class State(TypedDict):
+            question: str
+            answer: str
+
+        print("question" in State.__annotations__)
+        print(State.__annotations__["answer"] is str)
+      tests:
+        - expected_output: |
+            True
+            True
+
+  # ------------------------------------------------------------------ 213
+  - slug: pydantic-state
+    number: 213
+    title: Pydantic state
+    summary: FAST-TRACK · describe state with a Pydantic model
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      LangGraph can also take a **Pydantic** model as the state schema. A node then receives a model instance, so `state.question` works. `invoke` still returns a dictionary.
+    technical: |
+      ```python
+      class State(BaseModel):
+          question: str
+          answer: str = ""
+      ```
+    real_world: |
+      Pydantic can reject a missing field before a node runs. That is useful when another service builds the input.
+    example_code: |
+      from pydantic import BaseModel
+      from langgraph.graph import StateGraph, START, END
+
+      class State(BaseModel):
+          question: str
+          answer: str = ""
+
+      def generate(state: State):
+          return {"answer": "pydantic:" + state.question}
+
+      builder = StateGraph(State)
+      builder.add_node("generate", generate)
+      builder.add_edge(START, "generate")
+      builder.add_edge("generate", END)
+      print(builder.compile().invoke({"question": "hi"})["answer"])
+    expected_output: |
+      pydantic:hi
+    exercise:
+      instructions: |
+        Create a Pydantic `State` with `question: str` and `answer: str = ""`.
+
+        Add a node that returns `{"answer": "pydantic:" + state.question}`. Invoke with `{"question": "hi"}` and print the answer.
+      requires: [import, def, class]
+      starter_code: |
+        from pydantic import BaseModel
+        from langgraph.graph import StateGraph, START, END
+
+        # Use a Pydantic state model
+      solution: |
+        from pydantic import BaseModel
+        from langgraph.graph import StateGraph, START, END
+
+        class State(BaseModel):
+            question: str
+            answer: str = ""
+
+        def generate(state: State):
+            return {"answer": "pydantic:" + state.question}
+
+        builder = StateGraph(State)
+        builder.add_node("generate", generate)
+        builder.add_edge(START, "generate")
+        builder.add_edge("generate", END)
+        print(builder.compile().invoke({"question": "hi"})["answer"])
+      tests:
+        - expected_output: |
+            pydantic:hi
+
+  # ------------------------------------------------------------------ 214
+  - slug: stategraph
+    number: 214
+    title: StateGraph
+    summary: CORE · create the graph builder
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      **StateGraph** is the builder. Pass the state schema, then add nodes and edges. The builder is not runnable yet. Compile it when the graph is complete.
+    technical: |
+      ```python
+      builder = StateGraph(State)
+      print(type(builder).__name__)
+      ```
+    real_world: |
+      Teams assemble the builder in one place, then compile it for the service that answers requests.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph
+
+      class State(TypedDict):
+          question: str
+
+      builder = StateGraph(State)
+      print(type(builder).__name__)
+    expected_output: |
+      StateGraph
+    exercise:
+      instructions: |
+        Create `StateGraph(State)` for a TypedDict with `question: str`. Print the builder's type name.
+      requires: [import, class]
+      starter_code: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph
+
+        # Create the builder and print its type name
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph
+
+        class State(TypedDict):
+            question: str
+
+        builder = StateGraph(State)
+        print(type(builder).__name__)
+      tests:
+        - expected_output: |
+            StateGraph
+
+  # ------------------------------------------------------------------ 215
+  - slug: nodes
+    number: 215
+    title: Nodes
+    summary: CORE · add a named function to the graph
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      A **node** is a named step. `add_node("generate", generate)` stores the function under that name. The function receives state and returns a dictionary of updates.
+    technical: |
+      The node name is the label you will use in edges. Keep the name short and stable.
+    real_world: |
+      Logs and traces show node names. `route` and `answer` are easier to follow than anonymous functions.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          text: str
+
+      def shout(state: State):
+          return {"text": state["text"].upper()}
+
+      builder = StateGraph(State)
+      builder.add_node("shout", shout)
+      builder.add_edge(START, "shout")
+      builder.add_edge("shout", END)
+      print(builder.compile().invoke({"text": "hello"})["text"])
+    expected_output: |
+      HELLO
+    exercise:
+      instructions: |
+        Add a node named `shout` that uppercases `text`. Invoke with `hello` and print the result.
+      requires: [import, def]
+      starter_code: |
+        # Add the shout node and print the uppercased text
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            text: str
+
+        def shout(state: State):
+            return {"text": state["text"].upper()}
+
+        builder = StateGraph(State)
+        builder.add_node("shout", shout)
+        builder.add_edge(START, "shout")
+        builder.add_edge("shout", END)
+        print(builder.compile().invoke({"text": "hello"})["text"])
+      tests:
+        - expected_output: |
+            HELLO
+
+  # ------------------------------------------------------------------ 216
+  - slug: edges
+    number: 216
+    title: Edges
+    summary: CORE · connect one node to the next
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      An **edge** connects two nodes. After `clean` finishes, `add_edge("clean", "label")` sends the updated state to `label`.
+    technical: |
+      Edges do not carry the data themselves. The state object moves with the run.
+    real_world: |
+      A ticket graph can clean the text, then label the topic. The edge is the hand-off.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          text: str
+
+      def clean(state: State):
+          return {"text": state["text"].strip()}
+
+      def label(state: State):
+          return {"text": "ticket:" + state["text"]}
+
+      builder = StateGraph(State)
+      builder.add_node("clean", clean)
+      builder.add_node("label", label)
+      builder.add_edge(START, "clean")
+      builder.add_edge("clean", "label")
+      builder.add_edge("label", END)
+      print(builder.compile().invoke({"text": "  form  "})["text"])
+    expected_output: |
+      ticket:form
+    exercise:
+      instructions: |
+        Connect `clean` to `label`. `clean` strips spaces. `label` prefixes `ticket:`. Invoke with `"  form  "` and print the text.
+      requires: [import, def]
+      starter_code: |
+        # Connect clean to label
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            text: str
+
+        def clean(state: State):
+            return {"text": state["text"].strip()}
+
+        def label(state: State):
+            return {"text": "ticket:" + state["text"]}
+
+        builder = StateGraph(State)
+        builder.add_node("clean", clean)
+        builder.add_node("label", label)
+        builder.add_edge(START, "clean")
+        builder.add_edge("clean", "label")
+        builder.add_edge("label", END)
+        print(builder.compile().invoke({"text": "  form  "})["text"])
+      tests:
+        - expected_output: |
+            ticket:form
+
+  # ------------------------------------------------------------------ 217
+  - slug: start-and-end
+    number: 217
+    title: START and END
+    summary: CORE · mark where a run begins and stops
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      **START** is the entry point. **END** is the stop point. A graph with no path from `START` to a node never runs that node.
+    technical: |
+      ```python
+      from langgraph.graph import START, END
+      builder.add_edge(START, "generate")
+      builder.add_edge("generate", END)
+      ```
+    real_world: |
+      A request enters at START, visits the needed nodes, and leaves at END with the final state.
+    example_code: |
+      from langgraph.graph import START, END
+
+      print(START)
+      print(END)
+    expected_output: |
+      __start__
+      __end__
+    exercise:
+      instructions: |
+        Import `START` and `END` from `langgraph.graph`. Print `START`, then print `END`.
+      requires: [import]
+      starter_code: |
+        # Print START and END
+      solution: |
+        from langgraph.graph import START, END
+
+        print(START)
+        print(END)
+      tests:
+        - expected_output: |
+            __start__
+            __end__
+
+  # ------------------------------------------------------------------ 218
+  - slug: conditional-edges
+    number: 218
+    title: Conditional edges
+    summary: HANDS-ON · choose the next node from state
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      A **conditional edge** calls a routing function. The function returns a key, and the path map turns that key into the next node.
+    technical: |
+      ```python
+      builder.add_conditional_edges(START, route, {"support": "support", "handbook": "handbook"})
+      ```
+    real_world: |
+      A password question should go to support. An office-hours question can go to the handbook.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          question: str
+          answer: str
+
+      def route(state: State):
+          if "password" in state["question"].lower():
+              return "support"
+          return "handbook"
+
+      def support(state: State):
+          return {"answer": "Reset a password from the account page."}
+
+      def handbook(state: State):
+          return {"answer": "The office is open from 9 to 5."}
+
+      builder = StateGraph(State)
+      builder.add_node("support", support)
+      builder.add_node("handbook", handbook)
+      builder.add_conditional_edges(START, route, {"support": "support", "handbook": "handbook"})
+      builder.add_edge("support", END)
+      builder.add_edge("handbook", END)
+      graph = builder.compile()
+      print(graph.invoke({"question": "How do I reset a password?", "answer": ""})["answer"])
+      print(graph.invoke({"question": "When is the office open?", "answer": ""})["answer"])
+    expected_output: |
+      Reset a password from the account page.
+      The office is open from 9 to 5.
+    exercise:
+      instructions: |
+        Route a question to `support` when it contains `password`, ignoring case. Otherwise route to `handbook`.
+
+        Print the support answer for `How do I reset a password?`, then the handbook answer for `When is the office open?`.
+      requires: [import, def, if]
+      starter_code: |
+        # Route each question, then print both answers
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            question: str
+            answer: str
+
+        def route(state: State):
+            if "password" in state["question"].lower():
+                return "support"
+            return "handbook"
+
+        def support(state: State):
+            return {"answer": "Reset a password from the account page."}
+
+        def handbook(state: State):
+            return {"answer": "The office is open from 9 to 5."}
+
+        builder = StateGraph(State)
+        builder.add_node("support", support)
+        builder.add_node("handbook", handbook)
+        builder.add_conditional_edges(START, route, {"support": "support", "handbook": "handbook"})
+        builder.add_edge("support", END)
+        builder.add_edge("handbook", END)
+        graph = builder.compile()
+        print(graph.invoke({"question": "How do I reset a password?", "answer": ""})["answer"])
+        print(graph.invoke({"question": "When is the office open?", "answer": ""})["answer"])
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+            The office is open from 9 to 5.
+
+  # ------------------------------------------------------------------ 219
+  - slug: graph-compilation
+    number: 219
+    title: Graph compilation
+    summary: HANDS-ON · compile the builder into a runnable graph
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      **Compile** checks the graph and returns a runnable object. After compile you can `invoke` or `stream`. The builder itself does not run nodes.
+    technical: |
+      ```python
+      graph = builder.compile()
+      print(type(graph).__name__)
+      ```
+    real_world: |
+      Compile once at startup. Each request then reuses the compiled graph.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          text: str
+
+      def keep(state: State):
+          return {"text": state["text"]}
+
+      builder = StateGraph(State)
+      builder.add_node("keep", keep)
+      builder.add_edge(START, "keep")
+      builder.add_edge("keep", END)
+      print(type(builder).__name__)
+      print(type(builder.compile()).__name__)
+    expected_output: |
+      StateGraph
+      CompiledStateGraph
+    exercise:
+      instructions: |
+        Build a one-node graph. Print the builder type name, then print the compiled graph type name.
+      requires: [import]
+      starter_code: |
+        # Print StateGraph, then CompiledStateGraph
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            text: str
+
+        def keep(state: State):
+            return {"text": state["text"]}
+
+        builder = StateGraph(State)
+        builder.add_node("keep", keep)
+        builder.add_edge(START, "keep")
+        builder.add_edge("keep", END)
+        print(type(builder).__name__)
+        print(type(builder.compile()).__name__)
+      tests:
+        - expected_output: |
+            StateGraph
+            CompiledStateGraph
+
+  # ------------------------------------------------------------------ 220
+  - slug: graph-invocation
+    number: 220
+    title: Graph invocation
+    summary: HANDS-ON · run the compiled graph once
+    minutes: 20
+    helpers: [graph_lab, ollama_lab]
+    explanation: |
+      **Invoke** runs the compiled graph from `START` to `END` and returns the final state. A node can call the local chat model and store `response.content` in `answer`.
+    technical: |
+      The course model is `qwen2.5:0.5b`. Real replies can differ from the sample wording.
+    real_world: |
+      One user question becomes one graph run. The service reads `result["answer"]` and sends that text back.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+      from langchain_ollama import ChatOllama
+
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+
+      class State(TypedDict):
+          question: str
+          answer: str
+
+      def generate_answer(state: State):
+          response = llm.invoke(state["question"])
+          return {"answer": response.content}
+
+      builder = StateGraph(State)
+      builder.add_node("generate", generate_answer)
+      builder.add_edge(START, "generate")
+      builder.add_edge("generate", END)
+      result = builder.compile().invoke({"question": "What is LangGraph?", "answer": ""})
+      print(result["answer"])
+    expected_output: |
+      LangGraph runs a stateful graph of nodes.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Build the graph from this lesson. Invoke it with `What is LangGraph?` and print `result["answer"]`.
+
+        Use `ChatOllama` with model `qwen2.5:0.5b` and `temperature=0`.
+      requires: [import, def]
+      starter_code: |
+        # Invoke the graph and print the model answer
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+        from langchain_ollama import ChatOllama
+
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+
+        class State(TypedDict):
+            question: str
+            answer: str
+
+        def generate_answer(state: State):
+            response = llm.invoke(state["question"])
+            return {"answer": response.content}
+
+        builder = StateGraph(State)
+        builder.add_node("generate", generate_answer)
+        builder.add_edge(START, "generate")
+        builder.add_edge("generate", END)
+        result = builder.compile().invoke({"question": "What is LangGraph?", "answer": ""})
+        print(result["answer"])
+      check: |
+        import ollama_lab
+        assert ollama_lab.calls, "Call the local model from the graph node."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 221
+  - slug: state-reducers
+    number: 221
+    title: State reducers
+    summary: CORE · combine updates instead of replacing them
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      A **reducer** says how to merge a new value into a state key. `Annotated[list[str], operator.add]` joins lists. Without a reducer, the new list would replace the old one.
+    technical: |
+      ```python
+      notes: Annotated[list[str], operator.add]
+      ```
+    real_world: |
+      Each node can append a note. The reducer keeps the earlier notes instead of dropping them.
+    example_code: |
+      from typing import Annotated, TypedDict
+      import operator
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          notes: Annotated[list[str], operator.add]
+
+      def start(state: State):
+          return {"notes": ["start"]}
+
+      def done(state: State):
+          return {"notes": ["done"]}
+
+      builder = StateGraph(State)
+      builder.add_node("start", start)
+      builder.add_node("done", done)
+      builder.add_edge(START, "start")
+      builder.add_edge("start", "done")
+      builder.add_edge("done", END)
+      for note in builder.compile().invoke({"notes": []})["notes"]:
+          print(note)
+    expected_output: |
+      start
+      done
+    exercise:
+      instructions: |
+        Use a list reducer so the `start` node can add `start` and the `done` node can add `done`. Print each note.
+      requires: [import, def, for]
+      starter_code: |
+        # Keep both notes with a reducer
+      solution: |
+        from typing import Annotated, TypedDict
+        import operator
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            notes: Annotated[list[str], operator.add]
+
+        def start(state: State):
+            return {"notes": ["start"]}
+
+        def done(state: State):
+            return {"notes": ["done"]}
+
+        builder = StateGraph(State)
+        builder.add_node("start", start)
+        builder.add_node("done", done)
+        builder.add_edge(START, "start")
+        builder.add_edge("start", "done")
+        builder.add_edge("done", END)
+        for note in builder.compile().invoke({"notes": []})["notes"]:
+            print(note)
+      tests:
+        - expected_output: |
+            start
+            done
+
+  # ------------------------------------------------------------------ 222
+  - slug: messages-state
+    number: 222
+    title: MessagesState
+    summary: CORE · keep a list of chat messages
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      **MessagesState** is a ready-made state schema with a `messages` list. New messages are appended. A node can read the last message and return one reply message.
+    technical: |
+      ```python
+      from langgraph.graph import MessagesState
+      from langchain_core.messages import HumanMessage, AIMessage
+      ```
+    real_world: |
+      A chat desk stores the user turn and the assistant turn in one list, in order.
+    example_code: |
+      from langchain_core.messages import AIMessage, HumanMessage
+      from langgraph.graph import StateGraph, START, END, MessagesState
+
+      def echo(state: MessagesState):
+          last = state["messages"][-1]
+          return {"messages": [AIMessage(content="You said: " + last.content)]}
+
+      builder = StateGraph(MessagesState)
+      builder.add_node("echo", echo)
+      builder.add_edge(START, "echo")
+      builder.add_edge("echo", END)
+      result = builder.compile().invoke({"messages": [HumanMessage(content="hello")]})
+      print(result["messages"][-1].content)
+    expected_output: |
+      You said: hello
+    exercise:
+      instructions: |
+        Build a `MessagesState` graph. The `echo` node should append an `AIMessage` whose content is `You said: ` plus the last message content.
+
+        Invoke with a `HumanMessage` of `hello` and print the last message content.
+      requires: [import, def]
+      starter_code: |
+        # Append a reply message and print it
+      solution: |
+        from langchain_core.messages import AIMessage, HumanMessage
+        from langgraph.graph import StateGraph, START, END, MessagesState
+
+        def echo(state: MessagesState):
+            last = state["messages"][-1]
+            return {"messages": [AIMessage(content="You said: " + last.content)]}
+
+        builder = StateGraph(MessagesState)
+        builder.add_node("echo", echo)
+        builder.add_edge(START, "echo")
+        builder.add_edge("echo", END)
+        result = builder.compile().invoke({"messages": [HumanMessage(content="hello")]})
+        print(result["messages"][-1].content)
+      tests:
+        - expected_output: |
+            You said: hello
+
+  # ------------------------------------------------------------------ 223
+  - slug: graph-streaming
+    number: 223
+    title: Graph streaming
+    summary: HANDS-ON · watch each node update
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      **Stream** yields updates while the graph runs. With `stream_mode="updates"`, each item is a dictionary keyed by the node that just finished.
+    technical: |
+      ```python
+      for update in graph.stream({"text": "hello"}, stream_mode="updates"):
+          for name in update:
+              print(name)
+      ```
+    real_world: |
+      A screen can show `clean` finished, then `label` finished, instead of waiting for the whole run.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          text: str
+
+      def clean(state: State):
+          return {"text": state["text"].strip()}
+
+      builder = StateGraph(State)
+      builder.add_node("clean", clean)
+      builder.add_edge(START, "clean")
+      builder.add_edge("clean", END)
+      graph = builder.compile()
+      for update in graph.stream({"text": "  hello  "}, stream_mode="updates"):
+          for name in update:
+              print(name)
+              print(update[name]["text"])
+    expected_output: |
+      clean
+      hello
+    exercise:
+      instructions: |
+        Stream a one-node `clean` graph with `stream_mode="updates"`. Print the node name, then the cleaned text.
+      requires: [import, def, for]
+      starter_code: |
+        # Stream updates and print the node name and text
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            text: str
+
+        def clean(state: State):
+            return {"text": state["text"].strip()}
+
+        builder = StateGraph(State)
+        builder.add_node("clean", clean)
+        builder.add_edge(START, "clean")
+        builder.add_edge("clean", END)
+        graph = builder.compile()
+        for update in graph.stream({"text": "  hello  "}, stream_mode="updates"):
+            for name in update:
+                print(name)
+                print(update[name]["text"])
+      tests:
+        - expected_output: |
+            clean
+            hello
+
+  # ------------------------------------------------------------------ 224
+  - slug: checkpointing
+    number: 224
+    title: Checkpointing
+    summary: CORE · save state after a run
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      A **checkpointer** saves state after the graph runs. `MemorySaver` keeps that save in memory. The next invoke on the same thread can continue from the saved count.
+    technical: |
+      ```python
+      graph = builder.compile(checkpointer=MemorySaver())
+      ```
+    real_world: |
+      If the process still holds the saver, a second request can continue the same counter instead of starting from zero.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+      from langgraph.checkpoint.memory import MemorySaver
+
+      class State(TypedDict):
+          count: int
+
+      def bump(state: State):
+          return {"count": state.get("count", 0) + 1}
+
+      builder = StateGraph(State)
+      builder.add_node("bump", bump)
+      builder.add_edge(START, "bump")
+      builder.add_edge("bump", END)
+      graph = builder.compile(checkpointer=MemorySaver())
+      config = {"configurable": {"thread_id": "desk-1"}}
+      print(graph.invoke({"count": 0}, config)["count"])
+      print(graph.invoke({}, config)["count"])
+    expected_output: |
+      1
+      2
+    exercise:
+      instructions: |
+        Compile with `MemorySaver`. Invoke once with `{"count": 0}`, then invoke again with `{}` on thread `desk-1`. Print both counts.
+      requires: [import, def]
+      starter_code: |
+        # Save the count and continue on the next invoke
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+        from langgraph.checkpoint.memory import MemorySaver
+
+        class State(TypedDict):
+            count: int
+
+        def bump(state: State):
+            return {"count": state.get("count", 0) + 1}
+
+        builder = StateGraph(State)
+        builder.add_node("bump", bump)
+        builder.add_edge(START, "bump")
+        builder.add_edge("bump", END)
+        graph = builder.compile(checkpointer=MemorySaver())
+        config = {"configurable": {"thread_id": "desk-1"}}
+        print(graph.invoke({"count": 0}, config)["count"])
+        print(graph.invoke({}, config)["count"])
+      tests:
+        - expected_output: |
+            1
+            2
+
+  # ------------------------------------------------------------------ 225
+  - slug: thread-ids
+    number: 225
+    title: Thread IDs
+    summary: CORE · keep each conversation on its own thread
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      A **thread ID** names one saved conversation. `desk-1` and `desk-2` do not share state. Pass the ID in `config["configurable"]["thread_id"]`.
+    technical: |
+      The same checkpointer can hold many threads. The ID chooses which saved state to load.
+    real_world: |
+      Two staff chats can run on one service. Each chat keeps its own thread ID.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+      from langgraph.checkpoint.memory import MemorySaver
+
+      class State(TypedDict):
+          count: int
+
+      def bump(state: State):
+          return {"count": state.get("count", 0) + 1}
+
+      builder = StateGraph(State)
+      builder.add_node("bump", bump)
+      builder.add_edge(START, "bump")
+      builder.add_edge("bump", END)
+      graph = builder.compile(checkpointer=MemorySaver())
+      print(graph.invoke({"count": 0}, {"configurable": {"thread_id": "desk-1"}})["count"])
+      print(graph.invoke({"count": 0}, {"configurable": {"thread_id": "desk-2"}})["count"])
+    expected_output: |
+      1
+      1
+    exercise:
+      instructions: |
+        Invoke the counter graph once for thread `desk-1` and once for thread `desk-2`, each starting from `{"count": 0}`. Print both counts.
+      requires: [import, def]
+      starter_code: |
+        # Run two separate threads
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+        from langgraph.checkpoint.memory import MemorySaver
+
+        class State(TypedDict):
+            count: int
+
+        def bump(state: State):
+            return {"count": state.get("count", 0) + 1}
+
+        builder = StateGraph(State)
+        builder.add_node("bump", bump)
+        builder.add_edge(START, "bump")
+        builder.add_edge("bump", END)
+        graph = builder.compile(checkpointer=MemorySaver())
+        print(graph.invoke({"count": 0}, {"configurable": {"thread_id": "desk-1"}})["count"])
+        print(graph.invoke({"count": 0}, {"configurable": {"thread_id": "desk-2"}})["count"])
+      tests:
+        - expected_output: |
+            1
+            1
+
+  # ------------------------------------------------------------------ 226
+  - slug: short-term-conversation-state
+    number: 226
+    title: Short-term conversation state
+    summary: HANDS-ON · remember earlier turns on one thread
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      **Short-term conversation state** is the message list saved for one thread. A second user turn is appended to the earlier turns, so the graph can still see what was said before.
+    technical: |
+      Compile with a checkpointer. Invoke twice with the same thread ID. Print how many messages the thread now holds.
+    real_world: |
+      `What about Sunday?` only makes sense if the earlier opening-hours turn is still on the thread.
+    example_code: |
+      from typing import Annotated, TypedDict
+      import operator
+      from langgraph.graph import StateGraph, START, END
+      from langgraph.checkpoint.memory import MemorySaver
+
+      class State(TypedDict):
+          messages: Annotated[list[str], operator.add]
+
+      def reply(state: State):
+          last = state["messages"][-1]
+          return {"messages": ["echo:" + last]}
+
+      builder = StateGraph(State)
+      builder.add_node("reply", reply)
+      builder.add_edge(START, "reply")
+      builder.add_edge("reply", END)
+      graph = builder.compile(checkpointer=MemorySaver())
+      config = {"configurable": {"thread_id": "chat-1"}}
+      graph.invoke({"messages": ["hello"]}, config)
+      result = graph.invoke({"messages": ["again"]}, config)
+      print(len(result["messages"]))
+      print(result["messages"][0])
+    expected_output: |
+      4
+      hello
+    exercise:
+      instructions: |
+        Keep messages with a list reducer and `MemorySaver`. Invoke with `hello`, then with `again`, on thread `chat-1`.
+
+        Print the number of messages after the second turn, then print the first message.
+      requires: [import, def]
+      starter_code: |
+        # Keep both turns on one thread
+      solution: |
+        from typing import Annotated, TypedDict
+        import operator
+        from langgraph.graph import StateGraph, START, END
+        from langgraph.checkpoint.memory import MemorySaver
+
+        class State(TypedDict):
+            messages: Annotated[list[str], operator.add]
+
+        def reply(state: State):
+            last = state["messages"][-1]
+            return {"messages": ["echo:" + last]}
+
+        builder = StateGraph(State)
+        builder.add_node("reply", reply)
+        builder.add_edge(START, "reply")
+        builder.add_edge("reply", END)
+        graph = builder.compile(checkpointer=MemorySaver())
+        config = {"configurable": {"thread_id": "chat-1"}}
+        graph.invoke({"messages": ["hello"]}, config)
+        result = graph.invoke({"messages": ["again"]}, config)
+        print(len(result["messages"]))
+        print(result["messages"][0])
+      tests:
+        - expected_output: |
+            4
+            hello
+
+  # ------------------------------------------------------------------ 227
+  - slug: human-in-the-loop-interrupts
+    number: 227
+    title: Human-in-the-loop interrupts
+    summary: HANDS-ON · pause the graph until a person answers
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      **interrupt** pauses the graph and returns a value for a person to review. The graph needs a checkpointer. Resume with `Command(resume=...)` on the same thread.
+    technical: |
+      ```python
+      decision = interrupt("Approve this answer?")
+      graph.invoke(Command(resume="yes"), config)
+      ```
+    real_world: |
+      A draft reply can wait for a staff member to approve it before the desk sends it.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+      from langgraph.checkpoint.memory import MemorySaver
+      from langgraph.types import Command, interrupt
+
+      class State(TypedDict):
+          approved: str
+
+      def ask(state: State):
+          decision = interrupt("Approve this answer?")
+          return {"approved": str(decision)}
+
+      builder = StateGraph(State)
+      builder.add_node("ask", ask)
+      builder.add_edge(START, "ask")
+      builder.add_edge("ask", END)
+      graph = builder.compile(checkpointer=MemorySaver())
+      config = {"configurable": {"thread_id": "hitl-1"}}
+      first = graph.invoke({"approved": ""}, config)
+      print(first["__interrupt__"][0].value)
+      second = graph.invoke(Command(resume="yes"), config)
+      print(second["approved"])
+    expected_output: |
+      Approve this answer?
+      yes
+    exercise:
+      instructions: |
+        Pause with `interrupt("Approve this answer?")`. Print the interrupt value, then resume with `yes` and print `approved`.
+      requires: [import, def]
+      starter_code: |
+        # Pause for approval, then resume
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+        from langgraph.checkpoint.memory import MemorySaver
+        from langgraph.types import Command, interrupt
+
+        class State(TypedDict):
+            approved: str
+
+        def ask(state: State):
+            decision = interrupt("Approve this answer?")
+            return {"approved": str(decision)}
+
+        builder = StateGraph(State)
+        builder.add_node("ask", ask)
+        builder.add_edge(START, "ask")
+        builder.add_edge("ask", END)
+        graph = builder.compile(checkpointer=MemorySaver())
+        config = {"configurable": {"thread_id": "hitl-1"}}
+        first = graph.invoke({"approved": ""}, config)
+        print(first["__interrupt__"][0].value)
+        second = graph.invoke(Command(resume="yes"), config)
+        print(second["approved"])
+      tests:
+        - expected_output: |
+            Approve this answer?
+            yes
+
+  # ------------------------------------------------------------------ 228
+  - slug: subgraphs
+    number: 228
+    title: Subgraphs
+    summary: ADVANCED · use one compiled graph as a node
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      A **subgraph** is a compiled graph used as a node in a larger graph. The outer graph passes state in. The inner graph returns its updates.
+    technical: |
+      Compile the inner graph first, then `add_node("inner", inner_graph)`.
+    real_world: |
+      A cleaning subgraph can be reused by a ticket graph and a chat graph.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          text: str
+
+      def shout(state: State):
+          return {"text": state["text"].upper()}
+
+      inner = StateGraph(State)
+      inner.add_node("shout", shout)
+      inner.add_edge(START, "shout")
+      inner.add_edge("shout", END)
+
+      outer = StateGraph(State)
+      outer.add_node("inner", inner.compile())
+      outer.add_edge(START, "inner")
+      outer.add_edge("inner", END)
+      print(outer.compile().invoke({"text": "hello"})["text"])
+    expected_output: |
+      HELLO
+    exercise:
+      instructions: |
+        Compile an inner graph that uppercases `text`. Use that compiled graph as a node in an outer graph. Invoke with `hello` and print the text.
+      requires: [import, def]
+      starter_code: |
+        # Run the inner graph as a node
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            text: str
+
+        def shout(state: State):
+            return {"text": state["text"].upper()}
+
+        inner = StateGraph(State)
+        inner.add_node("shout", shout)
+        inner.add_edge(START, "shout")
+        inner.add_edge("shout", END)
+
+        outer = StateGraph(State)
+        outer.add_node("inner", inner.compile())
+        outer.add_edge(START, "inner")
+        outer.add_edge("inner", END)
+        print(outer.compile().invoke({"text": "hello"})["text"])
+      tests:
+        - expected_output: |
+            HELLO
+
+  # ------------------------------------------------------------------ 229
+  - slug: parallel-node-execution
+    number: 229
+    title: Parallel node execution
+    summary: ADVANCED · run two nodes from the same start
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      If two nodes both follow `START`, LangGraph can run them in the same step. A list reducer keeps both updates. Sort the results when the finish order does not matter.
+    technical: |
+      ```python
+      builder.add_edge(START, "left")
+      builder.add_edge(START, "right")
+      ```
+    real_world: |
+      One node can look up office hours while another looks up the password rule. The reducer joins both notes.
+    example_code: |
+      from typing import Annotated, TypedDict
+      import operator
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          notes: Annotated[list[str], operator.add]
+
+      def left(state: State):
+          return {"notes": ["left"]}
+
+      def right(state: State):
+          return {"notes": ["right"]}
+
+      builder = StateGraph(State)
+      builder.add_node("left", left)
+      builder.add_node("right", right)
+      builder.add_edge(START, "left")
+      builder.add_edge(START, "right")
+      builder.add_edge("left", END)
+      builder.add_edge("right", END)
+      notes = builder.compile().invoke({"notes": []})["notes"]
+      for note in sorted(notes):
+          print(note)
+    expected_output: |
+      left
+      right
+    exercise:
+      instructions: |
+        Run `left` and `right` from `START`. Each node adds its own name to `notes`. Print the notes in sorted order.
+      requires: [import, def, for]
+      starter_code: |
+        # Run both nodes, then print the sorted notes
+      solution: |
+        from typing import Annotated, TypedDict
+        import operator
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            notes: Annotated[list[str], operator.add]
+
+        def left(state: State):
+            return {"notes": ["left"]}
+
+        def right(state: State):
+            return {"notes": ["right"]}
+
+        builder = StateGraph(State)
+        builder.add_node("left", left)
+        builder.add_node("right", right)
+        builder.add_edge(START, "left")
+        builder.add_edge(START, "right")
+        builder.add_edge("left", END)
+        builder.add_edge("right", END)
+        notes = builder.compile().invoke({"notes": []})["notes"]
+        for note in sorted(notes):
+            print(note)
+      tests:
+        - expected_output: |
+            left
+            right
+
+  # ------------------------------------------------------------------ 230
+  - slug: error-handling-and-retries
+    number: 230
+    title: Error handling and retries
+    summary: CORE · retry a node after a temporary error
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      A **retry policy** runs a node again after a temporary error. `ConnectionError` is retried by default. `RuntimeError` is not. Set `max_attempts` and a short `initial_interval` for this lesson.
+    technical: |
+      ```python
+      builder.add_node("fetch", fetch, retry_policy=RetryPolicy(max_attempts=3, initial_interval=0))
+      ```
+    real_world: |
+      A lookup can fail once because the network blipped. A retry can succeed without asking the user to start again.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+      from langgraph.types import RetryPolicy
+
+      class State(TypedDict):
+          answer: str
+
+      attempts = {"n": 0}
+
+      def fetch(state: State):
+          attempts["n"] += 1
+          if attempts["n"] < 2:
+              raise ConnectionError("temporary")
+          return {"answer": "ok"}
+
+      builder = StateGraph(State)
+      builder.add_node("fetch", fetch, retry_policy=RetryPolicy(max_attempts=3, initial_interval=0))
+      builder.add_edge(START, "fetch")
+      builder.add_edge("fetch", END)
+      print(builder.compile().invoke({"answer": ""})["answer"])
+      print(attempts["n"])
+    expected_output: |
+      ok
+      2
+    exercise:
+      instructions: |
+        Write a `fetch` node that raises `ConnectionError` on the first attempt and returns `{"answer": "ok"}` later.
+
+        Attach `RetryPolicy(max_attempts=3, initial_interval=0)`. Print the answer, then the attempt count.
+      requires: [import, def, if]
+      starter_code: |
+        # Retry the node after a temporary connection error
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+        from langgraph.types import RetryPolicy
+
+        class State(TypedDict):
+            answer: str
+
+        attempts = {"n": 0}
+
+        def fetch(state: State):
+            attempts["n"] += 1
+            if attempts["n"] < 2:
+                raise ConnectionError("temporary")
+            return {"answer": "ok"}
+
+        builder = StateGraph(State)
+        builder.add_node("fetch", fetch, retry_policy=RetryPolicy(max_attempts=3, initial_interval=0))
+        builder.add_edge(START, "fetch")
+        builder.add_edge("fetch", END)
+        print(builder.compile().invoke({"answer": ""})["answer"])
+        print(attempts["n"])
+      tests:
+        - expected_output: |
+            ok
+            2
+
+  # ------------------------------------------------------------------ 231
+  - slug: stateful-workflow
+    number: 231
+    title: Stateful AI workflow
+    summary: PROJECT · route, answer, and keep the thread
+    minutes: 30
+    helpers: [graph_lab]
+    explanation: |
+      This project builds a small desk workflow. It routes by the question, writes an answer, and keeps the conversation on one thread.
+    technical: |
+      Use a conditional edge, a message reducer and `MemorySaver`. Invoke twice on thread `desk-1`.
+    real_world: |
+      A staff member can ask a password question, then a follow-up, without losing the first turn.
+    example_code: |
+      from typing import Annotated, TypedDict
+      import operator
+      from langgraph.graph import StateGraph, START, END
+      from langgraph.checkpoint.memory import MemorySaver
+
+      class State(TypedDict):
+          question: str
+          answer: str
+          messages: Annotated[list[str], operator.add]
+
+      def route(state: State):
+          if "password" in state["question"].lower():
+              return "support"
+          return "handbook"
+
+      def support(state: State):
+          answer = "Reset a password from the account page."
+          return {"answer": answer, "messages": [answer]}
+
+      def handbook(state: State):
+          answer = "The office is open from 9 to 5."
+          return {"answer": answer, "messages": [answer]}
+
+      builder = StateGraph(State)
+      builder.add_node("support", support)
+      builder.add_node("handbook", handbook)
+      builder.add_conditional_edges(START, route, {"support": "support", "handbook": "handbook"})
+      builder.add_edge("support", END)
+      builder.add_edge("handbook", END)
+      graph = builder.compile(checkpointer=MemorySaver())
+      config = {"configurable": {"thread_id": "desk-1"}}
+      first = graph.invoke({"question": "How do I reset a password?", "answer": "", "messages": ["How do I reset a password?"]}, config)
+      second = graph.invoke({"question": "When is the office open?", "answer": "", "messages": ["When is the office open?"]}, config)
+      print(first["answer"])
+      print(second["answer"])
+      print(len(second["messages"]) >= 4)
+    expected_output: |
+      Reset a password from the account page.
+      The office is open from 9 to 5.
+      True
+    exercise:
+      instructions: |
+        Write `ask(question)` that:
+
+        1. Routes to support when the question contains `password`, otherwise handbook
+        2. Saves messages on thread `desk-1`
+        3. Returns the answer
+
+        Print `ask("How do I reset a password?")`, then `ask("When is the office open?")`, then whether the thread kept at least 4 messages.
+      requires: [import, def, if]
+      starter_code: |
+        def ask(question):
+            # Route the question, keep the thread, and return the answer
+            pass
+      solution: |
+        from typing import Annotated, TypedDict
+        import operator
+        from langgraph.graph import StateGraph, START, END
+        from langgraph.checkpoint.memory import MemorySaver
+
+        class State(TypedDict):
+            question: str
+            answer: str
+            messages: Annotated[list[str], operator.add]
+
+        def route(state: State):
+            if "password" in state["question"].lower():
+                return "support"
+            return "handbook"
+
+        def support(state: State):
+            answer = "Reset a password from the account page."
+            return {"answer": answer, "messages": [answer]}
+
+        def handbook(state: State):
+            answer = "The office is open from 9 to 5."
+            return {"answer": answer, "messages": [answer]}
+
+        builder = StateGraph(State)
+        builder.add_node("support", support)
+        builder.add_node("handbook", handbook)
+        builder.add_conditional_edges(START, route, {"support": "support", "handbook": "handbook"})
+        builder.add_edge("support", END)
+        builder.add_edge("handbook", END)
+        graph = builder.compile(checkpointer=MemorySaver())
+        config = {"configurable": {"thread_id": "desk-1"}}
+
+        def ask(question):
+            result = graph.invoke({"question": question, "answer": "", "messages": [question]}, config)
+            return result["answer"]
+
+        print(ask("How do I reset a password?"))
+        print(ask("When is the office open?"))
+        print(len(graph.get_state(config).values["messages"]) >= 4)
+      check: |
+        # Rebuild through the learner function by calling it twice if it uses a global graph.
+        first = func("ask")("How do I reset a password?")
+        second = func("ask")("When is the office open?")
+        assert first == "Reset a password from the account page."
+        assert second == "The office is open from 9 to 5."
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+            The office is open from 9 to 5.
+            True

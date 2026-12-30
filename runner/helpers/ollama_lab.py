@@ -194,6 +194,8 @@ def practice_reply(body):
         text = "Hello! How can I help you today?"
     elif "artificial intelligence" in low:
         text = "Artificial intelligence is software that performs tasks that usually need human judgment."
+    elif "what is langgraph" in low:
+        text = "LangGraph runs a stateful graph of nodes."
     elif "order" in low and "a17" in low:
         text = "Order A17 is ready."
     elif system:

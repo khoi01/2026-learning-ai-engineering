@@ -197,6 +197,25 @@ def test_adv_rag_lab_standin_pipeline():
     )
 
 
+def test_graph_lab_pipeline():
+    code = (
+        "from typing import TypedDict\n"
+        "from langgraph.graph import StateGraph, START, END\n"
+        "class State(TypedDict):\n"
+        "    text: str\n"
+        "def clean(state: State):\n"
+        "    return {'text': state['text'].strip()}\n"
+        "builder = StateGraph(State)\n"
+        "builder.add_node('clean', clean)\n"
+        "builder.add_edge(START, 'clean')\n"
+        "builder.add_edge('clean', END)\n"
+        "print(builder.compile().invoke({'text': '  hello  '})['text'])\n"
+    )
+    result = executor.execute(code, helpers=["graph_lab"])
+    assert result["status"] == "ok", result["stderr"]
+    assert result["stdout"] == "hello\n"
+
+
 def test_git_lab():
     script = ('git init\ngit add .\ngit commit -m "one"\ngit checkout -b side\n'
               'edit app.py more\ngit commit -am "two"\ngit switch main\nedit README.md more\n'

@@ -1,6 +1,6 @@
 # From Zero to Hero (AI Engineering)
 
-A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Each computer keeps its own accounts in SQLite. When Google Sheets is configured, lesson progress also syncs to a shared class sheet. Levels 1–15 are included.
+A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Each computer keeps its own accounts in SQLite. When Google Sheets is configured, lesson progress also syncs to a shared class sheet. Levels 1–16 are included.
 
 ## Prepare this computer
 
@@ -40,7 +40,7 @@ Levels 1–8 use the light stack. This command does not download or start a lang
 docker compose up --build -d
 ```
 
-Levels 9 to 15 can be studied on that same stack. Ollama, LangChain, Level 14 and Level 15 answer lessons then use a small practice model, so the code still runs. Level 12, Level 13, Level 14 and Level 15 load the real `paraphrase-multilingual-MiniLM-L12-v2` embedding model from the runner image. Level 13 also uses FAISS, ChromaDB and in-memory Qdrant. Level 14 loads sample PDF, Word, CSV and text files, then retrieves with Chroma. Level 15 adds BM25, hybrid search, a cross-encoder reranker and `kb.txt` / `kb.csv`. To answer the Ollama, LangChain, Level 14 and Level 15 lessons with a real local model, start the optional AI profile instead. The first start downloads the model and needs more memory:
+Levels 9 to 16 can be studied on that same stack. Ollama, LangChain, Level 14, Level 15 and Level 16 answer lessons then use a small practice model, so the code still runs. Level 12, Level 13, Level 14 and Level 15 load the real `paraphrase-multilingual-MiniLM-L12-v2` embedding model from the runner image. Level 13 also uses FAISS, ChromaDB and in-memory Qdrant. Level 14 loads sample PDF, Word, CSV and text files, then retrieves with Chroma. Level 15 adds BM25, hybrid search, a cross-encoder reranker and `kb.txt` / `kb.csv`. Level 16 builds stateful workflows with LangGraph. To answer the Ollama, LangChain, Level 14, Level 15 and Level 16 lessons with a real local model, start the optional AI profile instead. The first start downloads the model and needs more memory:
 
 ```bash
 docker compose --profile ai up --build -d
@@ -204,8 +204,9 @@ Further options:
 - `helpers: [vector_lab]` loads with Level 13. The runner image includes FAISS, ChromaDB and the Qdrant client. Host tests without those packages use small stand-ins with the same lesson APIs.
 - `helpers: [rag_lab]` loads with Level 14. It writes sample `procedures.pdf`, `procedures.docx`, `procedures.csv` and `procedures.txt` files into the run folder. The runner image includes pypdf, python-docx, LangChain text splitters, HuggingFace embeddings and Chroma. Host tests without those packages use small stand-ins with the same lesson APIs.
 - `helpers: [adv_rag_lab]` loads with Level 15. It writes `kb.txt` and `kb.csv` for hybrid search, metadata filters and parent-child retrieval. The runner image includes `rank-bm25` and the `cross-encoder/ms-marco-MiniLM-L-6-v2` reranker. Host tests without those packages use small stand-ins with the same lesson APIs.
+- `helpers: [graph_lab]` loads with Level 16. The runner image includes LangGraph. Host tests without that package use a small stand-in with the same lesson APIs.
 - Supporting files may also be named `Modelfile`.
-- Third-party packages available to learner code are listed in `runner/requirements.txt`. Level 11 uses `langchain-core` and `langchain-ollama`. Level 12 also has `sentence-transformers` in the runner image, plus the baked-in MiniLM model. Level 13 adds FAISS, ChromaDB and `qdrant-client` in the runner image. Level 14 adds pypdf, python-docx, `langchain-text-splitters`, `langchain-huggingface` and `langchain-chroma`. Level 15 adds `rank-bm25` and a baked-in cross-encoder. The first runner image build downloads the embedding and rerank models and needs extra disk and memory.
+- Third-party packages available to learner code are listed in `runner/requirements.txt`. Level 11 uses `langchain-core` and `langchain-ollama`. Level 12 also has `sentence-transformers` in the runner image, plus the baked-in MiniLM model. Level 13 adds FAISS, ChromaDB and `qdrant-client` in the runner image. Level 14 adds pypdf, python-docx, `langchain-text-splitters`, `langchain-huggingface` and `langchain-chroma`. Level 15 adds `rank-bm25` and a baked-in cross-encoder. Level 16 adds `langgraph`. The first runner image build downloads the embedding and rerank models and needs extra disk and memory.
 - `files` on a single test case replaces the exercise's files for that case, and `setup` on a test case runs before the shared `check`, typically to set expected values.
 - More helpers inside `check`: `read_file(path)`, `query(db, sql)`, `cls(name, base)`, `make(name, *args)` and `expect_equal(label, actual, expected)`.
 

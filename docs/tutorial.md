@@ -2,7 +2,7 @@
 
 This fast-track roadmap focuses on building practical AI applications using locally hosted LLMs with Ollama, multilingual embeddings with Sentence Transformers, LangChain for LLM orchestration, and LangGraph for stateful AI workflows.
 
-The course is organised as **levels**. Levels 1–15 match the lessons in this project. Level 10 is **Ollama: Local LLM Engineering**. Level 11 is **LangChain Fundamentals**. Level 12 is **Embedding Engineering**. Level 13 is **Vector Database Engineering**. Level 14 is **RAG Engineering Fundamentals**. Level 15 is **Advanced RAG Engineering**. Later levels continue the same sequence.
+The course is organised as **levels**. Levels 1–16 match the lessons in this project. Level 10 is **Ollama: Local LLM Engineering**. Level 11 is **LangChain Fundamentals**. Level 12 is **Embedding Engineering**. Level 13 is **Vector Database Engineering**. Level 14 is **RAG Engineering Fundamentals**. Level 15 is **Advanced RAG Engineering**. Level 16 is **LangGraph Fundamentals**. Later levels continue the same sequence.
 
 ## **Learning priority labels**
 
@@ -181,7 +181,7 @@ The course is organised as **levels**. Levels 1–15 match the lessons in this p
 | 86  | GPU vs CPU inference                | FAST-TRACK |
 | 87  | Fine-tuning concepts                | OPTIONAL   |
 
-Levels 1–8 use the light Docker stack. Levels 9–11, Level 14 and Level 15 can use the same stack with a practice chat model. Start the `ai` profile when you want the real local model. Levels 12, 13, 14 and 15 use the real embedding model baked into the runner image. Level 15 also uses the baked-in cross-encoder for reranking.
+Levels 1–8 use the light Docker stack. Levels 9–11 and Levels 14–16 can use the same stack with a practice chat model. Start the `ai` profile when you want the real local model. Levels 12, 13, 14 and 15 use the real embedding model baked into the runner image. Level 15 also uses the baked-in cross-encoder for reranking. Level 16 uses LangGraph in the runner image.
 
 **L09-PROJECT:** Create prompts that generate consistent, validated JSON responses.
 
@@ -682,6 +682,8 @@ result = graph.invoke({
 
 print(result["answer"])
 ```
+
+Lessons 208–231 follow the table above, then the project. The lesson runner installs LangGraph. The course chat model stays `qwen2.5:0.5b`. Lessons that call the model use the light stack practice model, or the real local model when the `ai` profile is running.
 
 **L16-PROJECT:** Build a stateful AI workflow with conditional routing and conversation persistence.
 
