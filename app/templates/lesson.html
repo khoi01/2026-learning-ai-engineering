@@ -18,6 +18,9 @@
 {% if 'ollama_lab' in lesson.get('helpers', []) %}
 <p class="small muted practice-note">This lesson chats with a model at <code>http://127.0.0.1:11434</code>. Start the real model with <code>docker compose --profile ai up --build -d</code>. Until then a small practice model answers, and real replies will not match the example word for word. A run can take up to 90 seconds.</p>
 {% endif %}
+{% if 'embed_lab' in lesson.get('helpers', []) %}
+<p class="small muted practice-note">This lesson encodes with <code>sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2</code>. The first run can take up to 90 seconds while the model loads.</p>
+{% endif %}
 {% if 'flask_lab' in lesson.get('helpers', []) and not edit %}
 <p class="small muted practice-note">This editor can't host a web server, so <code>app.run()</code> is skipped. Send requests to your app with <code>app.test_client()</code>.</p>
 {% endif %}

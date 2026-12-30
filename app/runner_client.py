@@ -29,7 +29,7 @@ def execute_batch(jobs):
     try:
         # Bypass any proxy settings; the runner is on a private network.
         opener = request.build_opener(request.ProxyHandler({}))
-        with opener.open(req, timeout=120) as resp:
+        with opener.open(req, timeout=600) as resp:
             return json.load(resp)["results"]
     except (error.URLError, OSError, ValueError, KeyError) as exc:
         current_app.logger.warning("Runner unavailable: %s", exc)

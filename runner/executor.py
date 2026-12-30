@@ -24,6 +24,8 @@ MAX_PROCS = int(os.environ.get("RUNNER_MAX_PROCS", "16"))
 WORKDIR = os.environ.get("RUNNER_WORKDIR") or None
 NETWORK_TIMEOUT = float(os.environ.get("RUNNER_NETWORK_TIMEOUT", "15"))
 MODEL_TIMEOUT = float(os.environ.get("RUNNER_MODEL_TIMEOUT", "90"))
+EMBED_MEMORY_MB = int(os.environ.get("RUNNER_EMBED_MEMORY_MB", "4096"))
+EMBED_MAX_PROCS = int(os.environ.get("RUNNER_EMBED_MAX_PROCS", "64"))
 API_RELAY_URL = os.environ.get("API_RELAY_URL", "")
 OLLAMA_RELAY_URL = os.environ.get("OLLAMA_RELAY_URL", "")
 SANDBOX_UID = int(os.environ.get("RUNNER_UID", "20000"))
@@ -151,12 +153,17 @@ def execute(code, stdin="", mode="live", check="", timeout=None, files=None, hel
     files = files or {}
     helpers = helpers or []
     # Lessons that call a web API or a local model get extra time.
-    if timeout is None and "ollama_lab" in helpers:
+    if timeout is None and ("ollama_lab" in helpers or "embed_lab" in helpers):
         timeout = max(TIMEOUT, MODEL_TIMEOUT)
     elif timeout is None and "jsonplaceholder" in helpers:
         timeout = max(TIMEOUT, NETWORK_TIMEOUT)
     elif timeout is None:
         timeout = TIMEOUT
+    memory_mb = MEMORY_MB
+    max_procs = MAX_PROCS
+    if "embed_lab" in helpers:
+        memory_mb = max(MEMORY_MB, EMBED_MEMORY_MB)
+        max_procs = max(MAX_PROCS, EMBED_MAX_PROCS)
     for name in helpers:
         if not re.fullmatch(r"\w+", name) or not (HELPERS_DIR / f"{name}.py").exists():
             raise ValueError(f"Unknown helper: {name}")
@@ -166,7 +173,7 @@ def execute(code, stdin="", mode="live", check="", timeout=None, files=None, hel
     if stdin and not stdin.endswith("\n"):
         stdin += "\n"
     with _lock:
-        return _execute(code, stdin, mode, check, timeout, files, helpers)
+        return _execute(code, stdin, mode, check, timeout, files, helpers, memory_mb, max_procs)
 
 
 def _write(path, text):
@@ -174,7 +181,7 @@ def _write(path, text):
         f.write(text)
 
 
-def _execute(code, stdin, mode, check, timeout, files, helpers):
+def _execute(code, stdin, mode, check, timeout, files, helpers, memory_mb=MEMORY_MB, max_procs=MAX_PROCS):
     drop = isolated()
     base = tempfile.mkdtemp(prefix="run-", dir=WORKDIR)
     workdir = os.path.join(base, "work")
@@ -192,6 +199,17 @@ def _execute(code, stdin, mode, check, timeout, files, helpers):
             env["API_RELAY_URL"] = API_RELAY_URL
         if OLLAMA_RELAY_URL:
             env["OLLAMA_RELAY_URL"] = OLLAMA_RELAY_URL
+        if "embed_lab" in helpers:
+            env["HF_HOME"] = os.environ.get("HF_HOME", "/opt/huggingface")
+            env["SENTENCE_TRANSFORMERS_HOME"] = os.environ.get(
+                "SENTENCE_TRANSFORMERS_HOME", env["HF_HOME"]
+            )
+            env["HF_HUB_OFFLINE"] = os.environ.get("HF_HUB_OFFLINE", "1")
+            env["TRANSFORMERS_OFFLINE"] = os.environ.get("TRANSFORMERS_OFFLINE", "1")
+            env["TOKENIZERS_PARALLELISM"] = "false"
+            env["OMP_NUM_THREADS"] = "1"
+            env["JOBLIB_MULTIPROCESSING"] = "0"
+            env["LOKY_MAX_CPU_COUNT"] = "1"
     if any(name.endswith(".sql") for name in files):
         env["HARNESS_SQL"] = "1"
     extra = {}
@@ -216,7 +234,7 @@ def _execute(code, stdin, mode, check, timeout, files, helpers):
 
     cmd = [
         sys.executable, "-I", "-u", "-B", "-X", "utf8", HARNESS, mode,
-        str(MEMORY_MB), str(MAX_PROCS if drop else 0),
+        str(memory_mb), str(max_procs if drop else 0),
         str(math.ceil(timeout) + 1), str(write_fd),
     ]
     if check:

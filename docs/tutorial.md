@@ -2,7 +2,7 @@
 
 This fast-track roadmap focuses on building practical AI applications using locally hosted LLMs with Ollama, multilingual embeddings with Sentence Transformers, LangChain for LLM orchestration, and LangGraph for stateful AI workflows.
 
-The course is organised as **levels**. Levels 1–11 match the lessons in this project. Level 10 is **Ollama: Local LLM Engineering**. Level 11 is **LangChain Fundamentals**. Later levels continue the same sequence.
+The course is organised as **levels**. Levels 1–12 match the lessons in this project. Level 10 is **Ollama: Local LLM Engineering**. Level 11 is **LangChain Fundamentals**. Level 12 is **Embedding Engineering**. Later levels continue the same sequence.
 
 ## **Learning priority labels**
 
@@ -181,7 +181,7 @@ The course is organised as **levels**. Levels 1–11 match the lessons in this p
 | 86  | GPU vs CPU inference                | FAST-TRACK |
 | 87  | Fine-tuning concepts                | OPTIONAL   |
 
-Levels 1–8 use the light Docker stack. Level 9 and later can use the same stack with a practice model. Start the `ai` profile when you want the real local model.
+Levels 1–8 use the light Docker stack. Levels 9–11 can use the same stack with a practice chat model. Start the `ai` profile when you want the real local model. Level 12 uses the real embedding model baked into the runner image.
 
 **L09-PROJECT:** Create prompts that generate consistent, validated JSON responses.
 
@@ -430,6 +430,8 @@ CMD ["python", "main.py"]
 ```
 
 This downloads the embedding model during Docker image creation rather than application startup. Internet access is required during the initial build.
+
+Lessons 126–143 follow the table above, then the project. The lesson runner installs Sentence Transformers and loads `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`. Rebuild the runner after changing the model. On your own computer, install the library with `pip install sentence-transformers`.
 
 **L12-PROJECT:** Build a multilingual semantic similarity engine supporting Malay and English.
 

@@ -1,6 +1,6 @@
 # From Zero to Hero (AI Engineering)
 
-A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Each computer keeps its own accounts in SQLite. When Google Sheets is configured, lesson progress also syncs to a shared class sheet. Levels 1–11 are included.
+A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Each computer keeps its own accounts in SQLite. When Google Sheets is configured, lesson progress also syncs to a shared class sheet. Levels 1–12 are included.
 
 ## Run with Docker
 
@@ -10,7 +10,7 @@ Levels 1–8 use the light stack. This command does not download or start a lang
 docker compose up --build -d
 ```
 
-Levels 9 to 11 can be studied on that same stack. Model lessons then use a small practice model, so the code still runs. To answer those lessons with a real local model, start the optional AI profile instead. The first start downloads the model and needs more memory:
+Levels 9 to 12 can be studied on that same stack. Ollama and LangChain lessons then use a small practice model, so the code still runs. Level 12 loads the real `paraphrase-multilingual-MiniLM-L12-v2` embedding model from the runner image. To answer the Ollama and LangChain lessons with a real local model, start the optional AI profile instead. The first start downloads the model and needs more memory:
 
 ```bash
 docker compose --profile ai up --build -d
@@ -170,8 +170,9 @@ Further options:
 - `example_edit` on a lesson and `edit` in an exercise let the learner edit another kind of file. `example_edit: {file: Dockerfile, driver: "..."}` saves the editor text under that name and runs the `driver` Python code as `main.py`. An optional `note` there is shown above the editor in place of the driver.
 - `helpers: [git_lab]` provides a small practice version of Git. The real Git program is not installed.
 - `helpers: [ollama_lab]` sends Ollama requests for `http://127.0.0.1:11434` through `ollama-relay` when the `ai` profile is running. Otherwise a practice model answers. The helper also provides `import ollama`, a small stand-in for the Python SDK, plus a practice command line and a Modelfile reader. Level 11 uses the same helper so `ChatOllama` reaches that model. These runs get up to 90 seconds. Checks should inspect `ollama_lab.calls`, because a real model's wording changes.
+- `helpers: [embed_lab]` provides `from sentence_transformers import SentenceTransformer` for Level 12. The runner image includes `paraphrase-multilingual-MiniLM-L12-v2`, so lessons encode with that real 384-dimension model. Checks can inspect `embed_lab.loads` and `embed_lab.calls`. Host tests without the library still use a small 384-dimension stand-in.
 - Supporting files may also be named `Modelfile`.
-- Third-party packages available to learner code are listed in `runner/requirements.txt`. Level 11 uses `langchain-core` and `langchain-ollama`.
+- Third-party packages available to learner code are listed in `runner/requirements.txt`. Level 11 uses `langchain-core` and `langchain-ollama`. Level 12 also has `sentence-transformers` in the runner image, plus the baked-in MiniLM model. The first runner image build downloads that model and needs extra disk and memory.
 - `files` on a single test case replaces the exercise's files for that case, and `setup` on a test case runs before the shared `check`, typically to set expected values.
 - More helpers inside `check`: `read_file(path)`, `query(db, sql)`, `cls(name, base)`, `make(name, *args)` and `expect_equal(label, actual, expected)`.
 

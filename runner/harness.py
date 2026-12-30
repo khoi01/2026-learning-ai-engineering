@@ -17,13 +17,25 @@ try:
     import resource
 
     limit = memory_mb * 1024 * 1024
-    resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
-    resource.setrlimit(resource.RLIMIT_CPU, (cpu_seconds, cpu_seconds))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (4 * 1024 * 1024, 4 * 1024 * 1024))
-    resource.setrlimit(resource.RLIMIT_NOFILE, (64, 64))
-    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+
+    def cap(kind, value):
+        try:
+            resource.setrlimit(kind, (value, value))
+        except (ValueError, OSError):
+            # macOS host tests cannot raise some limits the way Linux Docker can.
+            if sys.platform != "darwin":
+                raise
+
+    cap(resource.RLIMIT_AS, limit)
+    cap(resource.RLIMIT_CPU, cpu_seconds)
+    # Embedding runs map large model files and open more descriptors.
+    file_limit = 32 * 1024 * 1024 if memory_mb > 128 else 4 * 1024 * 1024
+    fd_limit = 256 if memory_mb > 128 else 64
+    cap(resource.RLIMIT_FSIZE, file_limit)
+    cap(resource.RLIMIT_NOFILE, fd_limit)
+    cap(resource.RLIMIT_CORE, 0)
     if max_procs:
-        resource.setrlimit(resource.RLIMIT_NPROC, (max_procs, max_procs))
+        cap(resource.RLIMIT_NPROC, max_procs)
 except ImportError:  # Windows, used only for local development
     pass
 

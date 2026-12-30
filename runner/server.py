@@ -11,7 +11,7 @@ MAX_BATCH = 6
 
 
 class Handler(BaseHTTPRequestHandler):
-    timeout = 30
+    timeout = 600
 
     def _send(self, status, payload):
         body = json.dumps(payload).encode()

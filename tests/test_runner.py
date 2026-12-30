@@ -106,6 +106,25 @@ def test_ollama_generate_stream_and_cli():
     assert cli["status"] == "ok" and "qwen2.5:0.5b" in cli["stdout"]
 
 
+def test_embed_lab_encoder():
+    code = (
+        "from sentence_transformers import SentenceTransformer\n"
+        "model = SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')\n"
+        "embeddings = model.encode([\n"
+        "    'Bagaimana cara membuat aduan?',\n"
+        "    'How do I submit a complaint?',\n"
+        "    'Python is a programming language.',\n"
+        "], normalize_embeddings=True)\n"
+        "print(embeddings.shape)\n"
+        "related = sum(x * y for x, y in zip(embeddings[0], embeddings[1]))\n"
+        "unrelated = sum(x * y for x, y in zip(embeddings[0], embeddings[2]))\n"
+        "print(related > unrelated)\n"
+    )
+    result = executor.execute(code, helpers=["embed_lab"])
+    assert result["status"] == "ok", result["stderr"]
+    assert result["stdout"] == "(3, 384)\nTrue\n"
+
+
 def test_git_lab():
     script = ('git init\ngit add .\ngit commit -m "one"\ngit checkout -b side\n'
               'edit app.py more\ngit commit -am "two"\ngit switch main\nedit README.md more\n'

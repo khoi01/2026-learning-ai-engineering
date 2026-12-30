@@ -1,0 +1,1337 @@
+level:
+  number: 12
+  title: Embedding Engineering
+  description: Turn sentences into vectors with paraphrase-multilingual-MiniLM-L12-v2, then compare those vectors with cosine similarity.
+
+tutorials:
+  # ------------------------------------------------------------------ 126
+  - slug: what-are-embeddings
+    number: 126
+    title: What are embeddings?
+    summary: CORE · text as numbers
+    minutes: 15
+    helpers: [embed_lab]
+    explanation: |
+      An **embedding** is a list of numbers that stands for a piece of text. The model that builds the list is trained so that sentences with a similar meaning get similar lists. Search, recommendations and retrieval-augmented generation all start from this idea.
+
+      You do not read the numbers one by one. You compare whole lists. Two complaint sentences, one Malay and one English, should sit closer together than a complaint and a sentence about Python.
+    technical: |
+      ```python
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      vector = model.encode("How do I submit a complaint?")
+      print(len(vector))
+      ```
+
+      This course uses `paraphrase-multilingual-MiniLM-L12-v2`. Each vector has **384** numbers. The lesson runner already loads that model, so `SentenceTransformer` and `encode` run against the real encoder.
+    real_world: |
+      A help desk can embed every saved answer once. A new ticket is embedded too, then compared with those saved answers. The closest answers are the ones written about the same problem, even when the customer used different words.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      vector = model.encode("How do I submit a complaint?")
+      print(len(vector))
+    expected_output: |
+      384
+    exercise:
+      instructions: |
+        Load the course embedding model and encode `How do I submit a complaint?`.
+
+        Print the length of the vector.
+      requires: [import]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        # Load the model, encode one sentence, and print the vector length
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        vector = model.encode("How do I submit a complaint?")
+        print(len(vector))
+      check: |
+        import embed_lab
+
+        assert embed_lab.loads, "Load SentenceTransformer with the course model name."
+        assert embed_lab.calls, "Encode the sentence with model.encode."
+      tests:
+        - expected_output: |
+            384
+
+  # ------------------------------------------------------------------ 127
+  - slug: dense-vector-representation
+    number: 127
+    title: Dense vector representation
+    summary: CORE · 384 dimensions
+    minutes: 15
+    helpers: [embed_lab]
+    explanation: |
+      A **dense** vector stores a number in every position. This course model uses 384 positions, also called **dimensions**. Sparse keyword counts leave most positions empty. A dense embedding uses the whole list, which is why two sentences can be close even when they share few exact words.
+    technical: |
+      `encode` on one string returns one vector. Its length is the model dimension:
+
+      ```python
+      vector = model.encode("Python is a programming language.")
+      print(len(vector), vector.shape)
+      ```
+
+      `shape` is `(384,)` for one sentence. Later, a batch of sentences has a two-part shape such as `(3, 384)`.
+    real_world: |
+      Vector databases store these dense lists. The dimension is part of the collection schema. Mixing a 384-dimension model with a 768-dimension index fails.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      vector = model.encode("Python is a programming language.")
+      print(len(vector))
+      print(vector.shape)
+    expected_output: |
+      384
+      (384,)
+    exercise:
+      instructions: |
+        Encode `Python is a programming language.` and print the vector `shape`.
+      requires: [import]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        # Encode the sentence and print vector.shape
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        vector = model.encode("Python is a programming language.")
+        print(vector.shape)
+      check: |
+        import embed_lab
+
+        assert embed_lab.calls, "Call model.encode."
+      tests:
+        - expected_output: |
+            (384,)
+
+  # ------------------------------------------------------------------ 128
+  - slug: semantic-similarity
+    number: 128
+    title: Semantic similarity
+    summary: CORE · meaning over spelling
+    minutes: 15
+    helpers: [embed_lab]
+    explanation: |
+      **Semantic similarity** asks whether two texts mean nearly the same thing. `"Bagaimana cara membuat aduan?"` and `"How do I submit a complaint?"` share almost no spelling, but they ask the same question. Keyword search can miss that pair. Embeddings are built to keep that pair close.
+    technical: |
+      After both sentences become vectors, a similarity score says how close they are. A higher score means closer meaning. You will compute that score in the next lesson. Here, the useful check is the ranking: the translation should beat an unrelated sentence.
+    real_world: |
+      Multilingual support often stores English articles and receives Malay questions. Semantic similarity can still retrieve the right article.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      malay = model.encode("Bagaimana cara membuat aduan?", normalize_embeddings=True)
+      english = model.encode("How do I submit a complaint?", normalize_embeddings=True)
+      other = model.encode("Python is a programming language.", normalize_embeddings=True)
+
+      def cosine(a, b):
+          return sum(x * y for x, y in zip(a, b))
+
+      print(cosine(malay, english) > cosine(malay, other))
+    expected_output: |
+      True
+    exercise:
+      instructions: |
+        Encode these three sentences with `normalize_embeddings=True`:
+
+        - `Bagaimana cara membuat aduan?`
+        - `How do I submit a complaint?`
+        - `Python is a programming language.`
+
+        Print whether the Malay and English complaint sentences are closer than the Malay sentence and the Python sentence. Use the dot product as the cosine score, because the vectors are already normalised.
+      requires: [import, def]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        # Compare the complaint pair with the unrelated sentence
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        malay = model.encode("Bagaimana cara membuat aduan?", normalize_embeddings=True)
+        english = model.encode("How do I submit a complaint?", normalize_embeddings=True)
+        other = model.encode("Python is a programming language.", normalize_embeddings=True)
+
+        def cosine(a, b):
+            return sum(x * y for x, y in zip(a, b))
+
+        print(cosine(malay, english) > cosine(malay, other))
+      check: |
+        import embed_lab
+
+        texts = [text for call in embed_lab.calls for text in call["texts"]]
+        assert any("aduan" in text.lower() for text in texts), "Encode the Malay complaint sentence."
+        assert any("complaint" in text.lower() for text in texts), "Encode the English complaint sentence."
+      tests:
+        - expected_output: |
+            True
+
+  # ------------------------------------------------------------------ 129
+  - slug: cosine-similarity
+    number: 129
+    title: Cosine similarity
+    summary: CORE · angle between vectors
+    minutes: 20
+    helpers: [embed_lab]
+    explanation: |
+      **Cosine similarity** compares the direction of two vectors. It ignores how long the vectors are. The score is `1` when they point the same way, `0` when they are unrelated, and `-1` when they point opposite ways.
+
+      If both vectors are already normalised, cosine similarity is just the dot product.
+    technical: |
+      ```python
+      import math
+
+      def cosine(a, b):
+          dot = sum(x * y for x, y in zip(a, b))
+          na = math.sqrt(sum(x * x for x in a))
+          nb = math.sqrt(sum(y * y for y in b))
+          return dot / (na * nb)
+      ```
+
+      Divide by both lengths so a longer vector does not win just because its numbers are bigger.
+    real_world: |
+      Most embedding search ranks results by cosine similarity. The top hits are the stored vectors whose direction is closest to the query vector.
+    example_code: |
+      import math
+      from sentence_transformers import SentenceTransformer
+
+      def cosine(a, b):
+          dot = sum(x * y for x, y in zip(a, b))
+          na = math.sqrt(sum(x * x for x in a))
+          nb = math.sqrt(sum(y * y for y in b))
+          return dot / (na * nb)
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      left = model.encode("How do I submit a complaint?")
+      right = model.encode("Bagaimana cara membuat aduan?")
+      print(round(cosine(left, right), 2) > 0.4)
+    expected_output: |
+      True
+    exercise:
+      instructions: |
+        Write `cosine(a, b)` and use it on the embeddings of `How do I submit a complaint?` and `Bagaimana cara membuat aduan?`.
+
+        Print whether the score is greater than `0.4`.
+      requires: [import, def]
+      starter_code: |
+        import math
+        from sentence_transformers import SentenceTransformer
+
+        def cosine(a, b):
+            # Return the cosine similarity of two vectors
+            pass
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+      solution: |
+        import math
+        from sentence_transformers import SentenceTransformer
+
+        def cosine(a, b):
+            dot = sum(x * y for x, y in zip(a, b))
+            na = math.sqrt(sum(x * x for x in a))
+            nb = math.sqrt(sum(y * y for y in b))
+            return dot / (na * nb)
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        left = model.encode("How do I submit a complaint?")
+        right = model.encode("Bagaimana cara membuat aduan?")
+        print(cosine(left, right) > 0.4)
+      check: |
+        expect_call("cosine", ([1, 0], [1, 0]), 1.0)
+        expect_call("cosine", ([1, 0], [0, 1]), 0.0)
+      tests:
+        - expected_output: |
+            True
+
+  # ------------------------------------------------------------------ 130
+  - slug: euclidean-distance
+    number: 130
+    title: Euclidean distance
+    summary: FAST-TRACK · straight-line distance
+    minutes: 15
+    explanation: |
+      **Euclidean distance** is the straight-line distance between two points. For embeddings, a smaller distance means the sentences are closer. Cosine looks at direction. Euclidean looks at both direction and length, so it is more sensitive to whether the vectors were normalised.
+    technical: |
+      ```python
+      import math
+
+      def euclidean(a, b):
+          return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
+      ```
+
+      For two identical vectors the distance is `0`. Many search systems still prefer cosine for text, because sentence length should not dominate the ranking.
+    real_world: |
+      Some clustering tools group embeddings with Euclidean distance after the vectors are normalised. After normalisation, cosine ranking and Euclidean ranking usually agree.
+    example_code: |
+      import math
+
+      def euclidean(a, b):
+          return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
+
+      print(euclidean([0, 0], [3, 4]))
+      print(euclidean([1, 2], [1, 2]))
+    expected_output: |
+      5.0
+      0.0
+    exercise:
+      instructions: |
+        Write `euclidean(a, b)` and print the distance between `[0, 0]` and `[3, 4]`.
+      requires: [def, import]
+      starter_code: |
+        import math
+
+        def euclidean(a, b):
+            # Return the straight-line distance
+            pass
+      solution: |
+        import math
+
+        def euclidean(a, b):
+            return math.sqrt(sum((x - y) ** 2 for x, y in zip(a, b)))
+
+        print(euclidean([0, 0], [3, 4]))
+      check: |
+        expect_call("euclidean", ([0, 0], [3, 4]), 5.0)
+        expect_call("euclidean", ([1, 2], [1, 2]), 0.0)
+      tests:
+        - expected_output: |
+            5.0
+
+  # ------------------------------------------------------------------ 131
+  - slug: sentence-transformers
+    number: 131
+    title: Sentence Transformers
+    summary: CORE · dedicated embedding library
+    minutes: 15
+    helpers: [embed_lab]
+    explanation: |
+      **Sentence Transformers** is a Python library for turning sentences into embeddings. It is a dedicated embedding engine. It does not chat, and it does not need Ollama. You load a model, call `encode`, and get vectors.
+    technical: |
+      On your own computer:
+
+      ```bash
+      pip install sentence-transformers
+      ```
+
+      ```python
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      embeddings = model.encode(
+          [
+              "Bagaimana cara membuat aduan?",
+              "How do I submit a complaint?",
+              "Python is a programming language.",
+          ],
+          normalize_embeddings=True,
+      )
+      print(embeddings.shape)
+      ```
+
+      The lesson editor already provides this import and the downloaded model. `encode` returns a NumPy array with shape `(3, 384)`.
+    real_world: |
+      Retrieval pipelines often keep Sentence Transformers beside a separate chat model. One model understands the documents. The other writes the answer.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      embeddings = model.encode(
+          [
+              "Bagaimana cara membuat aduan?",
+              "How do I submit a complaint?",
+              "Python is a programming language.",
+          ],
+          normalize_embeddings=True,
+      )
+      print(embeddings.shape)
+    expected_output: |
+      (3, 384)
+    exercise:
+      instructions: |
+        Encode the three tutorial sentences with `normalize_embeddings=True` and print `embeddings.shape`.
+      requires: [import]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        texts = [
+            "Bagaimana cara membuat aduan?",
+            "How do I submit a complaint?",
+            "Python is a programming language.",
+        ]
+        # Encode the list and print the shape
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        texts = [
+            "Bagaimana cara membuat aduan?",
+            "How do I submit a complaint?",
+            "Python is a programming language.",
+        ]
+        embeddings = model.encode(texts, normalize_embeddings=True)
+        print(embeddings.shape)
+      check: |
+        import embed_lab
+
+        assert embed_lab.calls, "Call model.encode on the list of sentences."
+        assert embed_lab.calls[-1]["count"] == 3, "Encode all three sentences in one call."
+        assert embed_lab.calls[-1]["normalize_embeddings"], "Pass normalize_embeddings=True."
+      tests:
+        - expected_output: |
+            (3, 384)
+
+  # ------------------------------------------------------------------ 132
+  - slug: multilingual-embedding-models
+    number: 132
+    title: Multilingual embedding models
+    summary: CORE · Malay and English together
+    minutes: 15
+    helpers: [embed_lab]
+    explanation: |
+      A **multilingual** embedding model places more than one language in the same vector space. `paraphrase-multilingual-MiniLM-L12-v2` supports 50+ languages, including Malay and English. You can compare a Malay query with English documents without translating first.
+    technical: |
+      The model name is the signal that the encoder is multilingual. After encoding, cosine similarity still works the same way. The language of the sentence is not stored as a separate field. Meaning is what the vector carries.
+    real_world: |
+      A Malaysian council site may publish procedures in Malay and English. One multilingual index can serve both, as long as every document and every query uses the same model.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      print(model.get_sentence_embedding_dimension())
+      print("multilingual" in model.model_name)
+    expected_output: |
+      384
+      True
+    exercise:
+      instructions: |
+        Load `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2`.
+
+        Print the embedding dimension, then print whether `multilingual` appears in `model.model_name`.
+      requires: [import]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        # Load the multilingual model and print its dimension
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        print(model.get_sentence_embedding_dimension())
+        print("multilingual" in model.model_name)
+      check: |
+        import embed_lab
+
+        assert any("paraphrase-multilingual-MiniLM-L12-v2" in name for name in embed_lab.loads), \
+            "Load the multilingual MiniLM model."
+      tests:
+        - expected_output: |
+            384
+            True
+
+  # ------------------------------------------------------------------ 133
+  - slug: embedding-model-loading
+    number: 133
+    title: Model loading
+    summary: HANDS-ON · SentenceTransformer constructor
+    minutes: 15
+    helpers: [embed_lab]
+    explanation: |
+      Loading is the slow step. `SentenceTransformer(...)` reads the model files and prepares the encoder. Do that once, then call `encode` many times. Creating a new model object for every sentence wastes time.
+    technical: |
+      The constructor argument is the model id:
+
+      ```python
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      ```
+
+      The first real load may download files from Hugging Face. After that, the files can be reused from the local cache. The lesson runner already has the model on disk, so loading stays offline. The first encode in a run can still take several seconds.
+    real_world: |
+      An API process loads the embedding model at startup. Request handlers reuse that one object. Reloading on every request makes the service slow and memory-heavy.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      print(model.model_name)
+    expected_output: |
+      sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+    exercise:
+      instructions: |
+        Load the course model once and print `model.model_name`.
+      requires: [import]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        # Load the course model and print its name
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        print(model.model_name)
+      check: |
+        import embed_lab
+
+        assert embed_lab.loads == [
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        ], "Load the course model once."
+      tests:
+        - expected_output: |
+            sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2
+
+  # ------------------------------------------------------------------ 134
+  - slug: text-to-vector-conversion
+    number: 134
+    title: Text-to-vector conversion
+    summary: HANDS-ON · encode one string
+    minutes: 15
+    helpers: [embed_lab]
+    explanation: |
+      `encode` is the conversion step. A string goes in. A vector comes out. That vector is what later code stores, compares and searches. Keep the original text as well, because the vector alone is not readable.
+    technical: |
+      ```python
+      text = "How do I submit a complaint?"
+      vector = model.encode(text)
+      print(text)
+      print(len(vector))
+      ```
+
+      One string returns one vector. A list of strings returns one vector per item.
+    real_world: |
+      Indexing jobs convert each document to a vector and save both the text and the vector. The text is what the user eventually reads.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      text = "How do I submit a complaint?"
+      vector = model.encode(text)
+      print(text)
+      print(len(vector))
+    expected_output: |
+      How do I submit a complaint?
+      384
+    exercise:
+      instructions: |
+        Encode `How do I reset my password?` and print the original text, then the vector length.
+      requires: [import]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        text = "How do I reset my password?"
+        # Encode text and print the text plus the vector length
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        text = "How do I reset my password?"
+        vector = model.encode(text)
+        print(text)
+        print(len(vector))
+      check: |
+        import embed_lab
+
+        assert embed_lab.calls, "Convert the text with model.encode."
+        assert embed_lab.calls[-1]["texts"] == ["How do I reset my password?"]
+      tests:
+        - expected_output: |
+            How do I reset my password?
+            384
+
+  # ------------------------------------------------------------------ 135
+  - slug: query-embeddings
+    number: 135
+    title: Query embeddings
+    summary: CORE · encode the search text
+    minutes: 15
+    helpers: [embed_lab]
+    explanation: |
+      A **query embedding** is the vector for the text the user just typed. Search compares that one vector with the stored document vectors. The query and the documents must use the same model.
+    technical: |
+      ```python
+      query = "Bagaimana cara membuat aduan?"
+      query_vector = model.encode(query, normalize_embeddings=True)
+      ```
+
+      Encode the query at search time. Do not rebuild every document vector for each question.
+    real_world: |
+      A search box sends one short query. The backend embeds that query, finds the nearest documents, and returns their original text.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      query = "Bagaimana cara membuat aduan?"
+      query_vector = model.encode(query, normalize_embeddings=True)
+      print(query)
+      print(query_vector.shape)
+    expected_output: |
+      Bagaimana cara membuat aduan?
+      (384,)
+    exercise:
+      instructions: |
+        Encode the query `How do I submit a complaint?` with `normalize_embeddings=True` and print `query_vector.shape`.
+      requires: [import]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        query = "How do I submit a complaint?"
+        # Encode the query and print its shape
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        query = "How do I submit a complaint?"
+        query_vector = model.encode(query, normalize_embeddings=True)
+        print(query_vector.shape)
+      check: |
+        import embed_lab
+
+        assert embed_lab.calls, "Encode the query."
+        assert embed_lab.calls[-1]["normalize_embeddings"], "Normalise the query embedding."
+      tests:
+        - expected_output: |
+            (384,)
+
+  # ------------------------------------------------------------------ 136
+  - slug: document-embeddings
+    number: 136
+    title: Document embeddings
+    summary: CORE · encode stored texts
+    minutes: 15
+    helpers: [embed_lab]
+    explanation: |
+      **Document embeddings** are the vectors for the texts you want to search. You usually build them ahead of time. At query time you only embed the question, then compare it with these stored vectors.
+    technical: |
+      ```python
+      documents = [
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+      ]
+      document_vectors = model.encode(documents, normalize_embeddings=True)
+      print(len(document_vectors), document_vectors.shape)
+      ```
+
+      Keep the documents list and the vectors list in the same order. Position `0` in both lists must describe the same document.
+    real_world: |
+      A knowledge base job embeds every article overnight. The daytime search service only embeds queries and compares them with those stored article vectors.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      documents = [
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+      ]
+      document_vectors = model.encode(documents, normalize_embeddings=True)
+      print(document_vectors.shape)
+    expected_output: |
+      (2, 384)
+    exercise:
+      instructions: |
+        Encode these documents with `normalize_embeddings=True` and print the shape:
+
+        - `Submit a complaint with the online form.`
+        - `Reset a password from the account page.`
+        - `The shop opens at 9.`
+      requires: [import]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "The shop opens at 9.",
+        ]
+        # Encode the documents and print the shape
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "The shop opens at 9.",
+        ]
+        document_vectors = model.encode(documents, normalize_embeddings=True)
+        print(document_vectors.shape)
+      check: |
+        import embed_lab
+
+        assert embed_lab.calls and embed_lab.calls[-1]["count"] == 3, "Encode all three documents."
+      tests:
+        - expected_output: |
+            (3, 384)
+
+  # ------------------------------------------------------------------ 137
+  - slug: batch-embedding
+    number: 137
+    title: Batch embedding
+    summary: HANDS-ON · encode many texts at once
+    minutes: 15
+    helpers: [embed_lab]
+    explanation: |
+      **Batch embedding** sends several texts to `encode` in one call. That is faster than encoding one sentence at a time, because the model can process the group together. The result keeps the same order as the input list.
+    technical: |
+      ```python
+      vectors = model.encode(texts, normalize_embeddings=True)
+      print(vectors.shape)  # (len(texts), 384)
+      ```
+
+      Prefer one batch over a Python loop of single `encode` calls when you already have the full list.
+    real_world: |
+      Import jobs embed documents in batches of 32 or 64. The batch size is a memory trade-off: larger batches are faster, but they need more RAM.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      texts = [
+          "Bagaimana cara membuat aduan?",
+          "How do I submit a complaint?",
+          "Python is a programming language.",
+      ]
+      embeddings = model.encode(texts, normalize_embeddings=True)
+      print(len(embeddings))
+      print(embeddings.shape)
+    expected_output: |
+      3
+      (3, 384)
+    exercise:
+      instructions: |
+        Encode the three tutorial sentences in **one** `encode` call with `normalize_embeddings=True`.
+
+        Print how many vectors came back.
+      requires: [import]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        texts = [
+            "Bagaimana cara membuat aduan?",
+            "How do I submit a complaint?",
+            "Python is a programming language.",
+        ]
+        # Encode the batch and print the number of vectors
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        texts = [
+            "Bagaimana cara membuat aduan?",
+            "How do I submit a complaint?",
+            "Python is a programming language.",
+        ]
+        embeddings = model.encode(texts, normalize_embeddings=True)
+        print(len(embeddings))
+      check: |
+        import embed_lab
+
+        assert len(embed_lab.calls) == 1, "Encode the batch in one call."
+        assert embed_lab.calls[0]["count"] == 3, "Pass the whole list to encode."
+      tests:
+        - expected_output: |
+            3
+
+  # ------------------------------------------------------------------ 138
+  - slug: vector-normalisation
+    number: 138
+    title: Vector normalisation
+    summary: CORE · unit length vectors
+    minutes: 15
+    helpers: [embed_lab]
+    explanation: |
+      **Normalisation** scales a vector so its length is 1. After that, cosine similarity is just the dot product. `encode(..., normalize_embeddings=True)` asks the model to return unit vectors.
+    technical: |
+      ```python
+      import math
+
+      def length(vector):
+          return math.sqrt(sum(value * value for value in vector))
+      ```
+
+      A normalised vector has length `1.0`, give or take a tiny rounding error. Compare with `round(length(vector), 5) == 1`.
+    real_world: |
+      Search indexes often store normalised embeddings. Query code can then rank by a plain dot product, which is cheaper than computing full cosine similarity each time.
+    example_code: |
+      import math
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      vector = model.encode("How do I submit a complaint?", normalize_embeddings=True)
+      length = math.sqrt(sum(value * value for value in vector))
+      print(round(length, 5) == 1)
+    expected_output: |
+      True
+    exercise:
+      instructions: |
+        Encode `How do I submit a complaint?` with `normalize_embeddings=True`.
+
+        Print whether the vector length, rounded to 5 decimal places, equals `1`.
+      requires: [import]
+      starter_code: |
+        import math
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        # Encode with normalisation and check the vector length
+      solution: |
+        import math
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        vector = model.encode("How do I submit a complaint?", normalize_embeddings=True)
+        length = math.sqrt(sum(value * value for value in vector))
+        print(round(length, 5) == 1)
+      check: |
+        import embed_lab
+
+        assert embed_lab.calls and embed_lab.calls[-1]["normalize_embeddings"], \
+            "Pass normalize_embeddings=True."
+      tests:
+        - expected_output: |
+            True
+
+  # ------------------------------------------------------------------ 139
+  - slug: embedding-model-caching
+    number: 139
+    title: Embedding model caching
+    summary: CORE · load the model once
+    minutes: 15
+    helpers: [embed_lab]
+    explanation: |
+      Model **caching** means loading the encoder once and reusing it. Sentence Transformers also caches downloaded files on disk. Your program should cache the loaded object in memory, so later requests do not construct the model again.
+    technical: |
+      ```python
+      _model = None
+
+      def get_model():
+          global _model
+          if _model is None:
+              _model = SentenceTransformer(
+                  "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+              )
+          return _model
+      ```
+
+      The first call loads. Later calls return the same object.
+    real_world: |
+      Web workers keep one embedding model in memory. A cache miss at startup is acceptable. A cache miss on every request is not.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      _model = None
+
+      def get_model():
+          global _model
+          if _model is None:
+              _model = SentenceTransformer(
+                  "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+              )
+          return _model
+
+      print(get_model() is get_model())
+    expected_output: |
+      True
+    exercise:
+      instructions: |
+        Write `get_model()` so the first call loads the course model and later calls return that same object.
+
+        Print whether two calls return the same object.
+      requires: [import, def]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        _model = None
+
+        def get_model():
+            # Load once, then reuse the model
+            pass
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        _model = None
+
+        def get_model():
+            global _model
+            if _model is None:
+                _model = SentenceTransformer(
+                    "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+                )
+            return _model
+
+        print(get_model() is get_model())
+      check: |
+        import embed_lab
+
+        assert len(embed_lab.loads) == 1, "Load the model only once."
+        first = func("get_model")()
+        second = func("get_model")()
+        assert first is second, "Return the cached model object."
+      tests:
+        - expected_output: |
+            True
+
+  # ------------------------------------------------------------------ 140
+  - slug: docker-build-time-model-download
+    number: 140
+    title: Docker build-time model download
+    summary: HANDS-ON · bake the model into the image
+    minutes: 20
+    helpers: [containers]
+    explanation: |
+      A container should not download the embedding model every time it starts. Download the model while **building** the image. The running container can then start offline. Internet is needed during that first build.
+    technical: |
+      ```dockerfile
+      FROM python:3.11-slim
+
+      WORKDIR /app
+
+      ENV HF_HOME=/opt/huggingface
+      ENV PYTHONUNBUFFERED=1
+
+      COPY requirements.txt .
+      RUN pip install --no-cache-dir -r requirements.txt
+      RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
+
+      ENV HF_HUB_OFFLINE=1
+      ENV TRANSFORMERS_OFFLINE=1
+
+      COPY . .
+      CMD ["python", "main.py"]
+      ```
+
+      `HF_HOME` chooses where the files are stored. The `RUN python -c ...` step performs the download. This editor reads the Dockerfile and does not build the image.
+    real_world: |
+      Production images often bake model files in CI. The server that runs the container may have no outbound internet, so startup cannot fetch weights.
+    example_edit: &embed_docker
+      file: Dockerfile
+      driver: |
+        import containers
+        containers.preview("Dockerfile")
+    example_code: |
+      FROM python:3.11-slim
+
+      WORKDIR /app
+
+      ENV HF_HOME=/opt/huggingface
+      ENV PYTHONUNBUFFERED=1
+
+      COPY requirements.txt .
+      RUN pip install --no-cache-dir -r requirements.txt
+      RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
+
+      ENV HF_HUB_OFFLINE=1
+      ENV TRANSFORMERS_OFFLINE=1
+
+      COPY . .
+      CMD ["python", "main.py"]
+    expected_output: |
+      Base image: python:3.11-slim
+      Working folder: /app
+      Set variable: HF_HOME=/opt/huggingface
+      Set variable: PYTHONUNBUFFERED=1
+      Copy: requirements.txt .
+      Run while building: pip install --no-cache-dir -r requirements.txt
+      Run while building: python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
+      Set variable: HF_HUB_OFFLINE=1
+      Set variable: TRANSFORMERS_OFFLINE=1
+      Copy: . .
+      Start command: python main.py
+    exercise:
+      instructions: |
+        Write a Dockerfile that:
+
+        1. Starts from `python:3.11-slim` and sets `WORKDIR` to `/app`.
+        2. Sets `HF_HOME=/opt/huggingface`.
+        3. Copies `requirements.txt` and installs it with `pip install --no-cache-dir -r requirements.txt`.
+        4. Downloads `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` with a `RUN python -c` command.
+        5. Sets `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1`.
+        6. Copies the rest of the project and starts `python main.py` with the JSON list form of `CMD`.
+      edit: *embed_docker
+      starter_code: |
+        FROM python:3.11-slim
+
+        # Add the embedding model download and offline settings
+      solution: |
+        FROM python:3.11-slim
+
+        WORKDIR /app
+
+        ENV HF_HOME=/opt/huggingface
+        COPY requirements.txt .
+        RUN pip install --no-cache-dir -r requirements.txt
+        RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
+        ENV HF_HUB_OFFLINE=1
+        ENV TRANSFORMERS_OFFLINE=1
+        COPY . .
+        CMD ["python", "main.py"]
+      check: |
+        import containers
+        try:
+            steps = containers.read_dockerfile()
+        except containers.FileProblem as exc:
+            raise AssertionError(str(exc))
+
+        def find(name, test=lambda args: True):
+            return next((i for i, (n, a) in enumerate(steps) if n == name and test(a)), None)
+
+        assert find("FROM", lambda a: a == "python:3.11-slim") == 0, "Start from python:3.11-slim."
+        assert find("WORKDIR", lambda a: a == "/app") is not None, "Set WORKDIR to /app."
+        assert find("ENV", lambda a: a.replace(" ", "") == "HF_HOME=/opt/huggingface"), "Set HF_HOME=/opt/huggingface."
+        install = find("RUN", lambda a: "pip install" in a and "requirements.txt" in a)
+        download = find("RUN", lambda a: "SentenceTransformer" in a and "paraphrase-multilingual-MiniLM-L12-v2" in a)
+        copy_req = find("COPY", lambda a: a.startswith("requirements.txt"))
+        copy_all = find("COPY", lambda a: a.strip() == ". .")
+        assert copy_req is not None and install is not None and copy_req < install, "Install requirements before the model download."
+        assert download is not None and install < download, "Download the embedding model during the build."
+        assert find("ENV", lambda a: "HF_HUB_OFFLINE=1" in a.replace(" ", "")), "Set HF_HUB_OFFLINE=1."
+        assert find("ENV", lambda a: "TRANSFORMERS_OFFLINE=1" in a.replace(" ", "")), "Set TRANSFORMERS_OFFLINE=1."
+        assert copy_all is not None and download < copy_all, "Copy the project after the model download."
+        cmd = find("CMD")
+        assert cmd is not None and "python" in steps[cmd][1] and "main.py" in steps[cmd][1], "Start python main.py."
+      tests:
+        - {}
+
+  # ------------------------------------------------------------------ 141
+  - slug: offline-embedding-inference
+    number: 141
+    title: Offline embedding inference
+    summary: HANDS-ON · encode with no download
+    minutes: 15
+    helpers: [embed_lab]
+    explanation: |
+      **Offline inference** means the model files are already on disk. The program loads them and encodes text without contacting Hugging Face. In Docker, `HF_HUB_OFFLINE=1` and `TRANSFORMERS_OFFLINE=1` tell the libraries not to download anything.
+    technical: |
+      ```python
+      import os
+
+      os.environ["HF_HUB_OFFLINE"] = "1"
+      os.environ["TRANSFORMERS_OFFLINE"] = "1"
+      ```
+
+      Set those variables before loading the model. If the files are missing, loading fails instead of starting a download. The lesson runner already works offline.
+    real_world: |
+      An air-gapped server can still embed documents if the image already contains the model. Offline flags make a missing file obvious.
+    example_code: |
+      import os
+      from sentence_transformers import SentenceTransformer
+
+      os.environ["HF_HUB_OFFLINE"] = "1"
+      os.environ["TRANSFORMERS_OFFLINE"] = "1"
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      print(os.environ["HF_HUB_OFFLINE"], os.environ["TRANSFORMERS_OFFLINE"])
+      print(model.encode("How do I submit a complaint?").shape)
+    expected_output: |
+      1 1
+      (384,)
+    exercise:
+      instructions: |
+        Set `HF_HUB_OFFLINE` and `TRANSFORMERS_OFFLINE` to `1`, then load the course model.
+
+        Encode `How do I submit a complaint?` and print the vector shape.
+      requires: [import]
+      starter_code: |
+        import os
+        from sentence_transformers import SentenceTransformer
+
+        # Turn on offline mode, load the model, and encode one sentence
+      solution: |
+        import os
+        from sentence_transformers import SentenceTransformer
+
+        os.environ["HF_HUB_OFFLINE"] = "1"
+        os.environ["TRANSFORMERS_OFFLINE"] = "1"
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        print(model.encode("How do I submit a complaint?").shape)
+      check: |
+        import os
+        import embed_lab
+
+        assert os.environ.get("HF_HUB_OFFLINE") == "1", "Set HF_HUB_OFFLINE=1."
+        assert os.environ.get("TRANSFORMERS_OFFLINE") == "1", "Set TRANSFORMERS_OFFLINE=1."
+        assert embed_lab.loads, "Load the model after enabling offline mode."
+        assert embed_lab.calls, "Encode a sentence offline."
+      tests:
+        - expected_output: |
+            (384,)
+
+  # ------------------------------------------------------------------ 142
+  - slug: embedding-quality-evaluation
+    number: 142
+    title: Embedding quality evaluation
+    summary: ADVANCED · check that ranking makes sense
+    minutes: 20
+    helpers: [embed_lab]
+    explanation: |
+      Embedding **quality** is not a single official score. A practical check is a small labelled set: pairs that should be close, and pairs that should not. If a translation scores lower than an unrelated sentence, the model or the comparison code is wrong for your task.
+    technical: |
+      Build a few test pairs, compute cosine similarity, and assert the expected ranking. Keep the pairs in the languages your users actually type. A model that works for English news may still be weak on short Malay support questions.
+    real_world: |
+      Before shipping search, teams keep a frozen list of queries and the documents that should rank first. A drop in those checks is a signal to stop the release.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+
+      def cosine(a, b):
+          return sum(x * y for x, y in zip(a, b))
+
+      related = cosine(
+          model.encode("Bagaimana cara membuat aduan?", normalize_embeddings=True),
+          model.encode("How do I submit a complaint?", normalize_embeddings=True),
+      )
+      unrelated = cosine(
+          model.encode("Bagaimana cara membuat aduan?", normalize_embeddings=True),
+          model.encode("Python is a programming language.", normalize_embeddings=True),
+      )
+      print(related > unrelated)
+    expected_output: |
+      True
+    exercise:
+      instructions: |
+        Evaluate two pairs with normalised embeddings and cosine similarity:
+
+        - related: `Bagaimana cara membuat aduan?` and `How do I submit a complaint?`
+        - unrelated: `Bagaimana cara membuat aduan?` and `Python is a programming language.`
+
+        Print whether the related score is higher.
+      requires: [import, def]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+
+        def cosine(a, b):
+            return sum(x * y for x, y in zip(a, b))
+
+        # Compare the related pair with the unrelated pair
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+
+        def cosine(a, b):
+            return sum(x * y for x, y in zip(a, b))
+
+        related = cosine(
+            model.encode("Bagaimana cara membuat aduan?", normalize_embeddings=True),
+            model.encode("How do I submit a complaint?", normalize_embeddings=True),
+        )
+        unrelated = cosine(
+            model.encode("Bagaimana cara membuat aduan?", normalize_embeddings=True),
+            model.encode("Python is a programming language.", normalize_embeddings=True),
+        )
+        print(related > unrelated)
+      check: |
+        import embed_lab
+
+        texts = [text for call in embed_lab.calls for text in call["texts"]]
+        assert any("aduan" in text.lower() for text in texts), "Encode the Malay query."
+        assert any("complaint" in text.lower() for text in texts), "Encode the related English sentence."
+        assert any("python" in text.lower() for text in texts), "Encode the unrelated sentence."
+      tests:
+        - expected_output: |
+            True
+
+  # ------------------------------------------------------------------ 143
+  - slug: multilingual-semantic-similarity
+    number: 143
+    title: Multilingual semantic similarity
+    summary: PROJECT · Malay and English matching
+    minutes: 30
+    helpers: [embed_lab]
+    explanation: |
+      This project joins the level into one small search. Load the multilingual model once, embed a query, embed the documents, and return the document with the highest cosine similarity. The query may be Malay and the documents English.
+    technical: |
+      ```python
+      def best_match(query, documents):
+          query_vector = model.encode(query, normalize_embeddings=True)
+          document_vectors = model.encode(documents, normalize_embeddings=True)
+          scores = [sum(x * y for x, y in zip(query_vector, vector)) for vector in document_vectors]
+          return documents[scores.index(max(scores))]
+      ```
+
+      Keep documents and vectors aligned by index. Return the original document text, not the vector.
+    real_world: |
+      This is the core of semantic search. A later level stores the document vectors in a database. The matching rule stays the same: embed, compare, return the nearest text.
+    example_code: |
+      from sentence_transformers import SentenceTransformer
+
+      model = SentenceTransformer(
+          "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+      )
+      documents = [
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+          "Python is a programming language.",
+      ]
+
+      def best_match(query, documents):
+          query_vector = model.encode(query, normalize_embeddings=True)
+          document_vectors = model.encode(documents, normalize_embeddings=True)
+          scores = [
+              sum(x * y for x, y in zip(query_vector, vector))
+              for vector in document_vectors
+          ]
+          return documents[scores.index(max(scores))]
+
+      print(best_match("Bagaimana cara membuat aduan?", documents))
+    expected_output: |
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Write `best_match(query, documents)`:
+
+        1. Load the course model once, outside the function.
+        2. Encode the query and the documents with `normalize_embeddings=True`.
+        3. Score each document with the dot product.
+        4. Return the document text with the highest score.
+
+        Print the best match for `Bagaimana cara membuat aduan?` against:
+
+        - `Submit a complaint with the online form.`
+        - `Reset a password from the account page.`
+        - `Python is a programming language.`
+      requires: [import, def]
+      starter_code: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+
+        def best_match(query, documents):
+            # Return the document whose meaning is closest to the query
+            pass
+      solution: |
+        from sentence_transformers import SentenceTransformer
+
+        model = SentenceTransformer(
+            "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
+        )
+        documents = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+
+        def best_match(query, documents):
+            query_vector = model.encode(query, normalize_embeddings=True)
+            document_vectors = model.encode(documents, normalize_embeddings=True)
+            scores = [
+                sum(x * y for x, y in zip(query_vector, vector))
+                for vector in document_vectors
+            ]
+            return documents[scores.index(max(scores))]
+
+        print(best_match("Bagaimana cara membuat aduan?", documents))
+      check: |
+        docs = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        expect_call("best_match", ("Bagaimana cara membuat aduan?", docs), docs[0])
+        expect_call("best_match", ("How do I reset my password?", docs), docs[1])
+      tests:
+        - expected_output: |
+            Submit a complaint with the online form.
