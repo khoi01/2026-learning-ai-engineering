@@ -154,7 +154,10 @@ def execute(code, stdin="", mode="live", check="", timeout=None, files=None, hel
     helpers = helpers or []
     # Lessons that call a web API or a local model get extra time.
     if timeout is None and (
-        "ollama_lab" in helpers or "embed_lab" in helpers or "vector_lab" in helpers
+        "ollama_lab" in helpers
+        or "embed_lab" in helpers
+        or "vector_lab" in helpers
+        or "rag_lab" in helpers
     ):
         timeout = max(TIMEOUT, MODEL_TIMEOUT)
     elif timeout is None and "jsonplaceholder" in helpers:
@@ -163,7 +166,7 @@ def execute(code, stdin="", mode="live", check="", timeout=None, files=None, hel
         timeout = TIMEOUT
     memory_mb = MEMORY_MB
     max_procs = MAX_PROCS
-    if "embed_lab" in helpers or "vector_lab" in helpers:
+    if "embed_lab" in helpers or "vector_lab" in helpers or "rag_lab" in helpers:
         memory_mb = max(MEMORY_MB, EMBED_MEMORY_MB)
         max_procs = max(MAX_PROCS, EMBED_MAX_PROCS)
     for name in helpers:
@@ -201,7 +204,7 @@ def _execute(code, stdin, mode, check, timeout, files, helpers, memory_mb=MEMORY
             env["API_RELAY_URL"] = API_RELAY_URL
         if OLLAMA_RELAY_URL:
             env["OLLAMA_RELAY_URL"] = OLLAMA_RELAY_URL
-        if "embed_lab" in helpers or "vector_lab" in helpers:
+        if "embed_lab" in helpers or "vector_lab" in helpers or "rag_lab" in helpers:
             env["HF_HOME"] = os.environ.get("HF_HOME", "/opt/huggingface")
             env["SENTENCE_TRANSFORMERS_HOME"] = os.environ.get(
                 "SENTENCE_TRANSFORMERS_HOME", env["HF_HOME"]

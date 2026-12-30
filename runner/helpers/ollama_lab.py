@@ -99,6 +99,39 @@ def practice_reply(body):
             text = '{"city": "Ipoh", "country": "Malaysia"}'
         else:
             text = '{"topic": "tokens", "summary": "Models read text as tokens."}'
+    elif "copy the matching procedure from the context" in sys_low:
+        context = last.lower()
+        question = low
+        if "context:" in question:
+            question = question.split("question:", 1)[-1]
+        if ("aduan" in question or "complaint" in question) and (
+            "complaint" in context or "online form" in context
+        ):
+            text = "Submit a complaint with the online form."
+        elif ("password" in question or "laluan" in question) and "password" in context:
+            text = "Reset a password from the account page."
+        else:
+            text = "I don't know."
+    elif "answer only from the context" in sys_low:
+        context = last.lower()
+        question = low
+        if "context:" in question:
+            question = question.split("question:", 1)[-1]
+        if "capital of france" in question or "atlantis" in question:
+            text = "I don't know."
+        elif ("aduan" in question or "complaint" in question) and (
+            "complaint" in context or "online form" in context
+        ):
+            text = "Submit a complaint with the online form."
+        elif ("password" in question or "laluan" in question) and "password" in context:
+            text = "Reset a password from the account page."
+        else:
+            text = "I don't know."
+    elif "standalone search question" in sys_low:
+        if "password" in low or "that" in low or "it" in low:
+            text = "How do I reset a password?"
+        else:
+            text = last.strip() or "How do I submit a complaint?"
     elif "only the notes" in sys_low or "only use the notes" in sys_low:
         if "atlantis" in low:
             text = "I don't know from the notes."

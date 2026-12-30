@@ -149,6 +149,31 @@ def test_vector_lab_standin_search():
     assert result["stdout"] == "0\none\none\n"
 
 
+def test_rag_lab_standin_pipeline():
+    code = (
+        "from pypdf import PdfReader\n"
+        "from langchain_text_splitters import RecursiveCharacterTextSplitter\n"
+        "from langchain_huggingface import HuggingFaceEmbeddings\n"
+        "from langchain_chroma import Chroma\n"
+        "text = PdfReader('procedures.pdf').pages[0].extract_text()\n"
+        "print('complaint' in text.lower())\n"
+        "chunks = RecursiveCharacterTextSplitter(chunk_size=40, chunk_overlap=8).split_text(text)\n"
+        "print(len(chunks) > 1)\n"
+        "embeddings = HuggingFaceEmbeddings(\n"
+        "    model_name='sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2',\n"
+        "    encode_kwargs={'normalize_embeddings': True},\n"
+        ")\n"
+        "store = Chroma.from_texts(\n"
+        "    ['Submit a complaint with the online form.', 'Python is a programming language.'],\n"
+        "    embeddings,\n"
+        ")\n"
+        "print(store.similarity_search('Bagaimana cara membuat aduan?', k=1)[0].page_content)\n"
+    )
+    result = executor.execute(code, helpers=["embed_lab", "rag_lab"])
+    assert result["status"] == "ok", result["stderr"]
+    assert result["stdout"] == "True\nTrue\nSubmit a complaint with the online form.\n"
+
+
 def test_git_lab():
     script = ('git init\ngit add .\ngit commit -m "one"\ngit checkout -b side\n'
               'edit app.py more\ngit commit -am "two"\ngit switch main\nedit README.md more\n'

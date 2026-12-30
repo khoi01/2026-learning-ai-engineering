@@ -2,7 +2,7 @@
 
 This fast-track roadmap focuses on building practical AI applications using locally hosted LLMs with Ollama, multilingual embeddings with Sentence Transformers, LangChain for LLM orchestration, and LangGraph for stateful AI workflows.
 
-The course is organised as **levels**. Levels 1–13 match the lessons in this project. Level 10 is **Ollama: Local LLM Engineering**. Level 11 is **LangChain Fundamentals**. Level 12 is **Embedding Engineering**. Level 13 is **Vector Database Engineering**. Later levels continue the same sequence.
+The course is organised as **levels**. Levels 1–14 match the lessons in this project. Level 10 is **Ollama: Local LLM Engineering**. Level 11 is **LangChain Fundamentals**. Level 12 is **Embedding Engineering**. Level 13 is **Vector Database Engineering**. Level 14 is **RAG Engineering Fundamentals**. Later levels continue the same sequence.
 
 ## **Learning priority labels**
 
@@ -181,7 +181,7 @@ The course is organised as **levels**. Levels 1–13 match the lessons in this p
 | 86  | GPU vs CPU inference                | FAST-TRACK |
 | 87  | Fine-tuning concepts                | OPTIONAL   |
 
-Levels 1–8 use the light Docker stack. Levels 9–11 can use the same stack with a practice chat model. Start the `ai` profile when you want the real local model. Levels 12 and 13 use the real embedding model baked into the runner image.
+Levels 1–8 use the light Docker stack. Levels 9–11 and Level 14 can use the same stack with a practice chat model. Start the `ai` profile when you want the real local model. Levels 12, 13 and 14 use the real embedding model baked into the runner image.
 
 **L09-PROJECT:** Create prompts that generate consistent, validated JSON responses.
 
@@ -569,6 +569,8 @@ User Question
 ```
 
 **Important:** The selected embedding model has a relatively short default sequence length of 128 tokens. Use token-aware chunking and test retrieval quality to avoid silently truncating important document content.
+
+Lessons 160–183 follow the table above, then the project. The lesson runner installs pypdf, python-docx, LangChain text splitters, HuggingFace embeddings and Chroma. The chat model is `qwen2.5:0.5b` on the light stack, or the real local model when the `ai` profile is running. Sample PDF, Word, CSV and text files are written into the editor for each run.
 
 **L14-PROJECT:** Build a multilingual PDF question-answering application with source citations and fully local inference.
 

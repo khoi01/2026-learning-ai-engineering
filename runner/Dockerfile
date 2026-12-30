@@ -15,7 +15,8 @@ COPY requirements.txt ./
 RUN pip install --no-cache-dir torch --index-url https://download.pytorch.org/whl/cpu \
     && pip install --no-cache-dir -r requirements.txt \
     && pip install --no-cache-dir sentence-transformers==5.1.2 \
-    && pip install --no-cache-dir faiss-cpu==1.16.1 chromadb==1.5.9 qdrant-client==1.21.0
+    && pip install --no-cache-dir faiss-cpu==1.16.1 chromadb==1.5.9 qdrant-client==1.21.0 \
+    && pip install --no-cache-dir langchain-text-splitters==1.2.0 langchain-huggingface==1.3.0 langchain-chroma==1.2.0 pypdf==6.6.0 python-docx==1.2.0
 
 # Bake the embedding model into the image so lesson runs stay offline.
 RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')" \

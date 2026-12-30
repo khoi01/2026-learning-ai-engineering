@@ -1,0 +1,1724 @@
+level:
+  number: 14
+  title: RAG Engineering Fundamentals
+  description: Load documents, chunk them, store the vectors, retrieve context, and answer with a local model. Citations and a no-answer path keep the reply tied to the sources.
+
+tutorials:
+  # ------------------------------------------------------------------ 160
+  - slug: rag-architecture
+    number: 160
+    title: Retrieval-Augmented Generation architecture
+    summary: CORE · retrieve first, then generate
+    minutes: 15
+    explanation: |
+      **Retrieval-Augmented Generation** answers a question from documents you stored, not only from the model's memory. The program first finds the nearest passages. Then it gives those passages to the language model as context.
+
+      The embedding model and the chat model do different jobs. The embedding model turns text into vectors for search. The chat model writes the answer.
+    technical: |
+      ```python
+      steps = [
+          "load documents",
+          "chunk text",
+          "embed chunks",
+          "store vectors",
+          "retrieve context",
+          "generate answer",
+      ]
+      ```
+
+      Keep those steps separate. A weak answer can come from a bad chunk, a missed retrieval, or a prompt that ignored the context.
+    real_world: |
+      A help desk stores procedures as documents. A Malay question retrieves the English procedure, and the model answers from that procedure instead of guessing.
+    example_code: |
+      steps = [
+          "load documents",
+          "chunk text",
+          "embed chunks",
+          "store vectors",
+          "retrieve context",
+          "generate answer",
+      ]
+      for number, step in enumerate(steps, start=1):
+          print(f"{number}. {step}")
+    expected_output: |
+      1. load documents
+      2. chunk text
+      3. embed chunks
+      4. store vectors
+      5. retrieve context
+      6. generate answer
+    exercise:
+      instructions: |
+        Create a list called `steps` with these six RAG stages, in order:
+
+        - `load documents`
+        - `chunk text`
+        - `embed chunks`
+        - `store vectors`
+        - `retrieve context`
+        - `generate answer`
+
+        Print each step on its own line.
+      requires: [for]
+      starter_code: |
+        steps = []
+        # Add the six RAG stages, then print them
+      solution: |
+        steps = [
+            "load documents",
+            "chunk text",
+            "embed chunks",
+            "store vectors",
+            "retrieve context",
+            "generate answer",
+        ]
+        for step in steps:
+            print(step)
+      check: |
+        expect_var("steps", [
+            "load documents",
+            "chunk text",
+            "embed chunks",
+            "store vectors",
+            "retrieve context",
+            "generate answer",
+        ])
+      tests:
+        - expected_output: |
+            load documents
+            chunk text
+            embed chunks
+            store vectors
+            retrieve context
+            generate answer
+
+  # ------------------------------------------------------------------ 161
+  - slug: document-ingestion
+    number: 161
+    title: Document ingestion
+    summary: CORE · bring source files into the program
+    minutes: 15
+    helpers: [rag_lab]
+    explanation: |
+      **Ingestion** is the step that finds source files and reads them into Python. A RAG system cannot search a PDF that is still sitting on disk. The program must open each file and keep the text with the file name.
+    technical: |
+      ```python
+      from pathlib import Path
+
+      paths = sorted(Path(".").glob("procedures.*"))
+      print([path.name for path in paths])
+      ```
+
+      This editor writes sample files named `procedures.txt`, `procedures.csv`, `procedures.pdf` and `procedures.docx` into the run folder.
+    real_world: |
+      A nightly job lists the new procedure files, records each file name, and sends the text to the next cleaning step.
+    example_code: |
+      from pathlib import Path
+
+      names = sorted(path.name for path in Path(".").glob("procedures.*"))
+      print(len(names))
+      print(names[0])
+      print(names[-1])
+    expected_output: |
+      4
+      procedures.csv
+      procedures.txt
+    exercise:
+      instructions: |
+        Use `pathlib.Path` to collect every file whose name starts with `procedures.`.
+
+        Print how many files you found, then print the names in sorted order, one per line.
+      requires: [import, for]
+      starter_code: |
+        from pathlib import Path
+
+        # Find procedures.* files and print the count and names
+      solution: |
+        from pathlib import Path
+
+        names = sorted(path.name for path in Path(".").glob("procedures.*"))
+        print(len(names))
+        for name in names:
+            print(name)
+      check: |
+        names = var("names")
+        assert len(names) == 4, "Find the four procedures files."
+      tests:
+        - expected_output: |
+            4
+            procedures.csv
+            procedures.docx
+            procedures.pdf
+            procedures.txt
+
+  # ------------------------------------------------------------------ 162
+  - slug: pdf-document-loading
+    number: 162
+    title: PDF document loading
+    summary: HANDS-ON · extract text from a PDF
+    minutes: 20
+    helpers: [rag_lab]
+    explanation: |
+      A PDF stores drawing instructions, not a plain paragraph. A loader such as `pypdf` reads each page and returns the text it can extract. Always keep the file name, because later citations need it.
+    technical: |
+      ```python
+      from pypdf import PdfReader
+
+      reader = PdfReader("procedures.pdf")
+      text = "\n".join(page.extract_text() or "" for page in reader.pages)
+      ```
+
+      `extract_text()` can return `None` for an empty page. Treat that as an empty string.
+    real_world: |
+      Council procedures often arrive as PDF files. The loader turns each file into text before chunking.
+    example_code: |
+      from pypdf import PdfReader
+
+      reader = PdfReader("procedures.pdf")
+      text = "\n".join(page.extract_text() or "" for page in reader.pages)
+      print(len(reader.pages))
+      print("complaint" in text.lower())
+    expected_output: |
+      1
+      True
+    exercise:
+      instructions: |
+        Load `procedures.pdf` with `PdfReader`. Join the extracted page text into `text`.
+
+        Print the number of pages, then print whether `complaint` appears in `text`.
+      requires: [import, for]
+      starter_code: |
+        from pypdf import PdfReader
+
+        # Read procedures.pdf and print the page count and whether complaint appears
+      solution: |
+        from pypdf import PdfReader
+
+        reader = PdfReader("procedures.pdf")
+        parts = []
+        for page in reader.pages:
+            parts.append(page.extract_text() or "")
+        text = "\n".join(parts)
+        print(len(reader.pages))
+        print("complaint" in text.lower())
+      check: |
+        text = var("text")
+        assert "complaint" in text.lower(), "Extract the PDF text."
+      tests:
+        - expected_output: |
+            1
+            True
+
+  # ------------------------------------------------------------------ 163
+  - slug: word-document-loading
+    number: 163
+    title: Word document loading
+    summary: HANDS-ON · read paragraphs from a Word file
+    minutes: 20
+    helpers: [rag_lab]
+    explanation: |
+      A Word file stores paragraphs. `python-docx` opens a `.docx` file and gives you `document.paragraphs`. Join those paragraphs to get the document text.
+    technical: |
+      ```python
+      from docx import Document
+
+      document = Document("procedures.docx")
+      text = "\n".join(paragraph.text for paragraph in document.paragraphs)
+      ```
+
+      Empty paragraphs still appear in the list. Skip them if they add noise.
+    real_world: |
+      Policy updates often arrive as Word files from another team. The loader reads the paragraphs and keeps the file name for citations.
+    example_code: |
+      from docx import Document
+
+      document = Document("procedures.docx")
+      paragraphs = [paragraph.text for paragraph in document.paragraphs if paragraph.text.strip()]
+      print(len(paragraphs))
+      print(paragraphs[0])
+    expected_output: |
+      3
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Load `procedures.docx`. Collect non-empty paragraph texts in `paragraphs`.
+
+        Print how many paragraphs you kept, then print the first paragraph.
+      requires: [import, for]
+      starter_code: |
+        from docx import Document
+
+        # Read procedures.docx and print the paragraph count and first paragraph
+      solution: |
+        from docx import Document
+
+        document = Document("procedures.docx")
+        paragraphs = []
+        for paragraph in document.paragraphs:
+            if paragraph.text.strip():
+                paragraphs.append(paragraph.text)
+        print(len(paragraphs))
+        print(paragraphs[0])
+      check: |
+        paragraphs = var("paragraphs")
+        assert paragraphs[0] == "Submit a complaint with the online form."
+      tests:
+        - expected_output: |
+            3
+            Submit a complaint with the online form.
+
+  # ------------------------------------------------------------------ 164
+  - slug: csv-document-loading
+    number: 164
+    title: CSV document loading
+    summary: HANDS-ON · load rows as documents
+    minutes: 15
+    helpers: [rag_lab]
+    explanation: |
+      A CSV file is already a table. Each row can become one document. Keep the useful columns, such as the text and the source name.
+    technical: |
+      ```python
+      import csv
+
+      with open("procedures.csv", encoding="utf-8") as file:
+          rows = list(csv.DictReader(file))
+      ```
+
+      `DictReader` uses the header row as dictionary keys.
+    real_world: |
+      A team exports the procedure list from a spreadsheet. Each row is one document with an id and a source label.
+    example_code: |
+      import csv
+
+      with open("procedures.csv", encoding="utf-8") as file:
+          rows = list(csv.DictReader(file))
+      print(len(rows))
+      print(rows[0]["text"])
+    expected_output: |
+      3
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Read `procedures.csv` with `csv.DictReader` into `rows`.
+
+        Print the number of rows, then print the `text` of the first row.
+      requires: [import]
+      starter_code: |
+        import csv
+
+        # Read procedures.csv and print the row count and first text
+      solution: |
+        import csv
+
+        with open("procedures.csv", encoding="utf-8") as file:
+            rows = list(csv.DictReader(file))
+        print(len(rows))
+        print(rows[0]["text"])
+      check: |
+        rows = var("rows")
+        assert len(rows) == 3
+        assert rows[0]["id"] == "doc-1"
+      tests:
+        - expected_output: |
+            3
+            Submit a complaint with the online form.
+
+  # ------------------------------------------------------------------ 165
+  - slug: text-document-loading
+    number: 165
+    title: Text document loading
+    summary: HANDS-ON · read a plain text file
+    minutes: 15
+    helpers: [rag_lab]
+    explanation: |
+      A `.txt` file is the simplest source. Open it with UTF-8, read the text, and keep the file name. Later steps should not care whether the text came from PDF, Word, CSV or plain text.
+    technical: |
+      ```python
+      with open("procedures.txt", encoding="utf-8") as file:
+          text = file.read()
+      ```
+    real_world: |
+      Notes copied from email are often saved as text files. The same cleaning and chunking steps still apply.
+    example_code: |
+      with open("procedures.txt", encoding="utf-8") as file:
+          text = file.read()
+      lines = [line for line in text.splitlines() if line.strip()]
+      print(len(lines))
+      print(lines[1])
+    expected_output: |
+      3
+      Reset a password from the account page.
+    exercise:
+      instructions: |
+        Read `procedures.txt` into `text`. Build `lines` with the non-empty lines.
+
+        Print the number of lines, then print the second line.
+      requires: [for]
+      starter_code: |
+        # Read procedures.txt, keep non-empty lines, print the count and second line
+      solution: |
+        with open("procedures.txt", encoding="utf-8") as file:
+            text = file.read()
+        lines = []
+        for line in text.splitlines():
+            if line.strip():
+                lines.append(line)
+        print(len(lines))
+        print(lines[1])
+      check: |
+        lines = var("lines")
+        assert lines[1] == "Reset a password from the account page."
+      tests:
+        - expected_output: |
+            3
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 166
+  - slug: document-preprocessing
+    number: 166
+    title: Document preprocessing
+    summary: CORE · turn loaded text into records
+    minutes: 15
+    helpers: [rag_lab]
+    explanation: |
+      After loading, turn each source into a record with `text` and `source`. Later steps read those records instead of opening files again.
+    technical: |
+      ```python
+      documents = [
+          {"text": text, "source": "procedures.txt"},
+      ]
+      ```
+    real_world: |
+      The index job stores one record per file. Search later returns the text and the source name together.
+    example_code: |
+      with open("procedures.txt", encoding="utf-8") as file:
+          text = file.read().strip()
+      documents = [{"text": text, "source": "procedures.txt"}]
+      print(len(documents))
+      print(documents[0]["source"])
+    expected_output: |
+      1
+      procedures.txt
+    exercise:
+      instructions: |
+        Read `procedures.txt`. Create `documents` as a list with one dictionary. The dictionary must have `text` and `source`. Use `procedures.txt` as the source.
+
+        Print the number of documents, then the source.
+      starter_code: |
+        # Load procedures.txt into a documents list
+      solution: |
+        with open("procedures.txt", encoding="utf-8") as file:
+            text = file.read().strip()
+        documents = [{"text": text, "source": "procedures.txt"}]
+        print(len(documents))
+        print(documents[0]["source"])
+      check: |
+        documents = var("documents")
+        assert documents[0]["source"] == "procedures.txt"
+        assert "complaint" in documents[0]["text"].lower()
+      tests:
+        - expected_output: |
+            1
+            procedures.txt
+
+  # ------------------------------------------------------------------ 167
+  - slug: text-cleaning
+    number: 167
+    title: Text cleaning
+    summary: CORE · strip noise before chunking
+    minutes: 15
+    explanation: |
+      Cleaning removes extra spaces, blank lines and odd line breaks. Search works better when the same sentence is stored in one stable form.
+    technical: |
+      ```python
+      cleaned = " ".join(text.split())
+      ```
+
+      `split()` without arguments breaks on any whitespace, then `join` puts single spaces back.
+    real_world: |
+      PDF extraction often inserts extra spaces. Cleaning those spaces keeps duplicate sentences from looking different.
+    example_code: |
+      text = "  Submit a complaint   with the online form.  \n"
+      cleaned = " ".join(text.split())
+      print(cleaned)
+    expected_output: |
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Set `text` to `  Reset a password   from the account page.  `.
+
+        Clean it into `cleaned` with single spaces and no leading or trailing space. Print `cleaned`.
+      starter_code: |
+        text = "  Reset a password   from the account page.  "
+        # Clean the extra spaces
+      solution: |
+        text = "  Reset a password   from the account page.  "
+        cleaned = " ".join(text.split())
+        print(cleaned)
+      check: |
+        expect_var("cleaned", "Reset a password from the account page.")
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 168
+  - slug: text-chunking
+    number: 168
+    title: Text chunking
+    summary: CORE · split long text into passages
+    minutes: 15
+    explanation: |
+      Embedding models have a short input limit. This course model reads about 128 tokens. **Chunking** splits a long document into shorter passages so each passage can be embedded without silent truncation.
+    technical: |
+      ```python
+      chunks = [text[i:i + 40] for i in range(0, len(text), 40)]
+      ```
+
+      Each chunk should stay short enough for the embedding model.
+    real_world: |
+      A long procedure is stored as several passages. Search returns the passage that matches the question, not the whole file.
+    example_code: |
+      text = "Submit a complaint with the online form. Reset a password from the account page."
+      chunks = [text[i:i + 40] for i in range(0, len(text), 40)]
+      print(len(chunks) > 1)
+      print(all(len(chunk) <= 40 for chunk in chunks))
+    expected_output: |
+      True
+      True
+    exercise:
+      instructions: |
+        Split this text into `chunks` of at most 30 characters:
+
+        `Submit a complaint with the online form.`
+
+        Print whether there is more than one chunk, then whether every chunk is at most 30 characters.
+      requires: [for]
+      starter_code: |
+        text = "Submit a complaint with the online form."
+        chunks = []
+        # Split text into chunks of at most 30 characters
+      solution: |
+        text = "Submit a complaint with the online form."
+        chunks = []
+        for i in range(0, len(text), 30):
+            chunks.append(text[i:i + 30])
+        print(len(chunks) > 1)
+        too_long = False
+        for chunk in chunks:
+            if len(chunk) > 30:
+                too_long = True
+        print(not too_long)
+      check: |
+        chunks = var("chunks")
+        assert len(chunks) > 1, "Create more than one chunk."
+        assert all(len(chunk) <= 30 for chunk in chunks)
+      tests:
+        - expected_output: |
+            True
+            True
+
+  # ------------------------------------------------------------------ 169
+  - slug: chunk-size-and-overlap
+    number: 169
+    title: Chunk size and overlap
+    summary: CORE · keep neighbouring chunks connected
+    minutes: 15
+    explanation: |
+      **Chunk size** is the maximum length of one passage. **Overlap** repeats a little text at the start of the next chunk so a sentence split across the boundary is still searchable.
+    technical: |
+      ```python
+      size = 30
+      overlap = 10
+      start = 0
+      while start < len(text):
+          chunk = text[start:start + size]
+          start += size - overlap
+      ```
+    real_world: |
+      A procedure step that sits on a chunk boundary would be missed without overlap. A small overlap keeps that step in at least one stored passage.
+    example_code: |
+      text = "Submit a complaint with the online form."
+      size = 20
+      overlap = 5
+      chunks = []
+      start = 0
+      while start < len(text):
+          chunks.append(text[start:start + size])
+          start += size - overlap
+      print(len(chunks) > 1)
+      print(chunks[0][-overlap:] == chunks[1][:overlap])
+    expected_output: |
+      True
+      True
+    exercise:
+      instructions: |
+        Split `Reset a password from the account page.` with chunk size 18 and overlap 6.
+
+        Store the pieces in `chunks`. Print whether there is more than one chunk, then whether the overlap matches.
+      requires: [while]
+      starter_code: |
+        text = "Reset a password from the account page."
+        size = 18
+        overlap = 6
+        chunks = []
+        # Build overlapping chunks
+      solution: |
+        text = "Reset a password from the account page."
+        size = 18
+        overlap = 6
+        chunks = []
+        start = 0
+        while start < len(text):
+            chunks.append(text[start:start + size])
+            start += size - overlap
+        print(len(chunks) > 1)
+        print(chunks[0][-overlap:] == chunks[1][:overlap])
+      check: |
+        chunks = var("chunks")
+        assert len(chunks) > 1
+        assert chunks[0][-6:] == chunks[1][:6]
+      tests:
+        - expected_output: |
+            True
+            True
+
+  # ------------------------------------------------------------------ 170
+  - slug: recursive-character-text-splitter
+    number: 170
+    title: RecursiveCharacterTextSplitter
+    summary: HANDS-ON · LangChain text splitter
+    minutes: 20
+    helpers: [rag_lab]
+    explanation: |
+      `RecursiveCharacterTextSplitter` tries to split on paragraphs, then lines, then spaces, and only then on characters. You still set `chunk_size` and `chunk_overlap`.
+    technical: |
+      ```python
+      from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+      splitter = RecursiveCharacterTextSplitter(chunk_size=40, chunk_overlap=10)
+      chunks = splitter.split_text(text)
+      ```
+    real_world: |
+      Production RAG jobs use this splitter so chunks stay near sentence boundaries instead of cutting every 40 characters.
+    example_code: |
+      from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+      text = "Submit a complaint with the online form.\nReset a password from the account page."
+      splitter = RecursiveCharacterTextSplitter(chunk_size=40, chunk_overlap=10)
+      chunks = splitter.split_text(text)
+      print(len(chunks) > 1)
+      print(all(chunk.strip() for chunk in chunks))
+    expected_output: |
+      True
+      True
+    exercise:
+      instructions: |
+        Create a `RecursiveCharacterTextSplitter` with `chunk_size=35` and `chunk_overlap=5`.
+
+        Split `Submit a complaint with the online form. Reset a password from the account page.` into `chunks`.
+
+        Print whether there is more than one chunk.
+      requires: [import]
+      starter_code: |
+        from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+        text = "Submit a complaint with the online form. Reset a password from the account page."
+        # Create the splitter and split the text
+      solution: |
+        from langchain_text_splitters import RecursiveCharacterTextSplitter
+
+        text = "Submit a complaint with the online form. Reset a password from the account page."
+        splitter = RecursiveCharacterTextSplitter(chunk_size=35, chunk_overlap=5)
+        chunks = splitter.split_text(text)
+        print(len(chunks) > 1)
+      check: |
+        chunks = var("chunks")
+        assert len(chunks) > 1, "Split the text into more than one chunk."
+      tests:
+        - expected_output: |
+            True
+
+  # ------------------------------------------------------------------ 171
+  - slug: document-metadata
+    number: 171
+    title: Document metadata
+    summary: CORE · keep source fields with each chunk
+    minutes: 15
+    helpers: [rag_lab]
+    explanation: |
+      **Metadata** is the extra fields stored with a chunk, such as the file name and language. Search uses the vector. The citation uses the metadata.
+    technical: |
+      ```python
+      from langchain_core.documents import Document
+
+      document = Document(
+          page_content="Submit a complaint with the online form.",
+          metadata={"source": "procedures.pdf", "lang": "en"},
+      )
+      ```
+    real_world: |
+      When the answer cites `procedures.pdf`, that name came from metadata stored at ingestion time.
+    example_code: |
+      from langchain_core.documents import Document
+
+      document = Document(
+          page_content="Submit a complaint with the online form.",
+          metadata={"source": "procedures.pdf", "lang": "en"},
+      )
+      print(document.metadata["source"])
+      print(document.metadata["lang"])
+    expected_output: |
+      procedures.pdf
+      en
+    exercise:
+      instructions: |
+        Create a `Document` called `document` with page content `Reset a password from the account page.` and metadata `source=procedures.docx` and `lang=en`.
+
+        Print the source, then the language.
+      requires: [import]
+      starter_code: |
+        from langchain_core.documents import Document
+
+        # Create the document with metadata
+      solution: |
+        from langchain_core.documents import Document
+
+        document = Document(
+            page_content="Reset a password from the account page.",
+            metadata={"source": "procedures.docx", "lang": "en"},
+        )
+        print(document.metadata["source"])
+        print(document.metadata["lang"])
+      check: |
+        document = var("document")
+        assert document.metadata["source"] == "procedures.docx"
+        assert document.page_content == "Reset a password from the account page."
+      tests:
+        - expected_output: |
+            procedures.docx
+            en
+
+  # ------------------------------------------------------------------ 172
+  - slug: huggingface-embeddings
+    number: 172
+    title: HuggingFaceEmbeddings
+    summary: HANDS-ON · LangChain wrapper for the course model
+    minutes: 20
+    helpers: [embed_lab, rag_lab]
+    explanation: |
+      `HuggingFaceEmbeddings` is the LangChain wrapper around the Sentence Transformers model. Use the same course model as Level 12, on CPU, with normalised vectors.
+    technical: |
+      ```python
+      from langchain_huggingface import HuggingFaceEmbeddings
+
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      vector = embeddings.embed_query("Bagaimana cara membuat aduan?")
+      ```
+    real_world: |
+      The RAG pipeline embeds chunks once and embeds each question at search time with the same model.
+    example_code: |
+      from langchain_huggingface import HuggingFaceEmbeddings
+
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      vector = embeddings.embed_query("Bagaimana cara membuat aduan?")
+      print(len(vector))
+    expected_output: |
+      384
+    exercise:
+      instructions: |
+        Create `HuggingFaceEmbeddings` for the course model, with CPU and `normalize_embeddings=True`.
+
+        Embed `How do I reset my password?` and print the vector length.
+      requires: [import]
+      starter_code: |
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        # Create the embeddings object and print the query vector length
+      solution: |
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        vector = embeddings.embed_query("How do I reset my password?")
+        print(len(vector))
+      check: |
+        vector = var("vector")
+        assert len(vector) == 384, "The course model returns 384 numbers."
+      tests:
+        - expected_output: |
+            384
+
+  # ------------------------------------------------------------------ 173
+  - slug: vector-store-integration
+    number: 173
+    title: Vector store integration
+    summary: HANDS-ON · store chunks in Chroma through LangChain
+    minutes: 20
+    helpers: [embed_lab, rag_lab]
+    explanation: |
+      LangChain's `Chroma` store takes texts, metadata and the embedding object. It embeds the texts and stores them. You do not pass vectors yourself.
+    technical: |
+      ```python
+      from langchain_chroma import Chroma
+
+      store = Chroma.from_texts(
+          texts,
+          embeddings,
+          metadatas=[{"source": "procedures.txt"}] * len(texts),
+          collection_name="procedures",
+      )
+      ```
+    real_world: |
+      After chunking, the job writes every chunk into Chroma with its source metadata. Search later asks that same store.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_huggingface import HuggingFaceEmbeddings
+
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      texts = [
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+          "Python is a programming language.",
+      ]
+      store = Chroma.from_texts(texts, embeddings, collection_name="procedures")
+      docs = store.similarity_search("Bagaimana cara membuat aduan?", k=1)
+      print(docs[0].page_content)
+    expected_output: |
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Store the three example texts in a Chroma collection named `procedures`.
+
+        Search with `How do I reset my password?` and `k=1`. Print the nearest document text.
+      requires: [import]
+      starter_code: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        texts = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        # Store the texts and print the nearest match for the password question
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        texts = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+            "Python is a programming language.",
+        ]
+        store = Chroma.from_texts(texts, embeddings, collection_name="procedures")
+        docs = store.similarity_search("How do I reset my password?", k=1)
+        print(docs[0].page_content)
+      check: |
+        docs = var("docs")
+        assert docs[0].page_content == "Reset a password from the account page."
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 174
+  - slug: retriever-configuration
+    number: 174
+    title: Retriever configuration
+    summary: CORE · choose how many passages to return
+    minutes: 15
+    helpers: [embed_lab, rag_lab]
+    explanation: |
+      A **retriever** is the search interface used by the rest of the chain. `as_retriever(search_kwargs={"k": 2})` means return the two nearest chunks.
+    technical: |
+      ```python
+      retriever = store.as_retriever(search_kwargs={"k": 2})
+      docs = retriever.invoke("Bagaimana cara membuat aduan?")
+      ```
+    real_world: |
+      A short answer may need one passage. A comparison question may need two or three. `k` is that choice.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_huggingface import HuggingFaceEmbeddings
+
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(
+          [
+              "Submit a complaint with the online form.",
+              "Reset a password from the account page.",
+              "Python is a programming language.",
+          ],
+          embeddings,
+      )
+      retriever = store.as_retriever(search_kwargs={"k": 2})
+      docs = retriever.invoke("Bagaimana cara membuat aduan?")
+      print(len(docs))
+      print(docs[0].page_content)
+    expected_output: |
+      2
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Build the same store. Create a retriever with `k=1`. Search with `How do I reset my password?` and print the returned document text.
+      requires: [import]
+      starter_code: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(
+            [
+                "Submit a complaint with the online form.",
+                "Reset a password from the account page.",
+                "Python is a programming language.",
+            ],
+            embeddings,
+        )
+        # Create a retriever with k=1 and print the password match
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(
+            [
+                "Submit a complaint with the online form.",
+                "Reset a password from the account page.",
+                "Python is a programming language.",
+            ],
+            embeddings,
+        )
+        retriever = store.as_retriever(search_kwargs={"k": 1})
+        docs = retriever.invoke("How do I reset my password?")
+        print(docs[0].page_content)
+      check: |
+        docs = var("docs")
+        assert len(docs) == 1
+        assert docs[0].page_content == "Reset a password from the account page."
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 175
+  - slug: context-retrieval
+    number: 175
+    title: Context retrieval
+    summary: CORE · join retrieved passages into context
+    minutes: 15
+    helpers: [embed_lab, rag_lab]
+    explanation: |
+      Retrieval returns documents. The language model needs one context string. Join the retrieved `page_content` values with blank lines between them.
+    technical: |
+      ```python
+      docs = retriever.invoke(question)
+      context = "\n\n".join(doc.page_content for doc in docs)
+      ```
+    real_world: |
+      The prompt later says "use this context". That string is built here, from retrieval, not typed by hand.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_huggingface import HuggingFaceEmbeddings
+
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(
+          [
+              "Submit a complaint with the online form.",
+              "Reset a password from the account page.",
+          ],
+          embeddings,
+      )
+      docs = store.as_retriever(search_kwargs={"k": 1}).invoke("Bagaimana cara membuat aduan?")
+      context = "\n\n".join(doc.page_content for doc in docs)
+      print(context)
+    expected_output: |
+      Submit a complaint with the online form.
+    exercise:
+      instructions: |
+        Retrieve the nearest document for `How do I reset my password?` with `k=1`.
+
+        Build `context` from the retrieved page contents and print it.
+      requires: [import]
+      starter_code: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(
+            [
+                "Submit a complaint with the online form.",
+                "Reset a password from the account page.",
+            ],
+            embeddings,
+        )
+        # Retrieve context for the password question
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(
+            [
+                "Submit a complaint with the online form.",
+                "Reset a password from the account page.",
+            ],
+            embeddings,
+        )
+        docs = store.as_retriever(search_kwargs={"k": 1}).invoke("How do I reset my password?")
+        context = "\n\n".join(doc.page_content for doc in docs)
+        print(context)
+      check: |
+        expect_var("context", "Reset a password from the account page.")
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 176
+  - slug: context-injection
+    number: 176
+    title: Context injection
+    summary: CORE · put retrieved text into the prompt
+    minutes: 15
+    explanation: |
+      **Context injection** places the retrieved passages into the prompt the model will read. The question stays separate from the context so the model can see both.
+    technical: |
+      ```python
+      prompt = f"Context:\n{context}\n\nQuestion: {question}"
+      ```
+    real_world: |
+      The model never sees the PDF. It sees the prompt your program built from retrieval.
+    example_code: |
+      context = "Submit a complaint with the online form."
+      question = "Bagaimana cara membuat aduan?"
+      prompt = f"Context:\n{context}\n\nQuestion: {question}"
+      print(prompt)
+    expected_output: |
+      Context:
+      Submit a complaint with the online form.
+
+      Question: Bagaimana cara membuat aduan?
+    exercise:
+      instructions: |
+        Set `context` to `Reset a password from the account page.` and `question` to `How do I reset my password?`.
+
+        Build `prompt` in the same shape as the example and print it.
+      starter_code: |
+        context = "Reset a password from the account page."
+        question = "How do I reset my password?"
+        # Build the prompt with context and question
+      solution: |
+        context = "Reset a password from the account page."
+        question = "How do I reset my password?"
+        prompt = f"Context:\n{context}\n\nQuestion: {question}"
+        print(prompt)
+      check: |
+        prompt = var("prompt")
+        assert "Context:" in prompt and "Question:" in prompt
+        assert "Reset a password from the account page." in prompt
+      tests:
+        - expected_output: |
+            Context:
+            Reset a password from the account page.
+
+            Question: How do I reset my password?
+
+  # ------------------------------------------------------------------ 177
+  - slug: rag-prompt-engineering
+    number: 177
+    title: RAG prompt engineering
+    summary: CORE · tell the model to stay with the context
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      A RAG prompt tells the model to answer only from the context. If the context is not enough, the model should say it does not know. That instruction belongs in the system message.
+    technical: |
+      ```python
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "Answer only from the context. If the context does not contain the answer, say I don't know."),
+          ("human", "Context:\n{context}\n\nQuestion: {question}"),
+      ])
+      ```
+    real_world: |
+      Without that instruction, a fluent model can invent a procedure that is not in the stored documents.
+    example_code: |
+      from langchain_core.prompts import ChatPromptTemplate
+
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "Answer only from the context. If the context does not contain the answer, say I don't know."),
+          ("human", "Context:\n{context}\n\nQuestion: {question}"),
+      ])
+      messages = prompt.invoke({
+          "context": "Submit a complaint with the online form.",
+          "question": "Bagaimana cara membuat aduan?",
+      })
+      print(messages.messages[0].content.startswith("Answer only from the context."))
+      print("Question: Bagaimana cara membuat aduan?" in messages.messages[1].content)
+    expected_output: |
+      True
+      True
+    exercise:
+      instructions: |
+        Build the same RAG prompt. Invoke it with context `Reset a password from the account page.` and question `How do I reset my password?`.
+
+        Print whether the system message starts with `Answer only from the context.` and whether the human message contains the question.
+      requires: [import]
+      starter_code: |
+        from langchain_core.prompts import ChatPromptTemplate
+
+        # Build the RAG prompt and check the two messages
+      solution: |
+        from langchain_core.prompts import ChatPromptTemplate
+
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", "Answer only from the context. If the context does not contain the answer, say I don't know."),
+            ("human", "Context:\n{context}\n\nQuestion: {question}"),
+        ])
+        messages = prompt.invoke({
+            "context": "Reset a password from the account page.",
+            "question": "How do I reset my password?",
+        })
+        print(messages.messages[0].content.startswith("Answer only from the context."))
+        print("How do I reset my password?" in messages.messages[1].content)
+      check: |
+        messages = var("messages")
+        assert "Answer only from the context." in messages.messages[0].content
+      tests:
+        - expected_output: |
+            True
+            True
+
+  # ------------------------------------------------------------------ 178
+  - slug: ollama-answer-generation
+    number: 178
+    title: Ollama answer generation
+    summary: HANDS-ON · generate an answer from retrieved context
+    minutes: 20
+    helpers: [ollama_lab, embed_lab, rag_lab]
+    explanation: |
+      After retrieval, send the RAG prompt to the local chat model. This course uses `qwen2.5:0.5b` through `ChatOllama`. Start the `ai` profile for the real model. Until then the practice model answers.
+    technical: |
+      ```python
+      chain = prompt | llm | StrOutputParser()
+      answer = chain.invoke({"context": context, "question": question})
+      ```
+    real_world: |
+      The officer sees a short answer. The program built that answer from retrieved procedures and a local model.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_core.output_parsers import StrOutputParser
+      from langchain_core.prompts import ChatPromptTemplate
+      from langchain_huggingface import HuggingFaceEmbeddings
+      from langchain_ollama import ChatOllama
+
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(
+          [
+              "Submit a complaint with the online form.",
+              "Reset a password from the account page.",
+          ],
+          embeddings,
+      )
+      question = "Bagaimana cara membuat aduan?"
+      docs = store.as_retriever(search_kwargs={"k": 1}).invoke(question)
+      context = "\n\n".join(doc.page_content for doc in docs)
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "Copy the matching procedure from the context. Reply with that procedure only."),
+          ("human", "Context:\n{context}\n\nQuestion: {question}"),
+      ])
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      print((prompt | llm | StrOutputParser()).invoke({"context": context, "question": question}))
+    expected_output: |
+      Submit a complaint with the online form.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Retrieve context for `How do I reset my password?` with `k=1`. Ask the local model to copy the matching procedure from that context. Print the answer.
+      requires: [import]
+      starter_code: |
+        from langchain_chroma import Chroma
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from langchain_ollama import ChatOllama
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(
+            [
+                "Submit a complaint with the online form.",
+                "Reset a password from the account page.",
+            ],
+            embeddings,
+        )
+        # Retrieve context, then print the model answer
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from langchain_ollama import ChatOllama
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(
+            [
+                "Submit a complaint with the online form.",
+                "Reset a password from the account page.",
+            ],
+            embeddings,
+        )
+        question = "How do I reset my password?"
+        docs = store.as_retriever(search_kwargs={"k": 1}).invoke(question)
+        context = "\n\n".join(doc.page_content for doc in docs)
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", "Copy the matching procedure from the context. Reply with that procedure only."),
+            ("human", "Context:\n{context}\n\nQuestion: {question}"),
+        ])
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        print((prompt | llm | StrOutputParser()).invoke({"context": context, "question": question}))
+      check: |
+        import ollama_lab
+
+        assert ollama_lab.calls, "Call the local model after retrieval."
+        context = var("context")
+        assert "password" in context.lower(), "Retrieve the password procedure first."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 179
+  - slug: source-citations
+    number: 179
+    title: Source citations
+    summary: CORE · show which document supported the answer
+    minutes: 15
+    helpers: [embed_lab, rag_lab]
+    explanation: |
+      A citation names the source of the retrieved passage. Store `source` in metadata, then print it with the answer. The reader can open that file and check the claim.
+    technical: |
+      ```python
+      print(docs[0].page_content)
+      print("Source:", docs[0].metadata["source"])
+      ```
+    real_world: |
+      A help desk reply that cites `procedures.pdf` is easier to trust than an answer with no source.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_huggingface import HuggingFaceEmbeddings
+
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      texts = [
+          "Submit a complaint with the online form.",
+          "Reset a password from the account page.",
+      ]
+      store = Chroma.from_texts(
+          texts,
+          embeddings,
+          metadatas=[{"source": "procedures.pdf"}, {"source": "accounts.pdf"}],
+      )
+      docs = store.similarity_search("Bagaimana cara membuat aduan?", k=1)
+      print(docs[0].page_content)
+      print("Source:", docs[0].metadata["source"])
+    expected_output: |
+      Submit a complaint with the online form.
+      Source: procedures.pdf
+    exercise:
+      instructions: |
+        Store the two texts with sources `procedures.pdf` and `accounts.pdf`.
+
+        Search with `How do I reset my password?` and `k=1`. Print the document text, then `Source:` and the source name.
+      requires: [import]
+      starter_code: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        texts = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+        ]
+        # Store sources, search, then print the text and citation
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        texts = [
+            "Submit a complaint with the online form.",
+            "Reset a password from the account page.",
+        ]
+        store = Chroma.from_texts(
+            texts,
+            embeddings,
+            metadatas=[{"source": "procedures.pdf"}, {"source": "accounts.pdf"}],
+        )
+        docs = store.similarity_search("How do I reset my password?", k=1)
+        print(docs[0].page_content)
+        print("Source:", docs[0].metadata["source"])
+      check: |
+        docs = var("docs")
+        assert docs[0].metadata["source"] == "accounts.pdf"
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+            Source: accounts.pdf
+
+  # ------------------------------------------------------------------ 180
+  - slug: no-answer-handling
+    number: 180
+    title: No-answer handling
+    summary: CORE · refuse when the documents do not help
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      If the question is outside the stored documents, the program should not invent an answer. Tell the model to say it does not know, and keep that path in the prompt.
+    technical: |
+      ```python
+      system = "Answer only from the context. If the context does not contain the answer, say I don't know."
+      ```
+    real_world: |
+      A question about the capital of France should not pull a complaint procedure and pretend that is the answer. The safe reply is that the documents do not say.
+    example_code: |
+      from langchain_core.output_parsers import StrOutputParser
+      from langchain_core.prompts import ChatPromptTemplate
+      from langchain_ollama import ChatOllama
+
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "Answer only from the context. If the context does not contain the answer, say I don't know."),
+          ("human", "Context:\n{context}\n\nQuestion: {question}"),
+      ])
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      print((prompt | llm | StrOutputParser()).invoke({
+          "context": "Submit a complaint with the online form.",
+          "question": "What is the capital of France?",
+      }))
+    expected_output: |
+      I don't know.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Ask the local model the question `What is the capital of France?` with context `Reset a password from the account page.`
+
+        Use the RAG system instruction that requires answering only from the context. Print the answer.
+      requires: [import]
+      starter_code: |
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_ollama import ChatOllama
+
+        # Ask a question the context cannot answer
+      solution: |
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_ollama import ChatOllama
+
+        prompt = ChatPromptTemplate.from_messages([
+            ("system", "Answer only from the context. If the context does not contain the answer, say I don't know."),
+            ("human", "Context:\n{context}\n\nQuestion: {question}"),
+        ])
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        print((prompt | llm | StrOutputParser()).invoke({
+            "context": "Reset a password from the account page.",
+            "question": "What is the capital of France?",
+        }))
+      check: |
+        import ollama_lab
+
+        assert ollama_lab.calls, "Call the local model."
+        messages = ollama_lab.calls[-1]["body"].get("messages", [])
+        system = " ".join(m.get("content", "") for m in messages if m.get("role") == "system")
+        assert "Answer only from the context" in system
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 181
+  - slug: document-re-indexing
+    number: 181
+    title: Document re-indexing
+    summary: HANDS-ON · replace a stored document
+    minutes: 20
+    helpers: [embed_lab, rag_lab]
+    explanation: |
+      When a procedure changes, delete the old record and add the new text with the same id. Search should then return the updated wording.
+    technical: |
+      ```python
+      store.delete(ids=["doc-1"])
+      store.add_texts(["Submit a complaint by phone."], ids=["doc-1"])
+      ```
+    real_world: |
+      The complaints office changes the form name. Re-indexing replaces that one document. The rest of the collection stays.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_huggingface import HuggingFaceEmbeddings
+
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma(collection_name="procedures", embedding_function=embeddings)
+      store.add_texts(
+          ["Submit a complaint with the online form."],
+          ids=["doc-1"],
+          metadatas=[{"source": "procedures.pdf"}],
+      )
+      store.delete(ids=["doc-1"])
+      store.add_texts(
+          ["Submit a complaint by phone."],
+          ids=["doc-1"],
+          metadatas=[{"source": "procedures.pdf"}],
+      )
+      print(store.similarity_search("complaint", k=1)[0].page_content)
+    expected_output: |
+      Submit a complaint by phone.
+    exercise:
+      instructions: |
+        Create a Chroma collection named `procedures`. Add `Reset a password by phone.` as `doc-1`.
+
+        Delete `doc-1`, then add `Reset a password from the account page.` with the same id.
+
+        Print the nearest text for `password`.
+      requires: [import]
+      starter_code: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        # Add, replace, then search
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_huggingface import HuggingFaceEmbeddings
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma(collection_name="procedures", embedding_function=embeddings)
+        store.add_texts(["Reset a password by phone."], ids=["doc-1"])
+        store.delete(ids=["doc-1"])
+        store.add_texts(["Reset a password from the account page."], ids=["doc-1"])
+        print(store.similarity_search("password", k=1)[0].page_content)
+      check: |
+        store = var("store")
+        text = store.similarity_search("password", k=1)[0].page_content
+        assert text == "Reset a password from the account page."
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 182
+  - slug: conversation-aware-retrieval
+    number: 182
+    title: Conversation-aware retrieval
+    summary: ADVANCED · rewrite a follow-up before search
+    minutes: 20
+    helpers: [ollama_lab, embed_lab, rag_lab]
+    explanation: |
+      A follow-up such as `What about that?` is a poor search query. First rewrite it as a standalone question using the earlier turn. Then retrieve with the rewritten question.
+    technical: |
+      ```python
+      rewrite_prompt = ChatPromptTemplate.from_messages([
+          ("system", "Rewrite the follow-up as a standalone search question."),
+          ("human", "History: {history}\nFollow-up: {question}"),
+      ])
+      standalone = rewrite_chain.invoke({"history": history, "question": question})
+      docs = retriever.invoke(standalone)
+      ```
+    real_world: |
+      A user asks how to reset a password, then asks `Can I do that online?`. Search needs the rewritten question, not the short follow-up alone.
+    example_code: |
+      from langchain_chroma import Chroma
+      from langchain_core.output_parsers import StrOutputParser
+      from langchain_core.prompts import ChatPromptTemplate
+      from langchain_huggingface import HuggingFaceEmbeddings
+      from langchain_ollama import ChatOllama
+
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(
+          [
+              "Submit a complaint with the online form.",
+              "Reset a password from the account page.",
+          ],
+          embeddings,
+      )
+      rewrite = ChatPromptTemplate.from_messages([
+          ("system", "Rewrite the follow-up as a standalone search question."),
+          ("human", "History: {history}\nFollow-up: {question}"),
+      ])
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      standalone = (rewrite | llm | StrOutputParser()).invoke({
+          "history": "How do I reset my password?",
+          "question": "Can I do that online?",
+      })
+      print(standalone)
+      print(store.similarity_search(standalone, k=1)[0].page_content)
+    expected_output: |
+      How do I reset a password?
+      Reset a password from the account page.
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Rewrite the follow-up `Can I do that online?` after history `How do I reset my password?`.
+
+        Use the system instruction `Rewrite the follow-up as a standalone search question.`
+
+        Search with the rewritten question and print the rewritten question, then the nearest document text.
+      requires: [import]
+      starter_code: |
+        from langchain_chroma import Chroma
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from langchain_ollama import ChatOllama
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(
+            [
+                "Submit a complaint with the online form.",
+                "Reset a password from the account page.",
+            ],
+            embeddings,
+        )
+        # Rewrite the follow-up, then search
+      solution: |
+        from langchain_chroma import Chroma
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from langchain_ollama import ChatOllama
+
+        embeddings = HuggingFaceEmbeddings(
+            model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+            model_kwargs={"device": "cpu"},
+            encode_kwargs={"normalize_embeddings": True},
+        )
+        store = Chroma.from_texts(
+            [
+                "Submit a complaint with the online form.",
+                "Reset a password from the account page.",
+            ],
+            embeddings,
+        )
+        rewrite = ChatPromptTemplate.from_messages([
+            ("system", "Rewrite the follow-up as a standalone search question."),
+            ("human", "History: {history}\nFollow-up: {question}"),
+        ])
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+        standalone = (rewrite | llm | StrOutputParser()).invoke({
+            "history": "How do I reset my password?",
+            "question": "Can I do that online?",
+        })
+        print(standalone)
+        print(store.similarity_search(standalone, k=1)[0].page_content)
+      check: |
+        import ollama_lab
+
+        assert ollama_lab.calls, "Rewrite the follow-up with the local model."
+        standalone = var("standalone")
+        assert standalone.strip(), "Keep the rewritten question."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 183
+  - slug: multilingual-pdf-question-answering
+    number: 183
+    title: Multilingual PDF question answering
+    summary: PROJECT · PDF RAG with citations
+    minutes: 30
+    helpers: [ollama_lab, embed_lab, rag_lab]
+    explanation: |
+      This project loads `procedures.pdf`, cleans the text, stores it in Chroma, retrieves with a Malay or English question, answers with the local model, and prints the source file name. Inference stays on this computer.
+    technical: |
+      Load the PDF, split the cleaned text into procedure sentences, store each sentence with `source=procedures.pdf`, retrieve `k=1`, build the RAG prompt, then print the answer and the citation.
+    real_world: |
+      This is a small local document assistant. Later levels add hybrid search, reranking and a web API. The core path stays the same: load, chunk, retrieve, answer, cite.
+    example_code: |
+      from pypdf import PdfReader
+      from langchain_chroma import Chroma
+      from langchain_core.output_parsers import StrOutputParser
+      from langchain_core.prompts import ChatPromptTemplate
+      from langchain_huggingface import HuggingFaceEmbeddings
+      from langchain_ollama import ChatOllama
+
+      reader = PdfReader("procedures.pdf")
+      raw = " ".join(" ".join((page.extract_text() or "").split()) for page in reader.pages)
+      texts = []
+      for part in raw.split(". "):
+          part = part.strip()
+          if part:
+              texts.append(part if part.endswith(".") else part + ".")
+      embeddings = HuggingFaceEmbeddings(
+          model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+          model_kwargs={"device": "cpu"},
+          encode_kwargs={"normalize_embeddings": True},
+      )
+      store = Chroma.from_texts(
+          texts,
+          embeddings,
+          metadatas=[{"source": "procedures.pdf"}] * len(texts),
+      )
+      question = "Bagaimana cara membuat aduan?"
+      docs = store.similarity_search(question, k=1)
+      context = docs[0].page_content
+      prompt = ChatPromptTemplate.from_messages([
+          ("system", "Copy the matching procedure from the context. Reply with that procedure only."),
+          ("human", "Context:\n{context}\n\nQuestion: {question}"),
+      ])
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+      print((prompt | llm | StrOutputParser()).invoke({"context": context, "question": question}))
+      print("Source:", docs[0].metadata["source"])
+    expected_output: |
+      Submit a complaint with the online form.
+      Source: procedures.pdf
+    expected_pattern: '[\s\S]+Source: procedures\.pdf\s*'
+    exercise:
+      instructions: |
+        Write `answer(question)` that:
+
+        1. Loads `procedures.pdf`
+        2. Stores the cleaned text in Chroma with source `procedures.pdf`
+        3. Retrieves the nearest document
+        4. Asks the local model to copy the matching procedure from that context
+        5. Returns the answer text
+
+        Print `answer("Bagaimana cara membuat aduan?")`, then print `Source: procedures.pdf`.
+      requires: [import, def]
+      starter_code: |
+        from pypdf import PdfReader
+        from langchain_chroma import Chroma
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from langchain_ollama import ChatOllama
+
+        def answer(question):
+            # Load the PDF, retrieve context, and return the model answer
+            pass
+      solution: |
+        from pypdf import PdfReader
+        from langchain_chroma import Chroma
+        from langchain_core.output_parsers import StrOutputParser
+        from langchain_core.prompts import ChatPromptTemplate
+        from langchain_huggingface import HuggingFaceEmbeddings
+        from langchain_ollama import ChatOllama
+
+        def answer(question):
+            reader = PdfReader("procedures.pdf")
+            raw = " ".join(" ".join((page.extract_text() or "").split()) for page in reader.pages)
+            texts = []
+            for part in raw.split(". "):
+                part = part.strip()
+                if part:
+                    texts.append(part if part.endswith(".") else part + ".")
+            embeddings = HuggingFaceEmbeddings(
+                model_name="sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+                model_kwargs={"device": "cpu"},
+                encode_kwargs={"normalize_embeddings": True},
+            )
+            store = Chroma.from_texts(
+                texts,
+                embeddings,
+                metadatas=[{"source": "procedures.pdf"}] * len(texts),
+            )
+            docs = store.similarity_search(question, k=1)
+            prompt = ChatPromptTemplate.from_messages([
+                ("system", "Copy the matching procedure from the context. Reply with that procedure only."),
+                ("human", "Context:\n{context}\n\nQuestion: {question}"),
+            ])
+            llm = ChatOllama(model="qwen2.5:0.5b", temperature=0)
+            return (prompt | llm | StrOutputParser()).invoke({
+                "context": docs[0].page_content,
+                "question": question,
+            })
+
+        print(answer("Bagaimana cara membuat aduan?"))
+        print("Source: procedures.pdf")
+      check: |
+        import ollama_lab
+
+        result = func("answer")("Bagaimana cara membuat aduan?")
+        assert str(result).strip(), "answer() should return the model reply."
+        assert ollama_lab.calls, "Call the local model from answer()."
+      tests:
+        - pattern: '[\s\S]+Source: procedures\.pdf\s*'
