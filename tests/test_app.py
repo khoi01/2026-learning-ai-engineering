@@ -203,10 +203,56 @@ def test_progress_syncs_without_passwords(tmp_path):
     assert latest["secret"] == "class-secret"
     assert latest["user"]["username"] == "boss" and latest["user"]["role"] == "admin"
     assert latest["progress"]["completed"] == 1
+    assert any(row["slug"] == "hello-world" and row["is_completed"] == 1 for row in latest["lessons"])
     assert "password" not in latest and "password_hash" not in latest["user"]
     html = admin.get("/admin").get_data(as_text=True)
     assert "boss" in html and "hello-world" not in html
     assert "Hello World" in html or "Python installation" in html or "Finished" in html or "%" in html
+
+
+def test_reregister_restores_sheet_progress(tmp_path):
+    store = {"users": [], "progress": [], "lessons": []}
+
+    def fake_post(body):
+        if body["action"] == "progress":
+            username = body["username"].lower()
+            lessons = [row for row in store["lessons"] if row["username"].lower() == username]
+            return {"ok": True, "lessons": lessons}
+        if body["action"] == "roster":
+            return {"ok": True, "users": store["users"], "progress": store["progress"]}
+        if body["action"] == "upsert":
+            store["users"] = [row for row in store["users"] if row["username"].lower() != body["user"]["username"].lower()]
+            store["progress"] = [row for row in store["progress"] if row["username"].lower() != body["progress"]["username"].lower()]
+            store["lessons"] = [row for row in store["lessons"] if row["username"].lower() != body["user"]["username"].lower()]
+            store["users"].append(body["user"])
+            store["progress"].append(body["progress"])
+            store["lessons"].extend(body.get("lessons") or [])
+            return {"ok": True}
+        return {"ok": False, "error": "unknown action"}
+
+    first = create_app({
+        "TESTING": True, "DATA_DIR": str(tmp_path / "one"), "SECRET_KEY": "test",
+        "SHEETS_SCRIPT_URL": "https://script.google.com/macros/s/demo/exec",
+        "SHEETS_SECRET": "class-secret",
+        "SHEETS_POST": fake_post,
+        "ADMIN_USERNAME": "",
+    })
+    client = Client(first).register("alice")
+    client.send("PUT", "/api/tutorials/hello-world/completion", {"is_completed": True})
+    assert store["progress"][-1]["completed"] == 1
+
+    second = create_app({
+        "TESTING": True, "DATA_DIR": str(tmp_path / "two"), "SECRET_KEY": "test",
+        "SHEETS_SCRIPT_URL": "https://script.google.com/macros/s/demo/exec",
+        "SHEETS_SECRET": "class-secret",
+        "SHEETS_POST": fake_post,
+        "ADMIN_USERNAME": "",
+    })
+    restored = Client(second).register("alice", password="new-password")
+    lesson = restored.get("/api/tutorials/hello-world").get_json()
+    assert lesson["is_completed"]
+    assert store["progress"][-1]["completed"] == 1
+    assert restored.get("/api/progress").get_json()["completed"] == 1
 
 
 def test_sheet_outage_keeps_local_progress(tmp_path):

@@ -113,6 +113,7 @@ def register():
             role = "admin" if username.lower() == current_app.config["ADMIN_USERNAME"].lower() else "user"
             user_id = models.create_user(username, generate_password_hash(password), role=role)
             if user_id is not None:
+                sheets.restore_progress(user_id)
                 sheets.schedule_sync(user_id)
                 _start_session(user_id)
                 return redirect(url_for("views.dashboard"))
@@ -133,6 +134,7 @@ def login():
         if user and valid:
             models.promote_admin(current_app.config["ADMIN_USERNAME"])
             user = models.get_user(user["id"])
+            sheets.restore_progress(user["id"])
             sheets.schedule_sync(user["id"])
             _start_session(user["id"])
             return redirect(_safe_next())

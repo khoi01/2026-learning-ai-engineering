@@ -190,6 +190,7 @@ def sheet_payload(user_id, conn=None):
         """
         SELECT t.title, t.slug, t.number,
                COALESCE(p.is_completed, 0) AS is_completed,
+               p.completed_at,
                COALESCE(p.exercise_passed, 0) AS exercise_passed,
                p.last_visited_at
         FROM tutorials t
@@ -225,7 +226,99 @@ def sheet_payload(user_id, conn=None):
             "last_activity": last_activity,
             "updated_at": stamp,
         },
+        "lessons": [
+            {
+                "username": user["username"],
+                "slug": row["slug"],
+                "is_completed": int(row["is_completed"]),
+                "completed_at": row["completed_at"] or "",
+                "exercise_passed": int(row["exercise_passed"]),
+                "last_visited_at": row["last_visited_at"] or "",
+            }
+            for row in lessons
+            if row["is_completed"] or row["exercise_passed"] or row["last_visited_at"]
+        ],
     }
+
+
+def _flag(value):
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, (int, float)):
+        return value != 0
+    return str(value or "").strip().lower() in {"1", "true", "yes"}
+
+
+def _stamp(value):
+    text = str(value or "").strip()
+    return text or None
+
+
+def _later(left, right):
+    if not left:
+        return right
+    if not right:
+        return left
+    return left if left >= right else right
+
+
+def apply_remote_progress(user_id, lessons):
+    """Merge sheet lesson rows into local progress. Completed work stays completed."""
+    db = get_db()
+    by_slug = {
+        row["slug"]: row["id"]
+        for row in db.execute("SELECT id, slug FROM tutorials WHERE active = 1")
+    }
+    changed = False
+    for item in lessons or []:
+        slug = str(item.get("slug") or "").strip()
+        tutorial_id = by_slug.get(slug)
+        if tutorial_id is None:
+            continue
+        local = db.execute(
+            """
+            SELECT is_completed, completed_at, exercise_passed, last_visited_at
+            FROM tutorial_progress WHERE user_id = ? AND tutorial_id = ?
+            """,
+            (user_id, tutorial_id),
+        ).fetchone()
+        remote_completed = _flag(item.get("is_completed"))
+        remote_passed = _flag(item.get("exercise_passed"))
+        remote_visited = _stamp(item.get("last_visited_at"))
+        remote_completed_at = _stamp(item.get("completed_at"))
+        if local is None:
+            if not (remote_completed or remote_passed or remote_visited):
+                continue
+            _update_progress(
+                user_id,
+                tutorial_id,
+                is_completed=int(remote_completed),
+                completed_at=remote_completed_at if remote_completed else None,
+                exercise_passed=int(remote_passed),
+                last_visited_at=remote_visited,
+            )
+            changed = True
+            continue
+        completed = bool(local["is_completed"]) or remote_completed
+        passed = bool(local["exercise_passed"]) or remote_passed
+        visited = _later(local["last_visited_at"], remote_visited)
+        completed_at = local["completed_at"] or (remote_completed_at if completed else None)
+        if (
+            completed != bool(local["is_completed"])
+            or passed != bool(local["exercise_passed"])
+            or visited != local["last_visited_at"]
+            or completed_at != local["completed_at"]
+        ):
+            _update_progress(
+                user_id,
+                tutorial_id,
+                is_completed=int(completed),
+                completed_at=completed_at,
+                exercise_passed=int(passed),
+                last_visited_at=visited,
+            )
+            changed = True
+    return changed
 
 
 # Lessons and progress

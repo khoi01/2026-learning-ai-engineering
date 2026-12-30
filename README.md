@@ -1,6 +1,6 @@
 # From Zero to Hero (AI Engineering)
 
-A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Progress is stored in SQLite. Levels 1–11 are included.
+A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Each computer keeps its own accounts in SQLite. When Google Sheets is configured, lesson progress also syncs to a shared class sheet. Levels 1–11 are included.
 
 ## Run with Docker
 
@@ -18,7 +18,21 @@ docker compose --profile ai up --build -d
 
 Open <http://localhost:5000> and create an account.
 
-To stop the app and keep your data, run `docker compose down`. Add `--profile ai` if that profile is running. `docker compose down -v` deletes the database volume. `docker compose --profile ai down -v` also deletes the downloaded model.
+To stop the app and keep local accounts, saved code and notes:
+
+```bash
+docker compose down
+```
+
+If the AI profile is running, stop that too:
+
+```bash
+docker compose --profile ai down
+```
+
+`docker compose down` does not stop `ollama`, `ollama-setup` or `ollama-relay`. Those containers can leave `python-tutorials_sandbox` in use. If that warning appears, run `docker compose --profile ai down`.
+
+`docker compose down -v` deletes the local database volume, so accounts on this computer are gone. `docker compose --profile ai down -v` also deletes the downloaded model. After the database volume is deleted, register again. Use the same username to restore lesson progress from the class sheet.
 
 ### Settings
 
@@ -44,14 +58,18 @@ After changing `.env`, restart the app:
 docker compose up -d
 ```
 
+If the AI profile is running, use `docker compose --profile ai up -d`.
+
 ## Shared class progress
 
-Each learner still runs this project on their own computer. Passwords stay in the local SQLite database. When `SHEETS_SCRIPT_URL` and `SHEETS_SECRET` are set, the app sends a progress summary to a Google Sheet: username, role, completed lessons, exercises passed and last activity. Saved code and notes stay local.
+Each learner still runs this project on their own computer. Passwords stay in the local SQLite database. When `SHEETS_SCRIPT_URL` and `SHEETS_SECRET` are set, the app sends progress to a Google Sheet: username, role, completed lessons, exercises passed, last activity, and one row per started lesson. Saved code and notes stay local.
+
+If a learner deletes the project, moves to another computer, or registers again with the **same username**, the app reads that username’s lesson rows from the sheet and restores completed lessons, passed exercises and last visits. They choose a new local password. Saved code and notes from the old computer do not come back.
 
 ### Teacher setup
 
 1. Create a Google Sheet.
-2. Open **Extensions → Apps Script**, paste `docs/google-apps-script.js`, and save.
+2. Open **Extensions → Apps Script**, paste `docs/google-apps-script.js`, and save. If this script was already deployed, paste the latest file again and use **Deploy → Manage deployments → Edit → New version** so restore can read the **Lessons** tab.
 3. In Apps Script, open **Project Settings → Script properties** and add `SHEETS_SECRET`. Use a long random value, for example `python-class-7f3k9`.
 4. Click **Deploy → New deployment → Web app**. Set **Execute as** to **Me** and **Who has access** to **Anyone**. Copy the web app URL. It ends with `/exec`.
 5. Put these values in the teacher `.env`:
@@ -62,8 +80,9 @@ SHEETS_SCRIPT_URL=https://script.google.com/macros/s/your-deployment-id/exec
 SHEETS_SECRET=python-class-7f3k9
 ```
 
-6. Restart with `docker compose up -d`.
-7. Register or log in with that admin username and open **Admin**. That page reads the **Users** and **Progress** tabs.
+6. Restart with `docker compose up -d`. If the AI profile is running, use `docker compose --profile ai up -d`.
+7. Register or log in with that admin username and open **Admin**. That page reads the **Users** and **Progress** tabs. The **Lessons** tab stores the per-lesson rows used to restore progress.
+8. After updating an already deployed script, ask current students to log in once so their lesson rows are written to **Lessons**.
 
 Give every student the same `SHEETS_SCRIPT_URL` and `SHEETS_SECRET`. Keep the secret private to the class.
 
@@ -79,12 +98,14 @@ SHEETS_SECRET=python-class-7f3k9
 
 Leave `ADMIN_USERNAME` empty. The student then starts the app, opens <http://localhost:5000>, and creates their own account. Their progress syncs to the class sheet after they log in, open a lesson, complete a lesson, or pass an exercise.
 
+On another computer, or after `docker compose down -v`, the local account is gone. The student registers again with the **same username** and a new password. The class sheet must be reachable, and the teacher must be running the current Apps Script. The new account then shows the restored completed lessons, passed exercises and last visits. Saved code and notes from the old computer stay on that computer.
+
 | Who | `ADMIN_USERNAME` | `SHEETS_SCRIPT_URL` | `SHEETS_SECRET` |
 |-----|------------------|---------------------|-----------------|
 | Teacher | their login username | class web app URL | class secret |
 | Student | leave empty | same class web app URL | same class secret |
 
-If the sheet is unreachable, the local app keeps working and retries the sync later. If **Admin** shows `unauthorized`, the `SHEETS_SECRET` in `.env` does not match the Apps Script script property. If it shows `Not Found`, copy the current `/exec` URL from **Deploy → Manage deployments**.
+If the sheet is unreachable, the local app keeps working and retries the sync later. If **Admin** shows `unauthorized`, the `SHEETS_SECRET` in `.env` does not match the Apps Script script property. If it shows `Not Found`, copy the current `/exec` URL from **Deploy → Manage deployments**. If a student registers again and progress does not return, confirm they used the same username, the teacher deployed the current Apps Script, and that student had logged in once after that deploy so the **Lessons** tab had their rows.
 
 ## How code execution works
 

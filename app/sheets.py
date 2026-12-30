@@ -1,4 +1,4 @@
-"""Sync local progress summaries to a Google Sheet through Apps Script."""
+"""Sync local progress to a Google Sheet through Apps Script."""
 
 import json
 import logging
@@ -13,6 +13,10 @@ from . import models
 
 log = logging.getLogger(__name__)
 SCRIPT_HOSTS = {"script.google.com", "script.googleusercontent.com"}
+
+
+class SheetActionUnsupported(RuntimeError):
+    """The deployed Apps Script does not know this action yet."""
 
 
 def configured():
@@ -47,11 +51,21 @@ def flush_pending():
 def flush_user(user_id):
     if not configured():
         return False
-    payload = models.sheet_payload(user_id)
-    if payload is None:
+    user = models.get_user(user_id)
+    if user is None:
         models.clear_sync(user_id)
         return False
     try:
+        try:
+            remote = fetch_user_progress(user["username"])
+        except SheetActionUnsupported:
+            remote = None
+        if remote is not None:
+            models.apply_remote_progress(user_id, remote)
+        payload = models.sheet_payload(user_id)
+        if payload is None:
+            models.clear_sync(user_id)
+            return False
         _post({"action": "upsert", **payload})
     except Exception as exc:
         log.warning("Sheet sync failed for user %s: %s", user_id, exc)
@@ -71,6 +85,39 @@ def fetch_roster():
         "users": data.get("users") or [],
         "progress": data.get("progress") or [],
     }
+
+
+def fetch_user_progress(username):
+    if not configured():
+        raise RuntimeError("Google Sheets sync is not configured.")
+    data = _post({"action": "progress", "username": username})
+    if not data.get("ok"):
+        error = data.get("error") or "The sheet could not be read."
+        if error == "unknown action":
+            raise SheetActionUnsupported(error)
+        raise RuntimeError(error)
+    lessons = data.get("lessons") or []
+    if not isinstance(lessons, list):
+        raise RuntimeError("Google Sheets returned an unexpected progress list.")
+    return lessons
+
+
+def restore_progress(user_id):
+    """Pull this username's lesson progress from the class sheet, if it is configured."""
+    if not configured():
+        return False
+    user = models.get_user(user_id)
+    if user is None:
+        return False
+    try:
+        models.apply_remote_progress(user_id, fetch_user_progress(user["username"]))
+    except SheetActionUnsupported:
+        return False
+    except Exception as exc:
+        log.warning("Could not restore sheet progress for user %s: %s", user_id, exc)
+        models.queue_sync(user_id)
+        return False
+    return True
 
 
 def _post(payload):
@@ -96,7 +143,7 @@ def _post(payload):
         raise RuntimeError("Google Sheets returned an unreadable response.") from exc
     if not isinstance(data, dict):
         raise RuntimeError("Google Sheets returned an unexpected response.")
-    if data.get("ok") is False and payload.get("action") != "roster":
+    if data.get("ok") is False and payload.get("action") not in ("roster", "progress"):
         raise RuntimeError(data.get("error") or "Google Sheets rejected the update.")
     return data
 
