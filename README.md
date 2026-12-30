@@ -1,12 +1,36 @@
 # From Zero to Hero (AI Engineering)
 
-A Flask app for learning Python, with accounts, progress tracking, a live code editor, auto-checked exercises and auto-saved code and notes. Each computer keeps its own accounts in SQLite. When Google Sheets is configured, lesson progress also syncs to a shared class sheet. Levels 1–18 are included.
+A local learning app for Python and AI engineering. You get an account, a lesson dashboard, a code editor in the browser, auto-checked exercises, and saved code and notes. Levels 1–18 are included.
 
-## Prepare this computer
+Follow **Student setup** from top to bottom. The first run installs Docker images, so keep the computer online and give it time.
 
-This project needs Git, GitHub Desktop and Docker Desktop. The setup script checks those tools and installs anything that is missing.
+## Student setup
 
-On a Mac, from the project folder:
+### 1. Get the project
+
+If your teacher already gave you the project folder, open that folder and continue with step 2.
+
+If GitHub Desktop is missing, install it from <https://desktop.github.com>. Then sign in, choose **File → Clone repository**, and clone:
+
+`https://github.com/khoi01/2026-learning-ai-engineering.git`
+
+Use the branch your teacher names. In this project, the current lessons are on `development`. After cloning, open the **Current Branch** menu and switch to that branch.
+
+You can also clone from Terminal or PowerShell:
+
+```bash
+git clone -b development https://github.com/khoi01/2026-learning-ai-engineering.git
+```
+
+Keep the files in one folder. Every command below is run **from that project folder**, the folder that contains `compose.yaml`.
+
+On a Mac, open Terminal and `cd` into the folder. On Windows, open PowerShell and `cd` into the folder. GitHub Desktop can also open the folder from **Repository → Open in Terminal** on a Mac, or **Repository → Open in Command Prompt** on Windows.
+
+### 2. Install Git, GitHub Desktop and Docker Desktop
+
+The setup script checks those tools and installs anything that is missing.
+
+**Mac**
 
 ```bash
 bash scripts/setup-macos.sh
@@ -18,85 +42,163 @@ To check without installing:
 bash scripts/setup-macos.sh --check
 ```
 
-On Windows, double-click `scripts\setup-windows.bat`, or from the project folder:
+**Windows**
 
-```bat
+Double-click `scripts\setup-windows.bat`, or run:
+
+```powershell
 powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1
 ```
 
 To check without installing:
 
-```bat
+```powershell
 powershell -ExecutionPolicy Bypass -File scripts\setup-windows.ps1 -CheckOnly
 ```
 
 The first Docker Desktop start can ask you to accept a license. On Windows, Docker also needs WSL 2. If the script asks for a restart or an Administrator window, do that and run the script again.
 
-## Run with Docker
+Wait until the script prints that the computer is ready.
 
-Levels 1–8 use the light stack. This command does not download or start a language model:
+### 3. Start Docker Desktop
 
-```bash
-docker compose up --build -d
-```
+Open Docker Desktop and wait until it says the engine is running. Leave it open while you study.
 
-Levels 9 to 18 can be studied on that same stack. Ollama, LangChain, Level 14, Level 15, Level 16, Level 17 and Level 18 answer lessons then use a small practice model, so the code still runs. Level 12, Level 13, Level 14, Level 15 and Level 18 load the real `paraphrase-multilingual-MiniLM-L12-v2` embedding model from the runner image. Level 13 also uses FAISS, ChromaDB and in-memory Qdrant. Level 14 loads sample PDF, Word, CSV and text files, then retrieves with Chroma. Level 15 adds BM25, hybrid search, a cross-encoder reranker and `kb.txt` / `kb.csv`. Level 16 builds stateful workflows with LangGraph. Level 17 adds tool calling, `ToolNode`, read-only database tools and a practice REST tool. Level 18 puts retrieval, grading and retries inside a LangGraph workflow. To answer the Ollama, LangChain, Level 14, Level 15, Level 16, Level 17 and Level 18 lessons with a real local model, start the optional AI profile instead. The first start downloads the model and needs more memory:
+### 4. Create your `.env` file
 
-```bash
-docker compose --profile ai up --build -d
-```
+This file holds local settings. Copy the example, then edit `.env` if your teacher asked you to.
 
-Open <http://localhost:5000> and create an account.
-
-To stop the app and keep local accounts, saved code and notes:
-
-```bash
-docker compose down
-```
-
-If the AI profile is running, stop that too:
-
-```bash
-docker compose --profile ai down
-```
-
-`docker compose down` does not stop `ollama`, `ollama-setup` or `ollama-relay`. Those containers can leave `python-tutorials_sandbox` in use. If that warning appears, run `docker compose --profile ai down`.
-
-`docker compose down -v` deletes the local database volume, so accounts on this computer are gone. `docker compose --profile ai down -v` also deletes the downloaded model. After the database volume is deleted, register again. Use the same username to restore lesson progress from the class sheet.
-
-### Settings
-
-Copy `.env.example` to `.env` next to `compose.yaml`, then edit the values. You can also set them in your shell.
+**Mac or Linux**
 
 ```bash
 cp .env.example .env
 ```
 
-| Variable | Default | Purpose |
-|----------|---------|---------|
-| `APP_PORT` | `5000` | Port on `127.0.0.1` |
-| `SECRET_KEY` | generated in the data volume | Signs session cookies |
-| `ALLOW_REGISTRATION` | `true` | Set to `false` to close sign-ups |
-| `ADMIN_USERNAME` | empty | Local username that receives the `admin` role |
-| `SHEETS_SCRIPT_URL` | empty | Google Apps Script web app URL for class progress |
-| `SHEETS_SECRET` | empty | Shared secret that the Apps Script checks |
-| `OLLAMA_MODEL` | `qwen2.5:0.5b` | Model pulled by the `ai` profile |
+**Windows PowerShell**
 
-After changing `.env`, restart the app:
+```powershell
+Copy-Item .env.example .env
+```
+
+**Windows Command Prompt**
+
+```bat
+copy .env.example .env
+```
+
+For a first start on your own computer, you can leave the default values. The app still runs.
+
+If your class shares progress in Google Sheets, put the two values from your teacher in `.env` and leave `ADMIN_USERNAME` empty:
+
+```bash
+ADMIN_USERNAME=
+SHEETS_SCRIPT_URL=https://script.google.com/macros/s/your-deployment-id/exec
+SHEETS_SECRET=the-class-secret
+```
+
+Keep the secret private to the class. After you change `.env`, restart the app with the same start command you used in the next step.
+
+### 5. Start the app
+
+This is the normal student start. Chat lessons then use the practice model:
+
+```bash
+docker compose up --build -d
+```
+
+The first build downloads Python packages and two embedding models. That can take several minutes and needs extra disk space and memory. Later starts are faster.
+
+When the command finishes, check that the containers are up:
+
+```bash
+docker compose ps
+```
+
+`app` and `runner` should show as healthy. Then open:
+
+<http://localhost:5000>
+
+If the page is still loading, wait a few seconds and refresh.
+
+### 6. Create an account and open a lesson
+
+1. Click **Create an account**.
+2. Choose a username with 3–32 letters, numbers, `.`, `_` or `-`.
+3. Use a password of at least 8 characters.
+4. On the dashboard, click **Start lesson**.
+
+The dashboard groups start closed. Open **Beginner** first, then one level at a time. Run the example, then complete the exercise. Your code and notes save automatically.
+
+Use the **same username** every time you register again. That is how class progress can come back later.
+
+### 7. Stop, start again, and update
+
+Stop the app and keep your account, saved code and notes:
+
+```bash
+docker compose down
+```
+
+Start it again later, with Docker Desktop already running:
 
 ```bash
 docker compose up -d
 ```
 
-If the AI profile is running, use `docker compose --profile ai up -d`.
+After you pull new lessons on `development` in GitHub Desktop, rebuild:
 
-## Shared class progress
+```bash
+docker compose up --build -d
+```
 
-Each learner still runs this project on their own computer. Passwords stay in the local SQLite database. When `SHEETS_SCRIPT_URL` and `SHEETS_SECRET` are set, the app sends progress to a Google Sheet: username, role, completed lessons, exercises passed, last activity, and one row per started lesson. Saved code and notes stay local.
+`docker compose down -v` deletes the local database. Accounts on this computer are then gone. Register again with the same username if class progress is configured.
 
-If a learner deletes the project, moves to another computer, or registers again with the **same username**, the app reads that username’s lesson rows from the sheet and restores completed lessons, passed exercises and last visits. They choose a new local password. Saved code and notes from the old computer do not come back.
+### 8. Optional: real local chat model
 
-### Teacher setup
+Levels 1–8 use the light stack. Levels 9–18 also run on that stack: chat lessons use a small practice model, so the code still runs.
+
+Start the real local model only when you want it. The first start downloads `qwen2.5:0.5b` and needs more memory:
+
+```bash
+docker compose --profile ai up --build -d
+```
+
+Then open <http://localhost:5000> as usual.
+
+Stop the AI profile with:
+
+```bash
+docker compose --profile ai down
+```
+
+`docker compose down` leaves `ollama`, `ollama-setup` and `ollama-relay` running. If Docker says `python-tutorials_sandbox` is still in use, run `docker compose --profile ai down`.
+
+`docker compose --profile ai down -v` also deletes the downloaded model.
+
+### 9. Class progress
+
+Each learner still runs this project on their own computer. Passwords stay in the local database.
+
+When `SHEETS_SCRIPT_URL` and `SHEETS_SECRET` are set, the app sends progress to the class sheet after you log in, open a lesson, complete a lesson, or pass an exercise. Saved code and notes stay on your computer.
+
+If you delete the project, move to another computer, or run `docker compose down -v`, register again with the **same username** and a new password. The class sheet must be reachable. Completed lessons, passed exercises and last visits come back. Saved code and notes from the old computer stay on that computer.
+
+If you register again and the old progress is missing, check that the username matches, the teacher deployed the current Apps Script, and you logged in once after that deploy.
+
+### 10. If something goes wrong
+
+| What you see | What to do |
+|--------------|------------|
+| `docker` is missing, or Docker cannot connect | Open Docker Desktop, wait until it is running, then run the setup script again. |
+| The setup script asks for a restart | Restart the computer, open Docker Desktop, then run the setup script again. |
+| `port is already allocated` on `5000` | Another program is using that port. Set `APP_PORT=5001` in `.env`, restart, and open <http://localhost:5001>. |
+| `port is already allocated` on `11434` | Another Ollama is using that port. Stop the other Ollama, then start the AI profile again. |
+| <http://localhost:5000> stays blank or fails to load | Run `docker compose ps`. Wait until `app` is healthy, then refresh. If you changed `APP_PORT`, use that port. |
+| `python-tutorials_sandbox` is still in use | Run `docker compose --profile ai down`, then start again. |
+| The first build is slow or stops | Keep Docker Desktop open, stay online, and run `docker compose up --build -d` again. |
+| You changed `.env` and the app still uses the old values | Restart with `docker compose up -d`. If the AI profile is running, use `docker compose --profile ai up -d`. |
+
+## Teacher setup
 
 1. Create a Google Sheet.
 2. Open **Extensions → Apps Script**, paste `docs/google-apps-script.js`, and save. If this script was already deployed, paste the latest file again and use **Deploy → Manage deployments → Edit → New version** so restore can read the **Lessons** tab.
@@ -116,26 +218,26 @@ SHEETS_SECRET=python-class-7f3k9
 
 Give every student the same `SHEETS_SCRIPT_URL` and `SHEETS_SECRET`. Keep the secret private to the class.
 
-### Student `.env`
-
-A student copies `.env.example` to `.env` and sets only the two sheet values from the teacher:
-
-```bash
-ADMIN_USERNAME=
-SHEETS_SCRIPT_URL=https://script.google.com/macros/s/your-deployment-id/exec
-SHEETS_SECRET=python-class-7f3k9
-```
-
-Leave `ADMIN_USERNAME` empty. The student then starts the app, opens <http://localhost:5000>, and creates their own account. Their progress syncs to the class sheet after they log in, open a lesson, complete a lesson, or pass an exercise.
-
-On another computer, or after `docker compose down -v`, the local account is gone. The student registers again with the **same username** and a new password. The class sheet must be reachable, and the teacher must be running the current Apps Script. The new account then shows the restored completed lessons, passed exercises and last visits. Saved code and notes from the old computer stay on that computer.
-
 | Who | `ADMIN_USERNAME` | `SHEETS_SCRIPT_URL` | `SHEETS_SECRET` |
 |-----|------------------|---------------------|-----------------|
 | Teacher | their login username | class web app URL | class secret |
 | Student | leave empty | same class web app URL | same class secret |
 
-If the sheet is unreachable, the local app keeps working and retries the sync later. If **Admin** shows `unauthorized`, the `SHEETS_SECRET` in `.env` does not match the Apps Script script property. If it shows `Not Found`, copy the current `/exec` URL from **Deploy → Manage deployments**. If a student registers again and progress does not return, confirm they used the same username, the teacher deployed the current Apps Script, and that student had logged in once after that deploy so the **Lessons** tab had their rows.
+If the sheet is unreachable, the local app keeps working and retries the sync later. If **Admin** shows `unauthorized`, the `SHEETS_SECRET` in `.env` does not match the Apps Script script property. If it shows `Not Found`, copy the current `/exec` URL from **Deploy → Manage deployments**.
+
+## Settings
+
+Copy `.env.example` to `.env` next to `compose.yaml`, then edit the values. You can also set them in your shell.
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `APP_PORT` | `5000` | Port on `127.0.0.1` |
+| `SECRET_KEY` | generated in the data volume | Signs session cookies |
+| `ALLOW_REGISTRATION` | `true` | Set to `false` to close sign-ups |
+| `ADMIN_USERNAME` | empty | Local username that receives the `admin` role |
+| `SHEETS_SCRIPT_URL` | empty | Google Apps Script web app URL for class progress |
+| `SHEETS_SECRET` | empty | Shared secret that the Apps Script checks |
+| `OLLAMA_MODEL` | `qwen2.5:0.5b` | Model pulled by the `ai` profile |
 
 ## How code execution works
 
@@ -152,6 +254,8 @@ Each run gets a fresh temporary directory and runs as an unprivileged user. Limi
 The editor echoes supplied input after each `input()` prompt. Exercise checks hide prompt text, so any wording works.
 
 This setup is meant for local use. The app is bound to `127.0.0.1` on purpose. Running untrusted code from the public internet needs stronger isolation, such as gVisor or a microVM.
+
+Levels 9 to 18 can be studied on the light stack. Level 12, Level 13, Level 14, Level 15 and Level 18 load the real `paraphrase-multilingual-MiniLM-L12-v2` embedding model from the runner image. Level 13 also uses FAISS, ChromaDB and in-memory Qdrant. Level 14 loads sample PDF, Word, CSV and text files, then retrieves with Chroma. Level 15 adds BM25, hybrid search, a cross-encoder reranker and `kb.txt` / `kb.csv`. Level 16 builds stateful workflows with LangGraph. Level 17 adds tool calling, `ToolNode`, read-only database tools and a practice REST tool. Level 18 puts retrieval, grading and retries inside a LangGraph workflow.
 
 ## Adding lessons
 
