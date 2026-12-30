@@ -106,6 +106,40 @@ def interrupt(value):
     raise _InterruptStop(value)
 
 
+def tools_condition(state, messages_key="messages"):
+    messages = state.get(messages_key) if isinstance(state, dict) else state[messages_key]
+    last = messages[-1]
+    calls = getattr(last, "tool_calls", None)
+    if calls is None and isinstance(last, dict):
+        calls = last.get("tool_calls")
+    return "tools" if calls else END
+
+
+class ToolNode:
+    def __init__(self, tools, name="tools", **kwargs):
+        self.tools = {}
+        for item in tools:
+            tool_name = getattr(item, "name", None) or getattr(item, "__name__", "tool")
+            self.tools[tool_name] = item
+
+    def __call__(self, state):
+        from langchain_core.messages import ToolMessage
+
+        messages = state["messages"] if isinstance(state, dict) else state.messages
+        last = messages[-1]
+        calls = getattr(last, "tool_calls", None)
+        if calls is None and isinstance(last, dict):
+            calls = last.get("tool_calls") or []
+        output = []
+        for call in calls or []:
+            name = call.get("name")
+            args = call.get("args") or {}
+            tool = self.tools[name]
+            result = tool.invoke(args) if hasattr(tool, "invoke") else tool(**args)
+            output.append(ToolMessage(content=str(result), name=name, tool_call_id=str(call.get("id") or name)))
+        return {"messages": output}
+
+
 def _install_module(name, **attrs):
     module = types.ModuleType(name)
     for key, value in attrs.items():
@@ -245,6 +279,8 @@ class CompiledStateGraph:
                     result = action.invoke(self._as_dict(state))
                 else:
                     result = action(payload)
+                if isinstance(result, Command):
+                    return result
                 if hasattr(result, "model_dump"):
                     result = result.model_dump()
                 return result or {}
@@ -290,13 +326,21 @@ class CompiledStateGraph:
                 except _InterruptStop as stop:
                     seen_interrupt = stop.value
                     return state, seen_interrupt, updates_log, node
-                pending_updates.append((node, update))
+                goto = None
+                if isinstance(update, Command):
+                    goto = update.goto
+                    update = update.update or {}
+                pending_updates.append((node, update, goto))
                 updates_log.append({node: update})
                 finished.add(node)
-            for node, update in pending_updates:
+            for node, update, _goto in pending_updates:
                 state = self._merge(state, update)
-            for node, _update in pending_updates:
-                next_nodes.extend(self._successors(node, state))
+            for node, _update, goto in pending_updates:
+                if goto:
+                    targets = [goto] if isinstance(goto, str) else list(goto)
+                    next_nodes.extend(targets)
+                else:
+                    next_nodes.extend(self._successors(node, state))
             current = next_nodes
         return state, seen_interrupt, updates_log, None
 
@@ -362,16 +406,23 @@ def _ensure_packages():
         RetryPolicy=RetryPolicy,
         Interrupt=Interrupt,
     )
+    prebuilt = _install_module(
+        "langgraph.prebuilt",
+        ToolNode=ToolNode,
+        tools_condition=tools_condition,
+    )
     root = _install_module(
         "langgraph",
         graph=graph,
         types=types_mod,
         checkpoint=checkpoint,
+        prebuilt=prebuilt,
     )
     sys.modules["langgraph.graph"] = graph
     sys.modules["langgraph.checkpoint"] = checkpoint
     sys.modules["langgraph.checkpoint.memory"] = memory
     sys.modules["langgraph.types"] = types_mod
+    sys.modules["langgraph.prebuilt"] = prebuilt
     return root
 
 

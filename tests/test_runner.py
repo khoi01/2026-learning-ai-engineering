@@ -197,6 +197,29 @@ def test_adv_rag_lab_standin_pipeline():
     )
 
 
+def test_toolnode_pipeline():
+    code = (
+        "from langchain_core.messages import AIMessage, HumanMessage\n"
+        "from langchain_core.tools import tool\n"
+        "from langgraph.graph import StateGraph, START, END, MessagesState\n"
+        "from langgraph.prebuilt import ToolNode\n"
+        "@tool\n"
+        "def lookup_price(item: str) -> str:\n"
+        "    '''Return the price of a menu item.'''\n"
+        "    return 'RM4'\n"
+        "builder = StateGraph(MessagesState)\n"
+        "builder.add_node('tools', ToolNode([lookup_price]))\n"
+        "builder.add_edge(START, 'tools')\n"
+        "builder.add_edge('tools', END)\n"
+        "request = AIMessage(content='', tool_calls=[{'name': 'lookup_price', 'args': {'item': 'tea'}, 'id': 'call_1', 'type': 'tool_call'}])\n"
+        "result = builder.compile().invoke({'messages': [HumanMessage(content='price of tea?'), request]})\n"
+        "print(result['messages'][-1].content)\n"
+    )
+    result = executor.execute(code, helpers=["graph_lab"])
+    assert result["status"] == "ok", result["stderr"]
+    assert result["stdout"] == "RM4\n"
+
+
 def test_graph_lab_pipeline():
     code = (
         "from typing import TypedDict\n"

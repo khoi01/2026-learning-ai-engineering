@@ -1,0 +1,1382 @@
+level:
+  number: 17
+  title: AI Agents and Tool Calling
+  description: Build an assistant that can answer, call a tool, retrieve a document, or wait for a person. Tools stay limited to the smallest permission they need.
+
+tutorials:
+  # ------------------------------------------------------------------ 232
+  - slug: agents-vs-deterministic-workflows
+    number: 232
+    title: AI agents vs deterministic workflows
+    summary: CORE · a graph follows a path, an agent chooses a tool
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      A **deterministic workflow** always follows the edges you wrote. An **AI agent** can choose the next step, often by asking for a tool. Use a workflow when the path is known. Use an agent when the next action depends on the question.
+    technical: |
+      ```python
+      kinds = ["workflow", "agent"]
+      ```
+    real_world: |
+      Password reset can stay a fixed graph. A mixed desk question may need a lookup, a document, or a person.
+    example_code: |
+      print("A workflow follows the edges you wrote")
+      print("An agent can choose a tool for the next step")
+    expected_output: |
+      A workflow follows the edges you wrote
+      An agent can choose a tool for the next step
+    exercise:
+      instructions: |
+        Print `A workflow follows the edges you wrote`, then print `An agent can choose a tool for the next step`.
+      starter_code: |
+        # Print the two differences
+      solution: |
+        print("A workflow follows the edges you wrote")
+        print("An agent can choose a tool for the next step")
+      tests:
+        - expected_output: |
+            A workflow follows the edges you wrote
+            An agent can choose a tool for the next step
+
+  # ------------------------------------------------------------------ 233
+  - slug: agent-execution-lifecycle
+    number: 233
+    title: Agent execution lifecycle
+    summary: CORE · ask, act, observe, then answer
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      An agent run has a short **lifecycle**. The model reads the question. It may request a tool. The program runs that tool and returns the observation. The model then writes the answer, or asks for another tool.
+    technical: |
+      ```python
+      steps = ["ask", "act", "observe", "answer"]
+      ```
+    real_world: |
+      The desk asks for an order lookup, reads `ready`, then tells the staff member the order is ready.
+    example_code: |
+      steps = ["ask", "act", "observe", "answer"]
+      for step in steps:
+          print(step)
+    expected_output: |
+      ask
+      act
+      observe
+      answer
+    exercise:
+      instructions: |
+        Create a list called `steps` with `ask`, `act`, `observe` and `answer`, in that order. Print each item.
+      requires: [for]
+      starter_code: |
+        steps = []
+        # Add the four lifecycle steps, then print them
+      solution: |
+        steps = ["ask", "act", "observe", "answer"]
+        for step in steps:
+            print(step)
+      check: |
+        expect_var("steps", ["ask", "act", "observe", "answer"])
+      tests:
+        - expected_output: |
+            ask
+            act
+            observe
+            answer
+
+  # ------------------------------------------------------------------ 234
+  - slug: function-calling
+    number: 234
+    title: Function calling
+    summary: CORE · the model names a function, your program runs it
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      **Function calling** means the model returns a function name and arguments. Your program runs that function. The model never executes Python itself.
+    technical: |
+      ```python
+      call = {"name": "lookup_price", "args": {"item": "tea"}}
+      ```
+    real_world: |
+      The model asks for `lookup_price`. The till returns `RM4`. The model then writes the sentence.
+    example_code: |
+      def lookup_price(item):
+          return "RM4"
+
+      call = {"name": "lookup_price", "args": {"item": "tea"}}
+      print(call["name"])
+      print(lookup_price(**call["args"]))
+    expected_output: |
+      lookup_price
+      RM4
+    exercise:
+      instructions: |
+        Write `lookup_price(item)` that returns `RM4`.
+
+        Use the call `{"name": "lookup_price", "args": {"item": "tea"}}`. Print the function name, then the result.
+      requires: [def]
+      starter_code: |
+        # Run the named function with its arguments
+      solution: |
+        def lookup_price(item):
+            return "RM4"
+
+        call = {"name": "lookup_price", "args": {"item": "tea"}}
+        print(call["name"])
+        print(lookup_price(**call["args"]))
+      tests:
+        - expected_output: |
+            lookup_price
+            RM4
+
+  # ------------------------------------------------------------------ 235
+  - slug: tool-calling-with-ollama
+    number: 235
+    title: Tool calling with Ollama
+    summary: HANDS-ON · bind a tool and read the model request
+    minutes: 20
+    helpers: [ollama_lab]
+    explanation: |
+      Ollama can return **tool calls** when you send a tool list with the chat. `ChatOllama.bind_tools` does that. Check `reply.tool_calls` before you run a tool.
+    technical: |
+      The course model is `qwen2.5:0.5b`. A small model may skip the tool and answer in text. The practice model requests `lookup_price`.
+    real_world: |
+      The service logs the requested tool name, runs only a tool it owns, and then asks the model for the final sentence.
+    example_code: |
+      from langchain_core.tools import tool
+      from langchain_ollama import ChatOllama
+
+      @tool
+      def lookup_price(item: str) -> str:
+          """Return the price of a menu item."""
+          return "RM4"
+
+      llm = ChatOllama(model="qwen2.5:0.5b", temperature=0).bind_tools([lookup_price])
+      reply = llm.invoke("What is the price of tea?")
+      if reply.tool_calls:
+          print(reply.tool_calls[0]["name"])
+      else:
+          print(reply.content)
+    expected_output: |
+      lookup_price
+    expected_pattern: '[\s\S]+'
+    exercise:
+      instructions: |
+        Bind `lookup_price` to `ChatOllama` with model `qwen2.5:0.5b` and `temperature=0`.
+
+        Invoke `What is the price of tea?`. If the reply has tool calls, print the first tool name. Otherwise print the reply content.
+      requires: [import, def, if]
+      starter_code: |
+        # Bind the tool, invoke the model, then print the tool name or the reply
+      solution: |
+        from langchain_core.tools import tool
+        from langchain_ollama import ChatOllama
+
+        @tool
+        def lookup_price(item: str) -> str:
+            """Return the price of a menu item."""
+            return "RM4"
+
+        llm = ChatOllama(model="qwen2.5:0.5b", temperature=0).bind_tools([lookup_price])
+        reply = llm.invoke("What is the price of tea?")
+        if reply.tool_calls:
+            print(reply.tool_calls[0]["name"])
+        else:
+            print(reply.content)
+      check: |
+        import ollama_lab
+        assert ollama_lab.calls, "Call the local model with the bound tool."
+        assert ollama_lab.calls[-1]["body"].get("tools"), "bind_tools sends the tool list."
+      tests:
+        - pattern: '[\s\S]+'
+
+  # ------------------------------------------------------------------ 236
+  - slug: langchain-tool-decorator
+    number: 236
+    title: LangChain @tool decorator
+    summary: HANDS-ON · turn a function into a named tool
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      The **`@tool` decorator** wraps a function as a LangChain tool. The function name becomes the tool name. The docstring becomes the description.
+    technical: |
+      ```python
+      @tool
+      def lookup_order(order_id: str) -> str:
+          """Return the status of an order."""
+          return "ready"
+      ```
+    real_world: |
+      A short description helps the model choose `lookup_order` instead of guessing the status.
+    example_code: |
+      from langchain_core.tools import tool
+
+      @tool
+      def lookup_order(order_id: str) -> str:
+          """Return the status of an order."""
+          return "ready"
+
+      print(lookup_order.name)
+      print(lookup_order.invoke({"order_id": "A17"}))
+    expected_output: |
+      lookup_order
+      ready
+    exercise:
+      instructions: |
+        Define a tool `lookup_order` that takes `order_id` and returns `ready`.
+
+        Print the tool name, then print the result for `A17`.
+      requires: [import, def]
+      starter_code: |
+        from langchain_core.tools import tool
+
+        # Define the tool, then print its name and one result
+      solution: |
+        from langchain_core.tools import tool
+
+        @tool
+        def lookup_order(order_id: str) -> str:
+            """Return the status of an order."""
+            return "ready"
+
+        print(lookup_order.name)
+        print(lookup_order.invoke({"order_id": "A17"}))
+      tests:
+        - expected_output: |
+            lookup_order
+            ready
+
+  # ------------------------------------------------------------------ 237
+  - slug: tool-input-validation
+    number: 237
+    title: Tool input validation
+    summary: CORE · reject a bad argument before the tool runs
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      **Tool input validation** checks arguments before the function body runs. A Pydantic model can reject an empty `order_id`. The agent then sees an error instead of a silent wrong lookup.
+    technical: |
+      ```python
+      class OrderIn(BaseModel):
+          order_id: str = Field(min_length=2)
+      ```
+    real_world: |
+      An empty order id should fail at the door. The database tool should not run a blank query.
+    example_code: |
+      from pydantic import BaseModel, Field, ValidationError
+
+      class OrderIn(BaseModel):
+          order_id: str = Field(min_length=2)
+
+      print(OrderIn(order_id="A17").order_id)
+      try:
+          OrderIn(order_id="")
+          print("accepted")
+      except ValidationError:
+          print("rejected")
+    expected_output: |
+      A17
+      rejected
+    exercise:
+      instructions: |
+        Create `OrderIn` with `order_id: str` and `min_length=2`.
+
+        Print the valid id `A17`. Then try `order_id=""` and print `rejected` if validation fails.
+      requires: [import, class]
+      starter_code: |
+        from pydantic import BaseModel, Field, ValidationError
+
+        # Validate the order id, then print A17 and rejected
+      solution: |
+        from pydantic import BaseModel, Field, ValidationError
+
+        class OrderIn(BaseModel):
+            order_id: str = Field(min_length=2)
+
+        print(OrderIn(order_id="A17").order_id)
+        try:
+            OrderIn(order_id="")
+            print("accepted")
+        except ValidationError:
+            print("rejected")
+      tests:
+        - expected_output: |
+            A17
+            rejected
+
+  # ------------------------------------------------------------------ 238
+  - slug: toolnode
+    number: 238
+    title: ToolNode
+    summary: HANDS-ON · run tool calls from the last message
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      **ToolNode** is a LangGraph node that reads `tool_calls` on the last message, runs those tools, and appends `ToolMessage` results.
+    technical: |
+      ```python
+      builder.add_node("tools", ToolNode([lookup_price]))
+      ```
+    real_world: |
+      The graph does not call the till by hand. `ToolNode` runs the requested tool and stores the result on the message list.
+    example_code: |
+      from langchain_core.messages import AIMessage, HumanMessage
+      from langchain_core.tools import tool
+      from langgraph.graph import StateGraph, START, END, MessagesState
+      from langgraph.prebuilt import ToolNode
+
+      @tool
+      def lookup_price(item: str) -> str:
+          """Return the price of a menu item."""
+          return "RM4"
+
+      builder = StateGraph(MessagesState)
+      builder.add_node("tools", ToolNode([lookup_price]))
+      builder.add_edge(START, "tools")
+      builder.add_edge("tools", END)
+      request = AIMessage(
+          content="",
+          tool_calls=[{"name": "lookup_price", "args": {"item": "tea"}, "id": "call_1", "type": "tool_call"}],
+      )
+      result = builder.compile().invoke({"messages": [HumanMessage(content="price of tea?"), request]})
+      print(result["messages"][-1].content)
+    expected_output: |
+      RM4
+    exercise:
+      instructions: |
+        Build a `MessagesState` graph whose only node is `ToolNode([lookup_price])`.
+
+        Invoke it with a human message and an `AIMessage` that calls `lookup_price` for `tea`. Print the last message content.
+      requires: [import, def]
+      starter_code: |
+        # Run ToolNode and print the tool result
+      solution: |
+        from langchain_core.messages import AIMessage, HumanMessage
+        from langchain_core.tools import tool
+        from langgraph.graph import StateGraph, START, END, MessagesState
+        from langgraph.prebuilt import ToolNode
+
+        @tool
+        def lookup_price(item: str) -> str:
+            """Return the price of a menu item."""
+            return "RM4"
+
+        builder = StateGraph(MessagesState)
+        builder.add_node("tools", ToolNode([lookup_price]))
+        builder.add_edge(START, "tools")
+        builder.add_edge("tools", END)
+        request = AIMessage(
+            content="",
+            tool_calls=[{"name": "lookup_price", "args": {"item": "tea"}, "id": "call_1", "type": "tool_call"}],
+        )
+        result = builder.compile().invoke({"messages": [HumanMessage(content="price of tea?"), request]})
+        print(result["messages"][-1].content)
+      tests:
+        - expected_output: |
+            RM4
+
+  # ------------------------------------------------------------------ 239
+  - slug: conditional-tool-routing
+    number: 239
+    title: Conditional tool routing
+    summary: HANDS-ON · send tool calls to ToolNode, otherwise stop
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      **`tools_condition`** reads the last message. If that message has tool calls, the graph goes to `tools`. Otherwise the graph ends.
+    technical: |
+      ```python
+      builder.add_conditional_edges("agent", tools_condition)
+      ```
+    real_world: |
+      A price question goes to the tool node. A greeting can stop with a plain reply.
+    example_code: |
+      from langchain_core.messages import AIMessage
+      from langgraph.graph import END
+      from langgraph.prebuilt import tools_condition
+
+      tool_request = AIMessage(
+          content="",
+          tool_calls=[{"name": "lookup_price", "args": {"item": "tea"}, "id": "call_1", "type": "tool_call"}],
+      )
+      print(tools_condition({"messages": [tool_request]}))
+      print(tools_condition({"messages": [AIMessage(content="Hello")]}))
+      print(END)
+    expected_output: |
+      tools
+      __end__
+      __end__
+    exercise:
+      instructions: |
+        Print `tools_condition` for a message that calls `lookup_price`, then for a plain `AIMessage` with content `Hello`, then print `END`.
+      requires: [import]
+      starter_code: |
+        # Print the tool route, the end route, then END
+      solution: |
+        from langchain_core.messages import AIMessage
+        from langgraph.graph import END
+        from langgraph.prebuilt import tools_condition
+
+        tool_request = AIMessage(
+            content="",
+            tool_calls=[{"name": "lookup_price", "args": {"item": "tea"}, "id": "call_1", "type": "tool_call"}],
+        )
+        print(tools_condition({"messages": [tool_request]}))
+        print(tools_condition({"messages": [AIMessage(content="Hello")]}))
+        print(END)
+      tests:
+        - expected_output: |
+            tools
+            __end__
+            __end__
+
+  # ------------------------------------------------------------------ 240
+  - slug: react-pattern
+    number: 240
+    title: ReAct pattern
+    summary: CORE · reason, act, observe, then answer
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      **ReAct** repeats reason and act. The agent asks for a tool, reads the observation, then answers. In LangGraph that loop is `agent` → `tools` → `agent`.
+    technical: |
+      After `ToolNode`, add an edge back to `agent`. Stop when `tools_condition` returns `END`.
+    real_world: |
+      The desk asks for the tea price, reads `RM4`, then writes the answer.
+    example_code: |
+      from langchain_core.messages import AIMessage, HumanMessage
+      from langchain_core.tools import tool
+      from langgraph.graph import StateGraph, START, MessagesState
+      from langgraph.prebuilt import ToolNode, tools_condition
+
+      @tool
+      def lookup_price(item: str) -> str:
+          """Return the price of a menu item."""
+          return "RM4"
+
+      def agent(state: MessagesState):
+          last = state["messages"][-1]
+          if isinstance(last, HumanMessage):
+              return {"messages": [AIMessage(
+                  content="",
+                  tool_calls=[{"name": "lookup_price", "args": {"item": "tea"}, "id": "1", "type": "tool_call"}],
+              )]}
+          return {"messages": [AIMessage(content="Tea is RM4.")]}
+
+      builder = StateGraph(MessagesState)
+      builder.add_node("agent", agent)
+      builder.add_node("tools", ToolNode([lookup_price]))
+      builder.add_edge(START, "agent")
+      builder.add_conditional_edges("agent", tools_condition)
+      builder.add_edge("tools", "agent")
+      result = builder.compile().invoke({"messages": [HumanMessage(content="What is the price of tea?")]})
+      print(result["messages"][-1].content)
+    expected_output: |
+      Tea is RM4.
+    exercise:
+      instructions: |
+        Build the ReAct loop from this lesson. Invoke it with `What is the price of tea?` and print the last message content.
+      requires: [import, def]
+      starter_code: |
+        # Loop agent and tools, then print the final answer
+      solution: |
+        from langchain_core.messages import AIMessage, HumanMessage
+        from langchain_core.tools import tool
+        from langgraph.graph import StateGraph, START, MessagesState
+        from langgraph.prebuilt import ToolNode, tools_condition
+
+        @tool
+        def lookup_price(item: str) -> str:
+            """Return the price of a menu item."""
+            return "RM4"
+
+        def agent(state: MessagesState):
+            last = state["messages"][-1]
+            if isinstance(last, HumanMessage):
+                return {"messages": [AIMessage(
+                    content="",
+                    tool_calls=[{"name": "lookup_price", "args": {"item": "tea"}, "id": "1", "type": "tool_call"}],
+                )]}
+            return {"messages": [AIMessage(content="Tea is RM4.")]}
+
+        builder = StateGraph(MessagesState)
+        builder.add_node("agent", agent)
+        builder.add_node("tools", ToolNode([lookup_price]))
+        builder.add_edge(START, "agent")
+        builder.add_conditional_edges("agent", tools_condition)
+        builder.add_edge("tools", "agent")
+        result = builder.compile().invoke({"messages": [HumanMessage(content="What is the price of tea?")]})
+        print(result["messages"][-1].content)
+      tests:
+        - expected_output: |
+            Tea is RM4.
+
+  # ------------------------------------------------------------------ 241
+  - slug: planning-and-execution
+    number: 241
+    title: Planning and execution
+    summary: ADVANCED · write the steps, then run them in order
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      **Planning** writes the steps before the work starts. **Execution** runs those steps in order. A short plan keeps a multi-step desk job visible.
+    technical: |
+      ```python
+      plan = ["lookup_order", "retrieve_docs", "answer"]
+      ```
+    real_world: |
+      An order question can look up `A17`, read the pickup note, then answer.
+    example_code: |
+      plan = ["lookup_order", "retrieve_docs", "answer"]
+      for step in plan:
+          print(step)
+    expected_output: |
+      lookup_order
+      retrieve_docs
+      answer
+    exercise:
+      instructions: |
+        Create a list called `plan` with `lookup_order`, `retrieve_docs` and `answer`. Print each step.
+      requires: [for]
+      starter_code: |
+        plan = []
+        # Write the plan, then print each step
+      solution: |
+        plan = ["lookup_order", "retrieve_docs", "answer"]
+        for step in plan:
+            print(step)
+      check: |
+        expect_var("plan", ["lookup_order", "retrieve_docs", "answer"])
+      tests:
+        - expected_output: |
+            lookup_order
+            retrieve_docs
+            answer
+
+  # ------------------------------------------------------------------ 242
+  - slug: database-tools
+    number: 242
+    title: Database tools
+    summary: HANDS-ON · give the agent a read-only lookup
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      A **database tool** should start read-only. Open SQLite, run `SELECT`, and return the row. Do not give the agent `INSERT`, `UPDATE` or `DELETE`.
+    technical: |
+      ```python
+      conn.execute("SELECT status FROM orders WHERE id = ?", (order_id,))
+      ```
+    real_world: |
+      Staff can ask for order `A17`. The tool reads `ready`. It cannot change the order.
+    example_code: |
+      import sqlite3
+      from langchain_core.tools import tool
+
+      conn = sqlite3.connect(":memory:")
+      conn.execute("CREATE TABLE orders (id TEXT, status TEXT)")
+      conn.execute("INSERT INTO orders VALUES ('A17', 'ready')")
+
+      @tool
+      def lookup_order(order_id: str) -> str:
+          """Return the status of an order. Read only."""
+          row = conn.execute("SELECT status FROM orders WHERE id = ?", (order_id,)).fetchone()
+          return row[0]
+
+      print(lookup_order.invoke({"order_id": "A17"}))
+    expected_output: |
+      ready
+    exercise:
+      instructions: |
+        Create an in-memory `orders` table with `A17` and `ready`.
+
+        Write a read-only tool `lookup_order` that returns the status. Print the result for `A17`.
+      requires: [import, def]
+      starter_code: |
+        # Look up the order with a read-only query
+      solution: |
+        import sqlite3
+        from langchain_core.tools import tool
+
+        conn = sqlite3.connect(":memory:")
+        conn.execute("CREATE TABLE orders (id TEXT, status TEXT)")
+        conn.execute("INSERT INTO orders VALUES ('A17', 'ready')")
+
+        @tool
+        def lookup_order(order_id: str) -> str:
+            """Return the status of an order. Read only."""
+            row = conn.execute("SELECT status FROM orders WHERE id = ?", (order_id,)).fetchone()
+            return row[0]
+
+        print(lookup_order.invoke({"order_id": "A17"}))
+      tests:
+        - expected_output: |
+            ready
+
+  # ------------------------------------------------------------------ 243
+  - slug: rest-api-tools
+    number: 243
+    title: REST API tools
+    summary: HANDS-ON · let a tool fetch one remote record
+    minutes: 20
+    helpers: [jsonplaceholder]
+    explanation: |
+      A **REST API tool** calls one allowed URL and returns the field you need. Keep the tool small. Do not let the agent choose an arbitrary host.
+    technical: |
+      ```python
+      requests.get("https://jsonplaceholder.typicode.com/posts/1", timeout=5)
+      ```
+    real_world: |
+      The desk can fetch post `1` from the practice API. The tool returns the title, not the whole payload.
+    example_code: |
+      import requests
+      from langchain_core.tools import tool
+
+      @tool
+      def fetch_post(post_id: int) -> str:
+          """Return the title of one practice post."""
+          response = requests.get(f"https://jsonplaceholder.typicode.com/posts/{post_id}", timeout=5)
+          return response.json()["title"]
+
+      print(fetch_post.invoke({"post_id": 1}))
+    expected_output: |
+      sunt aut facere repellat provident occaecati excepturi optio reprehenderit
+    exercise:
+      instructions: |
+        Write a tool `fetch_post` that GETs `https://jsonplaceholder.typicode.com/posts/{post_id}` and returns the title.
+
+        Print the title for post `1`.
+      requires: [import, def]
+      starter_code: |
+        # Fetch one post title through a tool
+      solution: |
+        import requests
+        from langchain_core.tools import tool
+
+        @tool
+        def fetch_post(post_id: int) -> str:
+            """Return the title of one practice post."""
+            response = requests.get(f"https://jsonplaceholder.typicode.com/posts/{post_id}", timeout=5)
+            return response.json()["title"]
+
+        print(fetch_post.invoke({"post_id": 1}))
+      tests:
+        - expected_output: |
+            sunt aut facere repellat provident occaecati excepturi optio reprehenderit
+
+  # ------------------------------------------------------------------ 244
+  - slug: rag-as-an-agent-tool
+    number: 244
+    title: RAG as an agent tool
+    summary: HANDS-ON · retrieve a document only when the agent asks
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      **RAG as a tool** means retrieval is one action the agent may choose. A password question can call `retrieve_docs`. A greeting can skip retrieval.
+    technical: |
+      The tool searches a small document list and returns the matching sentence.
+    real_world: |
+      The agent does not load every handbook page for `hello`. It retrieves only when the question needs a stored fact.
+    example_code: |
+      from langchain_core.tools import tool
+
+      DOCS = [
+          "Reset a password from the account page.",
+          "The office is open from 9 to 5.",
+      ]
+
+      @tool
+      def retrieve_docs(query: str) -> str:
+          """Return the handbook sentence that matches the query."""
+          for doc in DOCS:
+              if "password" in query.lower() and "password" in doc.lower():
+                  return doc
+          return DOCS[1]
+
+      print(retrieve_docs.invoke({"query": "How do I reset a password?"}))
+    expected_output: |
+      Reset a password from the account page.
+    exercise:
+      instructions: |
+        Write `retrieve_docs(query)` that returns `Reset a password from the account page.` when the query mentions `password`.
+
+        Print the result for `How do I reset a password?`.
+      requires: [import, def]
+      starter_code: |
+        # Retrieve the password sentence through a tool
+      solution: |
+        from langchain_core.tools import tool
+
+        DOCS = [
+            "Reset a password from the account page.",
+            "The office is open from 9 to 5.",
+        ]
+
+        @tool
+        def retrieve_docs(query: str) -> str:
+            """Return the handbook sentence that matches the query."""
+            for doc in DOCS:
+                if "password" in query.lower() and "password" in doc.lower():
+                    return doc
+            return DOCS[1]
+
+        print(retrieve_docs.invoke({"query": "How do I reset a password?"}))
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 245
+  - slug: agent-state-management
+    number: 245
+    title: Agent state management
+    summary: CORE · keep messages and the chosen tool in one state
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      **Agent state** holds the message list and any extra keys the run needs, such as `route` or `steps`. Later nodes read that state instead of using hidden globals.
+    technical: |
+      `MessagesState` already keeps `messages`. You can add more keys on a subclass or a TypedDict.
+    real_world: |
+      After a tool runs, the next node still needs the original question and the tool result.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          question: str
+          route: str
+
+      def choose(state: State):
+          if "password" in state["question"].lower():
+              return {"route": "retrieve"}
+          return {"route": "answer"}
+
+      builder = StateGraph(State)
+      builder.add_node("choose", choose)
+      builder.add_edge(START, "choose")
+      builder.add_edge("choose", END)
+      print(builder.compile().invoke({"question": "How do I reset a password?", "route": ""})["route"])
+    expected_output: |
+      retrieve
+    exercise:
+      instructions: |
+        Build a graph whose `choose` node sets `route` to `retrieve` when the question contains `password`, otherwise `answer`.
+
+        Invoke it with `How do I reset a password?` and print `route`.
+      requires: [import, def, if]
+      starter_code: |
+        # Store the chosen route in state
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            question: str
+            route: str
+
+        def choose(state: State):
+            if "password" in state["question"].lower():
+                return {"route": "retrieve"}
+            return {"route": "answer"}
+
+        builder = StateGraph(State)
+        builder.add_node("choose", choose)
+        builder.add_edge(START, "choose")
+        builder.add_edge("choose", END)
+        print(builder.compile().invoke({"question": "How do I reset a password?", "route": ""})["route"])
+      tests:
+        - expected_output: |
+            retrieve
+
+  # ------------------------------------------------------------------ 246
+  - slug: execution-limits
+    number: 246
+    title: Execution limits
+    summary: CORE · stop the loop after a fixed number of steps
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      An agent loop can run too long. An **execution limit** counts steps and stops. LangGraph also accepts `recursion_limit` on invoke. This lesson uses a step count in state.
+    technical: |
+      ```python
+      if state["steps"] >= 3:
+          return {"answer": "stopped"}
+      ```
+    real_world: |
+      A tool that keeps asking for itself should stop after a few tries, not run until the service times out.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          steps: int
+          answer: str
+
+      def tick(state: State):
+          steps = state["steps"] + 1
+          if steps >= 3:
+              return {"steps": steps, "answer": "stopped"}
+          return {"steps": steps, "answer": ""}
+
+      def again(state: State):
+          if state["answer"] == "stopped":
+              return "done"
+          return "tick"
+
+      builder = StateGraph(State)
+      builder.add_node("tick", tick)
+      builder.add_edge(START, "tick")
+      builder.add_conditional_edges("tick", again, {"tick": "tick", "done": END})
+      result = builder.compile().invoke({"steps": 0, "answer": ""})
+      print(result["steps"])
+      print(result["answer"])
+    expected_output: |
+      3
+      stopped
+    exercise:
+      instructions: |
+        Count steps until `steps` reaches `3`. Then set `answer` to `stopped`.
+
+        Start from `{"steps": 0, "answer": ""}`. Print the final step count, then the answer.
+      requires: [import, def, if]
+      starter_code: |
+        # Stop after 3 steps
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            steps: int
+            answer: str
+
+        def tick(state: State):
+            steps = state["steps"] + 1
+            if steps >= 3:
+                return {"steps": steps, "answer": "stopped"}
+            return {"steps": steps, "answer": ""}
+
+        def again(state: State):
+            if state["answer"] == "stopped":
+                return "done"
+            return "tick"
+
+        builder = StateGraph(State)
+        builder.add_node("tick", tick)
+        builder.add_edge(START, "tick")
+        builder.add_conditional_edges("tick", again, {"tick": "tick", "done": END})
+        result = builder.compile().invoke({"steps": 0, "answer": ""})
+        print(result["steps"])
+        print(result["answer"])
+      tests:
+        - expected_output: |
+            3
+            stopped
+
+  # ------------------------------------------------------------------ 247
+  - slug: human-approval-workflows
+    number: 247
+    title: Human approval workflows
+    summary: CORE · pause a risky action until a person answers
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      A **human approval workflow** pauses before a risky action. `interrupt` returns a prompt. The graph resumes with `Command(resume=...)` after a person answers.
+    technical: |
+      Compile with a checkpointer. Keep the approval on one thread ID.
+    real_world: |
+      A refund should wait for a staff member to type `yes` before the desk continues.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+      from langgraph.checkpoint.memory import MemorySaver
+      from langgraph.types import Command, interrupt
+
+      class State(TypedDict):
+          approved: str
+
+      def ask(state: State):
+          decision = interrupt("Approve this refund?")
+          return {"approved": str(decision)}
+
+      builder = StateGraph(State)
+      builder.add_node("ask", ask)
+      builder.add_edge(START, "ask")
+      builder.add_edge("ask", END)
+      graph = builder.compile(checkpointer=MemorySaver())
+      config = {"configurable": {"thread_id": "approve-1"}}
+      first = graph.invoke({"approved": ""}, config)
+      print(first["__interrupt__"][0].value)
+      second = graph.invoke(Command(resume="yes"), config)
+      print(second["approved"])
+    expected_output: |
+      Approve this refund?
+      yes
+    exercise:
+      instructions: |
+        Pause with `interrupt("Approve this refund?")`. Print the interrupt value, then resume with `yes` and print `approved`.
+      requires: [import, def]
+      starter_code: |
+        # Pause for refund approval, then resume
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+        from langgraph.checkpoint.memory import MemorySaver
+        from langgraph.types import Command, interrupt
+
+        class State(TypedDict):
+            approved: str
+
+        def ask(state: State):
+            decision = interrupt("Approve this refund?")
+            return {"approved": str(decision)}
+
+        builder = StateGraph(State)
+        builder.add_node("ask", ask)
+        builder.add_edge(START, "ask")
+        builder.add_edge("ask", END)
+        graph = builder.compile(checkpointer=MemorySaver())
+        config = {"configurable": {"thread_id": "approve-1"}}
+        first = graph.invoke({"approved": ""}, config)
+        print(first["__interrupt__"][0].value)
+        second = graph.invoke(Command(resume="yes"), config)
+        print(second["approved"])
+      tests:
+        - expected_output: |
+            Approve this refund?
+            yes
+
+  # ------------------------------------------------------------------ 248
+  - slug: supervisor-pattern
+    number: 248
+    title: Supervisor pattern
+    summary: ADVANCED · one router chooses which worker runs
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      A **supervisor** does not do the specialist work. It reads the question and sends the run to one worker, such as `support` or `handbook`.
+    technical: |
+      ```python
+      builder.add_conditional_edges("supervisor", route, {"support": "support", "handbook": "handbook"})
+      ```
+    real_world: |
+      The supervisor sees `password` and sends the job to support. Hours questions go to the handbook worker.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          question: str
+          answer: str
+
+      def route(state: State):
+          if "password" in state["question"].lower():
+              return "support"
+          return "handbook"
+
+      def support(state: State):
+          return {"answer": "Reset a password from the account page."}
+
+      def handbook(state: State):
+          return {"answer": "The office is open from 9 to 5."}
+
+      builder = StateGraph(State)
+      builder.add_node("support", support)
+      builder.add_node("handbook", handbook)
+      builder.add_conditional_edges(START, route, {"support": "support", "handbook": "handbook"})
+      builder.add_edge("support", END)
+      builder.add_edge("handbook", END)
+      print(builder.compile().invoke({"question": "How do I reset a password?", "answer": ""})["answer"])
+    expected_output: |
+      Reset a password from the account page.
+    exercise:
+      instructions: |
+        Route a `password` question to `support`. Print the support answer for `How do I reset a password?`.
+      requires: [import, def, if]
+      starter_code: |
+        # Let the supervisor send the password question to support
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            question: str
+            answer: str
+
+        def route(state: State):
+            if "password" in state["question"].lower():
+                return "support"
+            return "handbook"
+
+        def support(state: State):
+            return {"answer": "Reset a password from the account page."}
+
+        def handbook(state: State):
+            return {"answer": "The office is open from 9 to 5."}
+
+        builder = StateGraph(State)
+        builder.add_node("support", support)
+        builder.add_node("handbook", handbook)
+        builder.add_conditional_edges(START, route, {"support": "support", "handbook": "handbook"})
+        builder.add_edge("support", END)
+        builder.add_edge("handbook", END)
+        print(builder.compile().invoke({"question": "How do I reset a password?", "answer": ""})["answer"])
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 249
+  - slug: multi-agent-architecture
+    number: 249
+    title: Multi-agent architecture
+    summary: ADVANCED · give each worker one job
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      A **multi-agent architecture** splits work across named workers. One worker retrieves. Another writes the answer. Each worker sees the shared state and returns only its update.
+    technical: |
+      Keep worker names stable: `retriever`, `writer`. The graph edges say who runs next.
+    real_world: |
+      The retriever finds the password sentence. The writer turns that sentence into the desk reply.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+
+      class State(TypedDict):
+          question: str
+          context: str
+          answer: str
+
+      def retriever(state: State):
+          return {"context": "Reset a password from the account page."}
+
+      def writer(state: State):
+          return {"answer": state["context"]}
+
+      builder = StateGraph(State)
+      builder.add_node("retriever", retriever)
+      builder.add_node("writer", writer)
+      builder.add_edge(START, "retriever")
+      builder.add_edge("retriever", "writer")
+      builder.add_edge("writer", END)
+      print(builder.compile().invoke({"question": "password?", "context": "", "answer": ""})["answer"])
+    expected_output: |
+      Reset a password from the account page.
+    exercise:
+      instructions: |
+        Add a `retriever` worker that sets `context` to `Reset a password from the account page.`, then a `writer` worker that copies `context` into `answer`.
+
+        Print the answer.
+      requires: [import, def]
+      starter_code: |
+        # Run the retriever, then the writer
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            question: str
+            context: str
+            answer: str
+
+        def retriever(state: State):
+            return {"context": "Reset a password from the account page."}
+
+        def writer(state: State):
+            return {"answer": state["context"]}
+
+        builder = StateGraph(State)
+        builder.add_node("retriever", retriever)
+        builder.add_node("writer", writer)
+        builder.add_edge(START, "retriever")
+        builder.add_edge("retriever", "writer")
+        builder.add_edge("writer", END)
+        print(builder.compile().invoke({"question": "password?", "context": "", "answer": ""})["answer"])
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 250
+  - slug: agent-handoffs
+    number: 250
+    title: Agent handoffs
+    summary: ADVANCED · pass the run to another worker with Command
+    minutes: 20
+    helpers: [graph_lab]
+    explanation: |
+      A **handoff** sends the current run to another worker. `Command(goto="support")` names the next node. The update can carry the question with it.
+    technical: |
+      ```python
+      return Command(goto="support", update={"question": state["question"]})
+      ```
+    real_world: |
+      The front desk does not answer a password question. It hands the same question to support.
+    example_code: |
+      from typing import TypedDict
+      from langgraph.graph import StateGraph, START, END
+      from langgraph.types import Command
+
+      class State(TypedDict):
+          question: str
+          answer: str
+
+      def desk(state: State):
+          return Command(goto="support", update={"question": state["question"]})
+
+      def support(state: State):
+          return {"answer": "Reset a password from the account page."}
+
+      builder = StateGraph(State)
+      builder.add_node("desk", desk)
+      builder.add_node("support", support)
+      builder.add_edge(START, "desk")
+      builder.add_edge("support", END)
+      print(builder.compile().invoke({"question": "How do I reset a password?", "answer": ""})["answer"])
+    expected_output: |
+      Reset a password from the account page.
+    exercise:
+      instructions: |
+        From `desk`, hand off to `support` with `Command(goto="support", ...)`.
+
+        The support worker writes `Reset a password from the account page.` Print the answer.
+      requires: [import, def]
+      starter_code: |
+        # Hand the question from desk to support
+      solution: |
+        from typing import TypedDict
+        from langgraph.graph import StateGraph, START, END
+        from langgraph.types import Command
+
+        class State(TypedDict):
+            question: str
+            answer: str
+
+        def desk(state: State):
+            return Command(goto="support", update={"question": state["question"]})
+
+        def support(state: State):
+            return {"answer": "Reset a password from the account page."}
+
+        builder = StateGraph(State)
+        builder.add_node("desk", desk)
+        builder.add_node("support", support)
+        builder.add_edge(START, "desk")
+        builder.add_edge("support", END)
+        print(builder.compile().invoke({"question": "How do I reset a password?", "answer": ""})["answer"])
+      tests:
+        - expected_output: |
+            Reset a password from the account page.
+
+  # ------------------------------------------------------------------ 251
+  - slug: model-context-protocol
+    number: 251
+    title: Model Context Protocol (MCP)
+    summary: OPTIONAL · list tools, then call one by name
+    minutes: 15
+    helpers: [graph_lab]
+    explanation: |
+      **Model Context Protocol** is a shared way to list tools and call them. A client sends a method such as `tools/list` or `tools/call`. The server returns the tool names or the result. This lesson uses a small in-process stand-in, not a network server.
+    technical: |
+      ```python
+      request = {"method": "tools/call", "name": "lookup_hours"}
+      ```
+    real_world: |
+      A desk client can ask an MCP server which tools exist, then call `lookup_hours` without importing that server's Python code.
+    example_code: |
+      def handle(request):
+          if request["method"] == "tools/list":
+              return ["lookup_hours"]
+          if request["method"] == "tools/call" and request["name"] == "lookup_hours":
+              return "9 to 5"
+          return "unknown"
+
+      print(handle({"method": "tools/list"})[0])
+      print(handle({"method": "tools/call", "name": "lookup_hours"}))
+    expected_output: |
+      lookup_hours
+      9 to 5
+    exercise:
+      instructions: |
+        Write `handle(request)`.
+
+        For `tools/list`, return a list whose first item is `lookup_hours`. For `tools/call` of `lookup_hours`, return `9 to 5`.
+
+        Print the first listed tool, then the call result.
+      requires: [def, if]
+      starter_code: |
+        # Handle tools/list and tools/call
+      solution: |
+        def handle(request):
+            if request["method"] == "tools/list":
+                return ["lookup_hours"]
+            if request["method"] == "tools/call" and request["name"] == "lookup_hours":
+                return "9 to 5"
+            return "unknown"
+
+        print(handle({"method": "tools/list"})[0])
+        print(handle({"method": "tools/call", "name": "lookup_hours"}))
+      tests:
+        - expected_output: |
+            lookup_hours
+            9 to 5
+
+  # ------------------------------------------------------------------ 252
+  - slug: agent-assistant
+    number: 252
+    title: Agent assistant
+    summary: PROJECT · answer, retrieve, call an API, or ask a person
+    minutes: 30
+    helpers: [graph_lab, jsonplaceholder]
+    explanation: |
+      This project builds a small assistant. It answers hours questions directly, retrieves the password note, fetches post `1` from the practice API, or waits for approval on a refund.
+    technical: |
+      Route with a conditional edge. Keep retrieval and the API tool read-only. Pause refunds with `interrupt`.
+    real_world: |
+      One desk can handle four kinds of request without giving every tool every permission.
+    example_code: |
+      from typing import TypedDict
+      import requests
+      from langgraph.graph import StateGraph, START, END
+      from langgraph.checkpoint.memory import MemorySaver
+      from langgraph.types import Command, interrupt
+
+      class State(TypedDict):
+          question: str
+          answer: str
+
+      def route(state: State):
+          low = state["question"].lower()
+          if "refund" in low:
+              return "human"
+          if "password" in low:
+              return "retrieve"
+          if "post" in low:
+              return "api"
+          return "answer"
+
+      def answer(state: State):
+          return {"answer": "The office is open from 9 to 5."}
+
+      def retrieve(state: State):
+          return {"answer": "Reset a password from the account page."}
+
+      def api(state: State):
+          response = requests.get("https://jsonplaceholder.typicode.com/posts/1", timeout=5)
+          return {"answer": response.json()["title"]}
+
+      def human(state: State):
+          decision = interrupt("Approve this refund?")
+          return {"answer": str(decision)}
+
+      builder = StateGraph(State)
+      builder.add_node("answer", answer)
+      builder.add_node("retrieve", retrieve)
+      builder.add_node("api", api)
+      builder.add_node("human", human)
+      builder.add_conditional_edges(START, route, {
+          "answer": "answer",
+          "retrieve": "retrieve",
+          "api": "api",
+          "human": "human",
+      })
+      builder.add_edge("answer", END)
+      builder.add_edge("retrieve", END)
+      builder.add_edge("api", END)
+      builder.add_edge("human", END)
+      graph = builder.compile(checkpointer=MemorySaver())
+      desk = {"configurable": {"thread_id": "desk-17"}}
+      print(graph.invoke({"question": "When is the office open?", "answer": ""}, desk)["answer"])
+      print(graph.invoke({"question": "How do I reset a password?", "answer": ""}, desk)["answer"])
+      print(graph.invoke({"question": "Show post 1", "answer": ""}, desk)["answer"])
+      config = {"configurable": {"thread_id": "refund-1"}}
+      first = graph.invoke({"question": "Please refund this", "answer": ""}, config)
+      print(first["__interrupt__"][0].value)
+      print(graph.invoke(Command(resume="yes"), config)["answer"])
+    expected_output: |
+      The office is open from 9 to 5.
+      Reset a password from the account page.
+      sunt aut facere repellat provident occaecati excepturi optio reprehenderit
+      Approve this refund?
+      yes
+    exercise:
+      instructions: |
+        Write `ask(question)` that:
+
+        1. Returns `The office is open from 9 to 5.` for an hours question
+        2. Returns `Reset a password from the account page.` when the question contains `password`
+        3. Returns the practice API title when the question contains `post`
+        4. Returns `waiting` when the question contains `refund`
+
+        Print `ask("When is the office open?")`, then the password result, then the post result, then the refund result.
+      requires: [import, def, if]
+      starter_code: |
+        def ask(question):
+            # Route the question, then return the answer
+            pass
+      solution: |
+        from typing import TypedDict
+        import requests
+        from langgraph.graph import StateGraph, START, END
+
+        class State(TypedDict):
+            question: str
+            answer: str
+
+        def route(state: State):
+            low = state["question"].lower()
+            if "refund" in low:
+                return "human"
+            if "password" in low:
+                return "retrieve"
+            if "post" in low:
+                return "api"
+            return "answer"
+
+        def answer(state: State):
+            return {"answer": "The office is open from 9 to 5."}
+
+        def retrieve(state: State):
+            return {"answer": "Reset a password from the account page."}
+
+        def api(state: State):
+            response = requests.get("https://jsonplaceholder.typicode.com/posts/1", timeout=5)
+            return {"answer": response.json()["title"]}
+
+        def human(state: State):
+            return {"answer": "waiting"}
+
+        builder = StateGraph(State)
+        builder.add_node("answer", answer)
+        builder.add_node("retrieve", retrieve)
+        builder.add_node("api", api)
+        builder.add_node("human", human)
+        builder.add_conditional_edges(START, route, {
+            "answer": "answer",
+            "retrieve": "retrieve",
+            "api": "api",
+            "human": "human",
+        })
+        builder.add_edge("answer", END)
+        builder.add_edge("retrieve", END)
+        builder.add_edge("api", END)
+        builder.add_edge("human", END)
+        graph = builder.compile()
+
+        def ask(question):
+            return graph.invoke({"question": question, "answer": ""})["answer"]
+
+        print(ask("When is the office open?"))
+        print(ask("How do I reset a password?"))
+        print(ask("Show post 1"))
+        print(ask("Please refund this"))
+      check: |
+        first = func("ask")("When is the office open?")
+        second = func("ask")("How do I reset a password?")
+        third = func("ask")("Show post 1")
+        fourth = func("ask")("Please refund this")
+        assert first == "The office is open from 9 to 5."
+        assert second == "Reset a password from the account page."
+        assert third == "sunt aut facere repellat provident occaecati excepturi optio reprehenderit"
+        assert fourth == "waiting"
+      tests:
+        - expected_output: |
+            The office is open from 9 to 5.
+            Reset a password from the account page.
+            sunt aut facere repellat provident occaecati excepturi optio reprehenderit
+            waiting

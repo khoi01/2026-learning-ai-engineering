@@ -213,11 +213,35 @@ def practice_reply(body):
     return text
 
 
-def _tool_call():
+def _tool_name(entry):
+    if not isinstance(entry, dict):
+        return ""
+    function = entry.get("function") if isinstance(entry.get("function"), dict) else entry
+    return str(function.get("name") or "")
+
+
+def _tool_call(body):
+    names = [_tool_name(item) for item in (body.get("tools") or [])]
+    names = [name for name in names if name]
+    messages = body.get("messages") if isinstance(body.get("messages"), list) else []
+    users = _text_of(messages, "user")
+    low = (users[-1] if users else "").lower()
+    chosen = names[0] if names else "lookup_price"
+    arguments = {}
+    if "lookup_price" in names and ("price" in low or "tea" in low or not low):
+        chosen, arguments = "lookup_price", {"item": "tea"}
+    elif "lookup_order" in names:
+        chosen, arguments = "lookup_order", {"order_id": "A17"}
+    elif "fetch_post" in names:
+        chosen, arguments = "fetch_post", {"post_id": 1}
+    elif "retrieve_docs" in names:
+        chosen, arguments = "retrieve_docs", {"query": users[-1] if users else "password"}
+    elif "lookup_price" in names:
+        chosen, arguments = "lookup_price", {"item": "tea"}
     return [{
         "function": {
-            "name": "lookup_price",
-            "arguments": {"item": "tea"},
+            "name": chosen,
+            "arguments": arguments,
         }
     }]
 
@@ -226,7 +250,7 @@ def _chat_payload(body):
     text = practice_reply(body)
     message = {"role": "assistant", "content": text or ""}
     if text is None:
-        message = {"role": "assistant", "content": "", "tool_calls": _tool_call()}
+        message = {"role": "assistant", "content": "", "tool_calls": _tool_call(body)}
         text = ""
     payload = {
         "model": MODEL,
