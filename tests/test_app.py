@@ -65,6 +65,11 @@ def test_lessons_render_and_hide_solutions(client):
     gen_gif = client.get("/static/images/generative-ai-fundamentals.gif")
     assert gen_gif.status_code == 200
     assert gen_gif.mimetype == "image/gif"
+    transformer_page = client.get("/learn/transformer-architecture").get_data(as_text=True)
+    assert 'src="/static/images/transformer-architecture.gif"' in transformer_page
+    transformer_gif = client.get("/static/images/transformer-architecture.gif")
+    assert transformer_gif.status_code == 200
+    assert transformer_gif.mimetype == "image/gif"
     download = client.get("/learn/python-installation/download")
     assert download.status_code == 200
     assert download.mimetype == "text/markdown"

@@ -212,6 +212,8 @@ tutorials:
     summary: FAST-TRACK · attention over tokens
     minutes: 25
     explanation: |
+      ![Transformer attention: the sentence is split into tokens, and the token it looks at trophy.](/static/images/transformer-architecture.gif)
+
       Modern LLMs are built from **transformers**. You do not need to train one to use a model, but the main idea explains why a model can connect words that are far apart.
 
       Each token starts as a vector of numbers. An **attention** step lets every token look at the other tokens and pull in the ones that matter for understanding it. In "the trophy did not fit in the suitcase because it was too big", attention helps "it" link to "trophy".
