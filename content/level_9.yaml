@@ -12,6 +12,8 @@ tutorials:
     minutes: 20
     helpers: [ollama_lab]
     explanation: |
+      ![How an LLM generates text: the prompt What is an LLM? is sent to qwen2.5:0.5b, which predicts the next token and adds it to the generated text.](/static/images/what-is-an-llm.gif)
+
       A large language model, or LLM, is a program trained on a huge amount of text. It does one main job: given the text so far, it guesses what token comes next. A token is a piece of text, often a word or part of a word. Repeating that guess produces a sentence, a paragraph, or a whole answer.
 
       The model does not look facts up in a database. It continues the text in a way that fits the patterns it learned. That is why the same question can get slightly different wording, and why a confident answer can still be wrong.

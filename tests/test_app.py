@@ -53,6 +53,11 @@ def test_lessons_render_and_hide_solutions(client):
     gif = client.get("/static/images/python-code-execution.gif")
     assert gif.status_code == 200
     assert gif.mimetype == "image/gif"
+    llm_page = client.get("/learn/what-is-an-llm").get_data(as_text=True)
+    assert 'src="/static/images/what-is-an-llm.gif"' in llm_page
+    llm_gif = client.get("/static/images/what-is-an-llm.gif")
+    assert llm_gif.status_code == 200
+    assert llm_gif.mimetype == "image/gif"
     download = client.get("/learn/python-installation/download")
     assert download.status_code == 200
     assert download.mimetype == "text/markdown"
