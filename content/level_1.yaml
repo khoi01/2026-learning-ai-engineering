@@ -11,6 +11,8 @@ tutorials:
     summary: Python, VS Code, running Python files
     minutes: 20
     explanation: |
+      ![Write code: create a Python file such as hello.py in a code editor, then run it with the Python interpreter.](/static/images/python-code-execution.gif)
+
       Python is the program that reads your instructions and carries them out. You can practise right here in the browser, but to build your own projects you will also want Python on your computer.
 
       A Python program is a plain text file. You write it in a code editor such as **Visual Studio Code** and then ask Python to run it.

@@ -111,7 +111,10 @@
         <p class="eyebrow">Lesson {{ lesson.number }} · {{ lesson.minutes }} min</p>
         <h1>{{ lesson.title }}</h1>
       </div>
-      {{ complete_button() }}
+      <div class="lesson-head-actions">
+        {{ complete_button() }}
+        <a class="btn" href="{{ url_for('views.lesson_download', slug=lesson.slug) }}">Download .md</a>
+      </div>
     </header>
     <p class="alert" data-global-error role="alert" hidden></p>
 

@@ -11,6 +11,7 @@ LESSON = "/api/tutorials/hello-world"
 def test_pages_and_api_require_login(app):
     anon = Client(app)
     assert anon.get("/").status_code == 302
+    assert anon.get("/learn/python-installation/download").status_code == 302
     assert anon.get("/api/tutorials").status_code == 401
     assert anon.send("POST", "/api/run", {"code": "print(1)"}).status_code == 401
 
@@ -45,6 +46,26 @@ def test_lessons_render_and_hide_solutions(client):
     assert detail["explanation"] and detail["technical"] and detail["real_world"]
     assert "solution" not in detail["exercise"] and "tests" not in detail["exercise"]
     assert client.get("/learn/nope").status_code == 404
+    page = client.get("/learn/python-installation").get_data(as_text=True)
+    assert "Download .md" in page
+    assert "/learn/python-installation/download" in page
+    assert 'src="/static/images/python-code-execution.gif"' in page
+    gif = client.get("/static/images/python-code-execution.gif")
+    assert gif.status_code == 200
+    assert gif.mimetype == "image/gif"
+    download = client.get("/learn/python-installation/download")
+    assert download.status_code == 200
+    assert download.mimetype == "text/markdown"
+    assert download.headers["Content-Disposition"] == 'attachment; filename="1-python-installation.md"'
+    body = download.get_data(as_text=True)
+    assert body.startswith("# Lesson 1: Python installation")
+    assert "Slug: `python-installation`" in body
+    assert "Python is the program that reads your instructions" in body
+    assert "Major version:" in body
+    assert "print(f\"Major version:" not in body
+    hello = client.get("/learn/hello-world/download").get_data(as_text=True)
+    assert hello.startswith("# Lesson 2: Hello World")
+    assert client.get("/learn/nope/download").status_code == 404
 
 
 def test_completion_and_continue(client):

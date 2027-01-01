@@ -1,11 +1,75 @@
 """HTML pages."""
 
-from flask import Blueprint, abort, g, redirect, render_template, url_for
+from flask import Blueprint, Response, abort, g, redirect, render_template, url_for
 
 from . import models, sheets
 from .auth import admin_required, login_required
 
 bp = Blueprint("views", __name__)
+
+
+def _md_fence(text, language=""):
+    body = (text or "").rstrip() + "\n"
+    ticks = "```"
+    while ticks in body:
+        ticks += "`"
+    return f"{ticks}{language}\n{body}{ticks}\n"
+
+
+def _md_files(files):
+    parts = []
+    for name, source in (files or {}).items():
+        parts.append(f"### {name}\n\n{_md_fence(source or '', 'text')}")
+    return "\n".join(parts)
+
+
+def lesson_markdown(lesson):
+    """Return the public tutorial notes for one lesson as Markdown."""
+    exercise = lesson["exercise"]
+    parts = [
+        f"# Lesson {lesson['number']}: {lesson['title']}",
+        "",
+        f"- Slug: `{lesson['slug']}`",
+        f"- Level {lesson['level_number']}: {lesson['level_title']}",
+        f"- Summary: {lesson['summary']}",
+        f"- Minutes: {lesson['minutes']}",
+        "",
+        "## Explanation",
+        "",
+        (lesson.get("explanation") or "").rstrip(),
+        "",
+        "## Technical",
+        "",
+        (lesson.get("technical") or "").rstrip(),
+        "",
+        "## Real-world",
+        "",
+        (lesson.get("real_world") or "").rstrip(),
+        "",
+        "## Example",
+        "",
+        _md_fence(lesson.get("example_code") or "", "python"),
+    ]
+    if lesson.get("example_stdin"):
+        parts.extend(["### Example input", "", _md_fence(lesson["example_stdin"], "text")])
+    if lesson.get("example_files"):
+        parts.extend(["### Example files", "", _md_files(lesson["example_files"])])
+    parts.extend([
+        "### Expected output",
+        "",
+        _md_fence(lesson.get("expected_output") or "", "text"),
+        "## Practice exercise",
+        "",
+        (exercise.get("instructions") or "").rstrip(),
+        "",
+    ])
+    if exercise.get("starter_code"):
+        parts.extend(["### Starter code", "", _md_fence(exercise["starter_code"], "python")])
+    if exercise.get("sample_stdin"):
+        parts.extend(["### Exercise input", "", _md_fence(exercise["sample_stdin"], "text")])
+    if exercise.get("files"):
+        parts.extend(["### Exercise files", "", _md_files(exercise["files"])])
+    return "\n".join(parts).rstrip() + "\n"
 
 
 @bp.get("/")
@@ -53,6 +117,20 @@ def lesson(slug):
         prev_lesson=lessons[index - 1] if index > 0 else None,
         next_lesson=lessons[index + 1] if index + 1 < len(lessons) else None,
         state=state,
+    )
+
+
+@bp.get("/learn/<slug>/download")
+@login_required
+def lesson_download(slug):
+    current = models.get_lesson(g.user["id"], slug)
+    if current is None:
+        abort(404, description="That lesson does not exist.")
+    filename = f"{current['number']}-{current['slug']}.md"
+    return Response(
+        lesson_markdown(current),
+        mimetype="text/markdown",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
 
 
