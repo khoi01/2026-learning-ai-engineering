@@ -50,6 +50,8 @@ def test_lessons_render_and_hide_solutions(client):
     assert "Download .md" in page
     assert "/learn/python-installation/download" in page
     assert 'src="/static/images/python-code-execution.gif"' in page
+    assert "/static/gif-player.js" in page
+    assert "/static/vendor/omggif/omggif.js" in page
     gif = client.get("/static/images/python-code-execution.gif")
     assert gif.status_code == 200
     assert gif.mimetype == "image/gif"

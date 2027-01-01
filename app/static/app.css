@@ -238,12 +238,16 @@ html.lessons-grid .lesson-meta,
 .prose > :last-child { margin-bottom: 0; }
 .real-world .prose { max-width: 75ch; }
 .prose p, .prose li { max-width: 80ch; }
-.prose p:has(img) { max-width: none; display: flex; justify-content: center; margin: .15rem 0 1.35rem; }
-.prose img {
+.prose p:has(img), .prose p:has(.gif-player) { max-width: none; display: flex; justify-content: center; margin: .15rem 0 1.35rem; }
+.prose img, .gif-player canvas {
   display: block; width: min(100%, 16.5rem); height: auto; margin: 0;
   padding: .45rem; background: #101826; border: 1px solid #d5deeb; border-radius: 18px;
   box-shadow: 0 10px 24px rgba(16, 24, 38, .14);
 }
+.gif-player { margin: 0; display: grid; justify-items: center; gap: .65rem; width: min(100%, 20rem); }
+.gif-player canvas { width: min(100%, 16.5rem); }
+.gif-controls { display: flex; align-items: center; justify-content: center; gap: .4rem; flex-wrap: wrap; }
+.gif-speed { min-width: 2.8rem; text-align: center; font-weight: 700; color: var(--muted); font-size: .85rem; }
 .prose ul, .prose ol { padding-left: 1.4rem; margin: 0 0 1em; }
 .prose li + li { margin-top: .3rem; }
 .prose code { font: .88em var(--mono); background: #eef1f6; padding: .1em .35em; border-radius: 4px; }
