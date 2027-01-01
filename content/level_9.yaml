@@ -127,6 +127,8 @@ tutorials:
     summary: CORE · creating text, not only labels
     minutes: 20
     explanation: |
+      ![Generative AI fundamentals: a classifier labels a review as Positive, while a generator LLM writes a new reply.](/static/images/generative-ai-fundamentals.gif)
+
       Some programs are **discriminative**: they choose a label for something that already exists, such as spam or not spam. **Generative** programs create something new: a sentence, an image, or a block of code.
 
       A language model generates by sampling the next token, adding it to the text, and sampling again. The output is new text, not a row retrieved from a table. Two runs can produce different sentences that still answer the same request.
